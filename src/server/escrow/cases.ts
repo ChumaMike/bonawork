@@ -152,10 +152,10 @@ async function recordTx(
 
 type DemoRole = "demoFunder" | "demoContractor" | "demoSupplier" | "demoSchool";
 const DEMO_ROLE_LABEL: Record<DemoRole, string> = {
-  demoFunder: "demo funder",
-  demoContractor: "demo contractor",
-  demoSupplier: "demo supplier",
-  demoSchool: "demo school",
+  demoFunder: "funder (test key)",
+  demoContractor: "contractor (test key)",
+  demoSupplier: "supplier (test key)",
+  demoSchool: "school (test key)",
 };
 
 async function demoKey(role: DemoRole) {
@@ -443,7 +443,7 @@ export async function confirmWalletFundingAndActivate(
 ): Promise<EscrowCaseRow> {
   const { row } = await requireEscrowCase(deps.db, input.reportIdOrReference);
   if (row.funderKind !== "wallet") {
-    throw new HttpError("conflict", "This escrow is funded by the demo funder key.");
+    throw new HttpError("conflict", "This escrow is funded by the funder test key.");
   }
   const sig = toSignature(input.transferSignature);
   const escrow = address(row.escrowAddress);
@@ -773,7 +773,7 @@ export async function reassignCaseReviewer(
   if (row.schoolAddress !== school.address) {
     throw new HttpError(
       "conflict",
-      "This escrow's school holds no demo key, so its reviewer cannot be changed here.",
+      "This escrow's school holds no test key, so its reviewer cannot be changed here.",
     );
   }
   const sent = await deps.service.reassignReviewer({
@@ -926,7 +926,7 @@ export function publicEscrowView(
   return {
     cluster: "devnet",
     sandbox: true,
-    currency: "Sandbox demo rand (no real money)",
+    currency: "Test rand (no real money)",
     programId: service.network.programId,
     escrow: { address: row.escrowAddress, url: solanaAddressUrl(row.escrowAddress) },
     vault: {

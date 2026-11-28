@@ -60,7 +60,7 @@ const STATE_TEXT: Record<EscrowTranche["state"], string> = {
 
 const STEP_TEXT: Record<EscrowTx["step"], string> = {
   create: "Escrow created",
-  cash_in: "Sandbox cash-in to the demo funder",
+  cash_in: "Sandbox cash-in",
   fund: "Sandbox rand moved into the vault",
   activate: "Escrow marked funded",
   claim: "Contractor claimed",
@@ -116,7 +116,7 @@ function TxLink({ url, signature }: { url: string; signature: string }) {
 // ------------------------------------------------------------------ fund
 
 const WINDOWS = [
-  { seconds: 60, label: "60 seconds (demo window)" },
+  { seconds: 60, label: "60 seconds (test setting)" },
   { seconds: 600, label: "10 minutes" },
   { seconds: 3_600, label: "1 hour" },
   { seconds: 86_400, label: "1 day" },
@@ -306,7 +306,7 @@ function FundForm({
                   setMaterialsPayee(e.target.value as "contractor" | "demo_supplier")
                 }
               >
-                <option value="demo_supplier">The supplier (demo key, devnet)</option>
+                <option value="demo_supplier">The supplier (test key, devnet)</option>
                 <option value="contractor">The contractor</option>
               </Select>
             </Field>
@@ -350,7 +350,7 @@ function FundForm({
               onChange={(e) => setMethod(e.target.value as FundMethod)}
             >
               <option value="pollar">Pollar (your email, a devnet wallet)</option>
-              <option value="demo">Demo funder (devnet)</option>
+              <option value="demo">Funder (test key, devnet)</option>
             </Select>
           </Field>
         ) : null}
@@ -506,7 +506,9 @@ function ClaimForm({
       <Button type="submit" loading={busy} disabled={!note.trim()}>
         Ask for {tranche.index === 0 ? "Check 1" : "Check 2"}
       </Button>
-      <p className="text-sm text-muted">Signed with the demo contractor key (devnet).</p>
+      <p className="text-sm text-muted">
+        Signed with the contractor’s test key (devnet).
+      </p>
     </form>
   );
 }
@@ -569,7 +571,7 @@ function TrancheCard({
       <p className="text-sm text-muted">{tranche.detail}</p>
       <p className="text-sm" data-testid={`tranche-${tranche.index}-payee`}>
         Released to: the {tranche.payee.role}
-        {tranche.payee.demo ? " (demo key, devnet)" : ""}{" "}
+        {tranche.payee.demo ? " (test key, devnet)" : ""}{" "}
         <a
           href={solanaAddressUrl(tranche.payee.address)}
           target="_blank"
@@ -879,10 +881,10 @@ export function EscrowView({
         </p>
         <p className="text-muted">
           Funder:{" "}
-          {escrow.funder.kind === "demo" ? "demo funder key" : "funder's own wallet"} ·
+          {escrow.funder.kind === "demo" ? "funder test key" : "funder's own wallet"} ·
           Contractor: demo contractor key · Reviewer:{" "}
           {escrow.reviewer.demo
-            ? "Demo reviewer key (devnet)"
+            ? "Reviewer test key (devnet)"
             : shortKey(escrow.reviewer.address)}
         </p>
       </Card>

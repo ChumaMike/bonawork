@@ -2,14 +2,13 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import Home from "./page";
+import { MoneySection as Home } from "@/features/landing/vellure/money-section";
 
 afterEach(cleanup);
 
-describe("home page (the money line)", () => {
-  it("has one h1 and the four stations of the line", () => {
+describe("home page money section (the money line)", () => {
+  it("shows the four stations of the line", () => {
     render(<Home />);
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     const line = screen.getByRole("region", { name: "How money moves" });
     const stations = within(line).getAllByRole("listitem");
     expect(stations.map((s) => s.getAttribute("data-station"))).toEqual([
@@ -25,7 +24,7 @@ describe("home page (the money line)", () => {
 
   it("sends people to the live repair and lists example repairs as examples", () => {
     render(<Home />);
-    expect(screen.getByRole("link", { name: "Follow a real repair" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Follow a repair" })).toHaveAttribute(
       "href",
       "/demo",
     );

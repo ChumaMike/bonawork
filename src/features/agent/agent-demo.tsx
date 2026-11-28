@@ -29,7 +29,7 @@ export function AgentDemo() {
 
   return (
     <PageShell
-      eyebrow="Demo"
+      eyebrow="Assistant"
       title="Bona Agent"
       intro="One assistant, different tools for each role. It suggests. People and the escrow program decide."
       size="compact"
@@ -37,7 +37,11 @@ export function AgentDemo() {
     >
       <nav aria-label="Roles" className="mb-6 flex flex-wrap gap-2">
         {SECTIONS.map((s) => (
-          <a key={s.id} href={`#${s.id}`} className="rounded-full border border-line px-4 py-2 text-sm">
+          <a
+            key={s.id}
+            href={`#${s.id}`}
+            className="rounded-full border border-line px-4 py-2 text-sm"
+          >
             {s.label}
           </a>
         ))}
@@ -75,13 +79,22 @@ export function AgentDemo() {
               <label htmlFor={`${id}-escrow`} className="text-sm font-medium">
                 Escrow address (devnet), created with your Pollar wallet as funder
               </label>
-              <Input id={`${id}-escrow`} value={escrow} onChange={(e) => setEscrow(e.target.value.trim())} />
+              <Input
+                id={`${id}-escrow`}
+                value={escrow}
+                onChange={(e) => setEscrow(e.target.value.trim())}
+              />
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor={`${id}-amount`} className="text-sm font-medium">
                 Escrow amount (R, sandbox)
               </label>
-              <Input id={`${id}-amount`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Input
+                id={`${id}-amount`}
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
             </div>
           </div>
           <PollarFund escrow={escrow || null} amountCents={amountCents} />

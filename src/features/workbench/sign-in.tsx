@@ -15,84 +15,102 @@ const DOES: Record<DemoPerson, { who: string; does: string; cta: string }> = {
   school: {
     who: "School admin",
     does: "Reports the problem, can object, confirms the job is finished.",
-    cta: "Be Nomvula",
+    cta: "Sign in as Nomvula",
   },
   funder: {
     who: "Funder, Vaal Ridge repair fund",
     does: "Locks the money for a repair she wants fixed.",
-    cta: "Be Naledi",
+    cta: "Sign in as Naledi",
   },
   contractor: {
     who: "Contractor, plumber",
     does: "Does the work and asks for each check.",
-    cta: "Be Themba",
+    cta: "Sign in as Themba",
   },
   reviewer: {
     who: "Independent reviewer",
     does: "Works for none of them. Visits the site and signs each check.",
-    cta: "Be Sipho",
+    cta: "Sign in as Sipho",
   },
   public: {
     who: "Parent, journalist, you",
     does: "No sign-in. Watches the money and can release it after the wait.",
-    cta: "Just look",
+    cta: "Continue without signing in",
   },
 };
 
-/** Sign in: pick one of the five demo people, or sign in with email. */
+/** Sign in: with email, or with one of the five test accounts in one click. */
 export function DemoSignIn() {
   const audience = useAudience();
   const { become, busy, error } = useBecome();
   const current = audience.status === "ready" ? personForRole(audience.role) : null;
 
   return (
-    <div className="page-wrap flex flex-wrap items-start gap-10 py-10 sm:gap-14 sm:py-14">
-      <section className="flex min-w-0 flex-[999_1_600px] flex-col gap-4">
+    <div className="page-wrap flex flex-col gap-8 py-10 sm:py-14">
+      <header className="flex max-w-[640px] flex-col gap-3">
         <h1 className="text-[2.25rem] leading-none font-bold tracking-[-0.045em] sm:text-5xl">
-          Who do you want to be?
+          Sign in to BonaWork
         </h1>
-        <p className="max-w-[600px] text-[1.1rem] leading-relaxed text-muted">
-          Five demo people share one repair at Thandolwethu Primary. Pick one to see their page. You
-          can switch from the top of any page.
+        <p className="text-[1.1rem] leading-relaxed text-muted">
+          Schools, funders, contractors and reviewers each see their own work on a repair.
         </p>
-        <ul className="mt-3 border-t border-line" data-testid="demo-people">
-          {DEMO_PEOPLE.map((p) => (
-            <li key={p}>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => void become(p)}
-                aria-current={p === current ? "true" : undefined}
-                className={cn(
-                  "grid w-full gap-x-5 gap-y-1 border-b border-line px-1 py-5 text-left text-ink hover:bg-sunken disabled:opacity-60 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-center",
-                  p === current && "bg-brand-soft",
-                )}
-              >
-                <span>
-                  <span className="block text-[1.15rem] font-semibold">{CAST[p].name}</span>
-                  <span className="text-sm text-muted">
-                    {DOES[p].who}
-                    {p === current ? " · you now" : ""}
-                  </span>
-                </span>
-                <span className="leading-snug text-muted">{DOES[p].does}</span>
-                <span className="font-semibold text-brand-strong">
-                  {busy === p ? "Opening…" : DOES[p].cta}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {error ? (
-          <p role="alert" className="font-medium text-danger">
-            {error}
+      </header>
+      <div className="flex flex-wrap items-start gap-10 sm:gap-14">
+        <EmailSignIn />
+        <section
+          className="flex min-w-0 flex-[999_1_560px] flex-col gap-3"
+          aria-labelledby="test-accounts-title"
+        >
+          <h2
+            id="test-accounts-title"
+            className="text-[1.375rem] font-semibold tracking-[-0.02em]"
+          >
+            Or use a test account
+          </h2>
+          <p className="max-w-[600px] leading-relaxed text-muted">
+            Five accounts share one repair at Thandolwethu Primary. One click signs you
+            in. Switch at any time from your name at the top of the page.
           </p>
-        ) : null}
-        <p className="text-sm text-muted">
-          Demo people only. Sandbox rand. The transactions are real, on Solana devnet.
-        </p>
-      </section>
-      <EmailSignIn />
+          <ul className="mt-2 border-t border-line" data-testid="demo-people">
+            {DEMO_PEOPLE.map((p) => (
+              <li key={p}>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => void become(p)}
+                  aria-current={p === current ? "true" : undefined}
+                  className={cn(
+                    "grid w-full gap-x-5 gap-y-1 border-b border-line px-1 py-5 text-left text-ink hover:bg-sunken disabled:opacity-60 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-center",
+                    p === current && "bg-brand-soft",
+                  )}
+                >
+                  <span>
+                    <span className="block text-[1.15rem] font-semibold">
+                      {CAST[p].name}
+                    </span>
+                    <span className="text-sm text-muted">
+                      {DOES[p].who}
+                      {p === current ? " · you now" : ""}
+                    </span>
+                  </span>
+                  <span className="leading-snug text-muted">{DOES[p].does}</span>
+                  <span className="font-semibold text-brand-strong">
+                    {busy === p ? "Opening…" : DOES[p].cta}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {error ? (
+            <p role="alert" className="font-medium text-danger">
+              {error}
+            </p>
+          ) : null}
+          <p className="text-sm text-muted">
+            Test rand on Solana devnet. The transactions are real.
+          </p>
+        </section>
+      </div>
     </div>
   );
 }
@@ -129,16 +147,25 @@ function EmailSignIn() {
   }
 
   return (
-    <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-6">
-      <h2 className="text-[1.375rem] font-semibold tracking-[-0.02em]">Sign in with email</h2>
+    <section
+      aria-labelledby="email-sign-in-title"
+      className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-6"
+    >
+      <h2
+        id="email-sign-in-title"
+        className="text-[1.375rem] font-semibold tracking-[-0.02em]"
+      >
+        Sign in with email
+      </h2>
       <p className="text-[0.95rem] leading-normal text-muted">
-        For real accounts. Funders can also lock money from an email wallet (Pollar) on the funding
-        step, so they never handle crypto.
+        Funders can also lock money from an email wallet (Pollar), so they never handle
+        crypto.
       </p>
       {session ? (
         <div className="flex flex-col gap-3">
           <p>
-            Signed in as <strong className="font-semibold">{session.user.displayName}</strong>.
+            Signed in as{" "}
+            <strong className="font-semibold">{session.user.displayName}</strong>.
           </p>
           <Button variant="secondary" onClick={() => void signOut()}>
             Sign out
@@ -177,6 +204,6 @@ function EmailSignIn() {
           </Button>
         </form>
       )}
-    </aside>
+    </section>
   );
 }

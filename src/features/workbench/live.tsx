@@ -29,7 +29,11 @@ export function useLive() {
   // Steps that move on by themselves (the reviewer, the 60 seconds) are read again.
   useEffect(() => {
     if (!step) return;
-    if (!["release1", "release2", "review1", "review2", "chain_unreadable"].includes(step.id))
+    if (
+      !["release1", "release2", "review1", "review2", "chain_unreadable"].includes(
+        step.id,
+      )
+    )
       return;
     const timer = setInterval(() => void refreshGuided(), 6000);
     return () => clearInterval(timer);
@@ -65,7 +69,7 @@ export function useBecome() {
       } else if (person === "public") {
         await signOut();
       } else {
-        throw new Error("The demo is switched off on this server. Sign in with email instead.");
+        throw new Error("Sign in with email to continue.");
       }
       await refreshGuided();
       router.push(target);
@@ -90,8 +94,8 @@ export function NotYourTurn({ step, person }: { step: StepInfo; person: DemoPers
         Nothing for you right now
       </h2>
       <p className="max-w-prose text-[1.05rem] text-muted">
-        Next: {next === "public" ? "anyone" : CAST[next].name} · {step.title.toLowerCase()}.{" "}
-        {person === next ? "" : step.why}
+        Next: {next === "public" ? "anyone" : CAST[next].name} ·{" "}
+        {step.title.toLowerCase()}. {person === next ? "" : step.why}
       </p>
       <Button
         size="lg"
@@ -99,7 +103,7 @@ export function NotYourTurn({ step, person }: { step: StepInfo; person: DemoPers
         loading={busy === next}
         onClick={() => void become(next)}
       >
-        {next === "public" ? "Watch as the public" : `Continue as ${CAST[next].name}`}
+        {next === "public" ? "Watch as the public" : `Switch to ${CAST[next].name}`}
       </Button>
       {error ? (
         <p role="alert" className="text-danger">
@@ -119,8 +123,8 @@ export function StartHere({ person }: { person: DemoPerson }) {
         No demo repair yet
       </h2>
       <p className="max-w-prose text-muted">
-        Start the demo to get the toilets case at Thandolwethu Primary. You play all five people
-        in turn.
+        Start the demo to get the toilets case at Thandolwethu Primary. You play all five
+        people in turn.
       </p>
       <Button
         size="lg"

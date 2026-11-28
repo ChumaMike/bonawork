@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { LedgerPanel } from "@/components/ledger-state";
 import { StatusProgress } from "@/components/status";
 import type { BlockchainReceipt } from "@/shared";
-import Home from "./about/page";
+import Home from "./page";
 
 afterEach(cleanup);
 
@@ -48,10 +48,17 @@ describe("home page", () => {
   });
 
   it("links only to public pages that exist, and to no staff workspace", () => {
-    render(<Home />);
+    const { container } = render(<Home />);
+    // The money section links to the live case and the example cases; the rest of the page does not.
+    const money = container.querySelector('[aria-labelledby="money-title"]');
     const hrefs = () =>
       [
-        ...new Set(screen.getAllByRole("link").map((link) => link.getAttribute("href"))),
+        ...new Set(
+          screen
+            .getAllByRole("link")
+            .filter((link) => !money?.contains(link))
+            .map((link) => link.getAttribute("href")),
+        ),
       ].sort();
     // "/demo" is the guided demo (on unless BONAWORK_DEMO_MODE=off).
     expect(hrefs()).toEqual(["/demo", "/issues", "/report", "/schools", "/track"]);
@@ -149,7 +156,7 @@ describe("home page", () => {
     fireEvent.click(money);
     expect(money).toHaveAttribute("aria-expanded", "true");
     expect(faq.getByRole("region", { name: "Does any money move?" })).toHaveTextContent(
-      "It is an instruction, not a payment.",
+      "No real money moves yet.",
     );
 
     fireEvent.click(questions[0]);
@@ -174,10 +181,12 @@ describe("home page", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows no amount, and never says paid or resolved", () => {
+  it("shows amounts only on the money line, and never says paid or resolved", () => {
     const { container } = render(<Home />);
     const text = container.textContent ?? "";
-    expect(text).not.toMatch(/\bR\s?\d/);
+    const money =
+      container.querySelector('[aria-labelledby="money-title"]')?.textContent ?? "";
+    expect(text.replace(money, "")).not.toMatch(/\bR\s?\d/);
     expect(text).not.toMatch(/\bpaid\b|\bresolved\b|BonaBlock/i);
     // No finished case in the practice data: the showcase section is absent, not empty.
     expect(screen.queryByTestId("public-trail-showcase")).not.toBeInTheDocument();

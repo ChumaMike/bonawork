@@ -71,7 +71,7 @@ export const SEED_SCHOOLS: SeedSchool[] = [
     participation: "participating",
     participatingSince: "2026-10-05T06:00:00.000Z",
     about:
-      "A no-fee primary school with Grade R to Grade 7 in Emseni township. Languages: isiZulu, Sesotho and English. Demo data — a fictional school.",
+      "A no-fee primary school with Grade R to Grade 7 in Emseni township. Languages: isiZulu, Sesotho and English. Example data: a fictional school.",
   },
   {
     id: uid(1, 2),

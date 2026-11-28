@@ -83,7 +83,7 @@ export function Hero() {
         <div className="vl-hero-actions" data-rise style={delay(240)}>
           {DEMO_ON ? (
             <Link href="/demo" className="vl-btn vl-btn-white" data-testid="try-demo">
-              Try the demo
+              See a repair
             </Link>
           ) : null}
           <Link

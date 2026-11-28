@@ -113,7 +113,11 @@ export function SentLine({ sent }: { sent: Sent }) {
 
 // ------------------------------------------------------------------ steps
 
-export function lastTx(escrow: PublicEscrow | null, step: EscrowTx["step"], index?: 0 | 1) {
+export function lastTx(
+  escrow: PublicEscrow | null,
+  step: EscrowTx["step"],
+  index?: 0 | 1,
+) {
   const txs = escrow?.transactions ?? [];
   for (let i = txs.length - 1; i >= 0; i--) {
     if (txs[i].step === step && (index === undefined || txs[i].index === index))
@@ -224,7 +228,7 @@ export function StepAction({
             Put in {rand(materials + labour)}, held until checked
           </Button>
           <p className="text-sm text-muted">
-            The demo funder key signs on the server (devnet).
+            The funder test key signs on the server (devnet).
             {POLLAR_ENABLED ? (
               <>
                 {" "}
@@ -574,10 +578,9 @@ export function RestartButton({ primary = false }: { primary?: boolean }) {
           }
         }}
       >
-        Restart demo
+        Start a new case
       </Button>
       {error ? <p className="text-sm text-danger">{error}</p> : null}
     </div>
   );
 }
-

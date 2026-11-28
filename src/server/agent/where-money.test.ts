@@ -11,14 +11,18 @@ const reply = (answer: string): AiDeps => ({
 describe("Where's the money?", () => {
   it("writes the facts in code, labels the sample and never says paid", () => {
     const facts = moneyFacts(SAMPLE_MONEY_STATE);
-    expect(facts[0]).toMatch(/sample case/);
+    expect(facts[0]).toMatch(/example case/);
     expect(facts.join(" ")).toContain("Held in the escrow now: R3 870.00.");
     expect(facts.join(" ")).toMatch(/sandbox demo rand/);
     expect(facts.join(" ")).not.toMatch(/\b(paid|resolved)\b/i);
   });
 
   it("answers from the facts with no model", async () => {
-    const answer = await answerWhereMoney({ generate: null, model: "t" }, SAMPLE_MONEY_STATE, "Where is it?");
+    const answer = await answerWhereMoney(
+      { generate: null, model: "t" },
+      SAMPLE_MONEY_STATE,
+      "Where is it?",
+    );
     expect(answer.source).toBe("rules");
     expect(answer.sample).toBe(true);
     expect(answer.answer).toContain("R3 870.00");
@@ -26,7 +30,9 @@ describe("Where's the money?", () => {
 
   it("uses the model's words when every number is a fact's", async () => {
     const answer = await answerWhereMoney(
-      reply("R3 870.00 is held in the escrow. R2 580.00 was sent to the contractor's wallet."),
+      reply(
+        "R3 870.00 is held in the escrow. R2 580.00 was sent to the contractor's wallet.",
+      ),
       SAMPLE_MONEY_STATE,
       "Where is the money?",
     );
@@ -34,7 +40,11 @@ describe("Where's the money?", () => {
   });
 
   it("refuses an invented amount or a word like paid", async () => {
-    const invented = await answerWhereMoney(reply("R9 999.00 is held."), SAMPLE_MONEY_STATE, "?");
+    const invented = await answerWhereMoney(
+      reply("R9 999.00 is held."),
+      SAMPLE_MONEY_STATE,
+      "?",
+    );
     expect(invented.source).toBe("rules");
     const paid = await answerWhereMoney(
       reply("The contractor was paid R2 580.00."),

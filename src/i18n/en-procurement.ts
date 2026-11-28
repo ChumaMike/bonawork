@@ -246,10 +246,10 @@ export const procurement = {
     plainNote: "This explains what the rules found.",
     correct: "Send a corrected invoice",
     quick: {
-      action: "Demo shortcut: send the corrected sample invoice",
+      action: "Quick fill: send the corrected sample invoice",
       reading: "Bona AI is reading the corrected invoice…",
       sending: "The rules are checking it against the order and the delivery…",
-      note: "For the demo. Bona AI reads the sample invoice and it is sent in one step. Normally the supplier checks every field first.",
+      note: "Bona AI reads the sample invoice and it is sent in one step. Normally the supplier checks every field first.",
       failed: "That did not work. Use “Send a corrected invoice” instead.",
     },
     waitingForSupplier: "Waiting for the supplier to send a corrected invoice.",
@@ -279,8 +279,8 @@ export const procurement = {
   },
 
   orderShortcut: {
-    action: "Demo shortcut: use a sample order",
-    note: "For the demo. Fills in the demo supplier, a scope and two sample lines. Nothing is recorded until you press Approve work order.",
+    action: "Quick fill: use a sample order",
+    note: "Fills in the sample supplier, a scope and two sample lines. Nothing is recorded until you press Approve work order.",
     /** The demo supplier's registration reference, the same in the sample data and the live demo. */
     supplierRef: "SUP-2026-0417",
     scope: (title: string, location: string) =>
@@ -301,8 +301,8 @@ export const procurement = {
     ],
   },
   reviewShortcut: {
-    action: "Demo shortcut: use sample answers",
-    note: "For the demo. Fills the three answers with Yes and adds a sample note. Nothing is recorded until you press Verify completion.",
+    action: "Quick fill: use sample answers",
+    note: "Fills the three answers with Yes and adds a sample note. Nothing is recorded until you press Verify completion.",
     sampleNote:
       "I checked the repair at the school. It matches what the school says and it is safe to use.",
   },

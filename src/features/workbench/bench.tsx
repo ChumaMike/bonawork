@@ -84,7 +84,13 @@ export function RailRow({
           ✓
         </span>
       ) : photo ? (
-        <Photo name={photo} alt="" shape="free" sizes="56px" className="size-14 rounded-[10px]" />
+        <Photo
+          name={photo}
+          alt=""
+          shape="free"
+          sizes="56px"
+          className="size-14 rounded-[10px]"
+        />
       ) : (
         <span aria-hidden="true" className="size-14 rounded-[10px] bg-sunken" />
       )}
@@ -101,23 +107,42 @@ export function RailRow({
             {tag.text}
           </span>
         ) : null}
-        {status ? <span className={cn("text-[0.8rem]", TONE_TEXT[status.tone])}>{status.text}</span> : null}
+        {status ? (
+          <span className={cn("text-[0.8rem]", TONE_TEXT[status.tone])}>
+            {status.text}
+          </span>
+        ) : null}
       </span>
-      {amount ? <strong className="text-[0.95rem] whitespace-nowrap">{amount}</strong> : <span />}
+      {amount ? (
+        <strong className="text-[0.95rem] whitespace-nowrap">{amount}</strong>
+      ) : (
+        <span />
+      )}
     </>
   );
   const className = cn(
     "grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left text-ink sm:px-6",
-    selected ? "border-l-4 border-brand bg-brand-soft pl-3 sm:pl-5" : "border-b border-line hover:bg-sunken",
+    selected
+      ? "border-l-4 border-brand bg-brand-soft pl-3 sm:pl-5"
+      : "border-b border-line hover:bg-sunken",
   );
   if (onClick)
     return (
-      <button type="button" onClick={onClick} aria-pressed={selected} className={className}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={selected}
+        className={className}
+      >
         {body}
       </button>
     );
   return (
-    <Link href={href ?? "#"} aria-current={selected ? "true" : undefined} className={className}>
+    <Link
+      href={href ?? "#"}
+      aria-current={selected ? "true" : undefined}
+      className={className}
+    >
       {body}
     </Link>
   );
@@ -148,7 +173,9 @@ export function RailList({
           ) : (
             <span>{row.label}</span>
           )}
-          <span className={cn("text-right whitespace-nowrap", TONE_TEXT[row.tone])}>{row.status}</span>
+          <span className={cn("text-right whitespace-nowrap", TONE_TEXT[row.tone])}>
+            {row.status}
+          </span>
         </div>
       ))}
       {note ? <p className="pt-1 text-xs text-faint">{note}</p> : null}
@@ -200,7 +227,7 @@ export function CaseRail({
         sizes="(min-width: 1024px) 400px, 100vw"
         className="h-44 w-full rounded-xl"
       />
-      <p className="-mt-3 text-xs text-faint">Example photo for the demo</p>
+      <p className="-mt-3 text-xs text-faint">Example photo</p>
       <div>
         <p className="text-[0.8rem] text-muted">
           {demo.schoolName} · {demo.reference}
@@ -236,7 +263,10 @@ function MoneySplit({
   const key = (on: boolean) => (
     <span
       aria-hidden="true"
-      className={cn("mr-1.5 inline-block size-2.5 rounded-[2px]", on ? "bg-accent" : "bg-sun")}
+      className={cn(
+        "mr-1.5 inline-block size-2.5 rounded-[2px]",
+        on ? "bg-accent" : "bg-sun",
+      )}
     />
   );
   return (
@@ -273,18 +303,34 @@ function MoneySplit({
 }
 
 /** The phone summary above the task: thumbnail, title and the split. */
-export function CaseSummary({ demo, lit }: { demo: GuidedDemo; lit: [boolean, boolean] }) {
+export function CaseSummary({
+  demo,
+  lit,
+}: {
+  demo: GuidedDemo;
+  lit: [boolean, boolean];
+}) {
   const split = splitOf(demo);
   const funded = demo.escrow?.funded === true;
   return (
     <div className="-mx-4 -mt-5 flex items-center gap-3 border-b border-line bg-surface px-4 py-3.5 sm:-mx-8 sm:px-8">
-      <Photo name="toilets_before" alt="" shape="free" sizes="64px" className="size-16 rounded-[10px]" />
+      <Photo
+        name="toilets_before"
+        alt=""
+        shape="free"
+        sizes="64px"
+        className="size-16 rounded-[10px]"
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="font-semibold">Toilets, {demo.schoolName}</p>
         <SplitBar split={split} lit={lit} size="sm" />
         <p className="text-[0.8rem] text-muted">
           {rand(split[0] + split[1])} {funded ? "locked" : "not locked yet"}
-          {lit[0] ? ` · ${rand(split[0])} on this check` : lit[1] ? ` · ${rand(split[1])} on this check` : ""}
+          {lit[0]
+            ? ` · ${rand(split[0])} on this check`
+            : lit[1]
+              ? ` · ${rand(split[1])} on this check`
+              : ""}
         </p>
       </div>
     </div>
@@ -356,14 +402,21 @@ function Papers({ demo }: { demo: GuidedDemo }) {
       </section>
       {demo.budget ? (
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold tracking-normal">The quote, checked against shops</h2>
+          <h2 className="text-lg font-semibold tracking-normal">
+            The quote, checked against shops
+          </h2>
           <ul className="flex flex-col text-[0.95rem]">
             {demo.budget.lines.map((l) => (
-              <li key={l.description} className="flex justify-between gap-3 border-b border-line py-2">
+              <li
+                key={l.description}
+                className="flex justify-between gap-3 border-b border-line py-2"
+              >
                 <span>
                   {l.quantity} × {l.description}
                 </span>
-                <span className="tabular-nums">{rand(l.quantity * l.unitPriceCents)}</span>
+                <span className="tabular-nums">
+                  {rand(l.quantity * l.unitPriceCents)}
+                </span>
               </li>
             ))}
           </ul>
@@ -376,7 +429,10 @@ function Papers({ demo }: { demo: GuidedDemo }) {
         ) : (
           <ul className="flex flex-col text-[0.95rem]">
             {txs.map((t) => (
-              <li key={t.signature} className="flex flex-wrap justify-between gap-x-3 border-b border-line py-2">
+              <li
+                key={t.signature}
+                className="flex flex-wrap justify-between gap-x-3 border-b border-line py-2"
+              >
                 <span>
                   {TX_LABEL[t.step] ?? t.step}
                   {t.index !== undefined ? `, Check ${t.index + 1}` : ""}
@@ -412,17 +468,29 @@ export function ProofPhoto({
 }) {
   return (
     <figure className="m-0 flex flex-col gap-1.5">
-      <Photo name={photo} alt={alt} shape="free" sizes="(min-width: 1024px) 240px, 33vw" className="h-28 w-full rounded-xl sm:h-36" />
+      <Photo
+        name={photo}
+        alt={alt}
+        shape="free"
+        sizes="(min-width: 1024px) 240px, 33vw"
+        className="h-28 w-full rounded-xl sm:h-36"
+      />
       <figcaption className="text-[0.8rem] text-muted">
         {caption}
-        {example ? <span className="block text-faint">Example photo for the demo</span> : null}
+        {example ? <span className="block text-faint">Example photo</span> : null}
       </figcaption>
     </figure>
   );
 }
 
 /** The big question at the top of a task. */
-export function TaskHeading({ title, children }: { title: string; children?: ReactNode }) {
+export function TaskHeading({
+  title,
+  children,
+}: {
+  title: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-2">
       <h2
@@ -431,7 +499,11 @@ export function TaskHeading({ title, children }: { title: string; children?: Rea
       >
         {title}
       </h2>
-      {children ? <div className="max-w-prose text-[1.05rem] leading-normal text-muted">{children}</div> : null}
+      {children ? (
+        <div className="max-w-prose text-[1.05rem] leading-normal text-muted">
+          {children}
+        </div>
+      ) : null}
     </div>
   );
 }

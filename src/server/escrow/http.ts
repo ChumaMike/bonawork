@@ -67,7 +67,7 @@ export function isLowSolError(error: unknown): boolean {
   return texts.some((t) => LOW_SOL.test(t));
 }
 
-export const LOW_SOL_TEXT = "Demo wallet needs a top-up, try again later.";
+export const LOW_SOL_TEXT = "The test wallet needs a top-up. Try again later.";
 
 export function escrowErrorResponse(error: unknown): Response | null {
   if (error instanceof HttpError || error instanceof z.ZodError) return null;

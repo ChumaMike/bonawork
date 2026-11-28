@@ -17,7 +17,8 @@ import { MoneyLine } from "./money-line";
 import { exampleLine, guidedLine, type CaseLine } from "./model";
 
 /** The headline of the live demo case. */
-export const DEMO_HEADLINE = "Two of four toilets leak. 380 learners share the two that work.";
+export const DEMO_HEADLINE =
+  "Two of four toilets leak. 380 learners share the two that work.";
 
 function CaseLayout({
   school,
@@ -56,7 +57,7 @@ function CaseLayout({
             sizes="(min-width: 640px) 260px, 100vw"
             className="-mx-4 h-44 w-[calc(100%+2rem)] sm:mx-0 sm:h-[170px] sm:w-[260px] sm:rounded-[14px]"
           />
-          <figcaption className="text-xs text-faint">Example photo for the demo</figcaption>
+          <figcaption className="text-xs text-faint">Example photo</figcaption>
         </figure>
       </section>
       <section
@@ -92,7 +93,9 @@ export function DemoCaseScreen() {
   const live = useLive();
   if (live.loading) return <PageLoading />;
   if (live.guided.status === "off")
-    return <p className="page-wrap py-16 text-lg">The guided demo is switched off on this server.</p>;
+    return (
+      <p className="page-wrap py-16 text-lg">This case is not set up on this server.</p>
+    );
   if (live.guided.status === "error")
     return <p className="page-wrap py-16 text-lg">{live.guided.message}</p>;
   const { demo, step, now } = live;
@@ -118,11 +121,13 @@ export function DemoCaseScreen() {
       people={LIVE_PEOPLE}
     >
       <details className="border-t border-line pt-4 text-sm text-muted">
-        <summary className="cursor-pointer font-medium text-ink">Technical details</summary>
+        <summary className="cursor-pointer font-medium text-ink">
+          Technical details
+        </summary>
         <div className="mt-2 flex flex-col gap-2">
           <p>
-            Escrow program on Solana devnet. Token: sandbox demo rand (BDZAR), no real value. The
-            demo people sign with keys held by the server.
+            Escrow program on Solana devnet. Token: sandbox demo rand (BDZAR), no real
+            value. The demo people sign with keys held by the server.
           </p>
           {demo.escrow ? (
             <p className="font-mono break-all">
@@ -154,21 +159,36 @@ function StartBand() {
 }
 
 /** What happens next, and the button for it when the public can do it. */
-function LiveBand({ demo, step, now }: { demo: GuidedDemo; step: StepInfo; now: number }) {
+function LiveBand({
+  demo,
+  step,
+  now,
+}: {
+  demo: GuidedDemo;
+  step: StepInfo;
+  now: number;
+}) {
   const { become, busy, error } = useBecome();
   const publicTurn = step.person === "public" || step.person === null;
   if (publicTurn) {
     return (
       <div className="flex w-full flex-col gap-4">
         <div>
-          <p className="text-sm text-muted">Demo · {stepCounter(step)}</p>
+          <p className="text-sm text-muted">{stepCounter(step)}</p>
           <p className="text-lg font-semibold">{step.title}</p>
           <p className="text-sm text-muted">{step.why}</p>
         </div>
         {demo.shared ? (
-          <p className="text-[0.95rem]">You are watching a shared sample case, so the buttons are off.</p>
+          <p className="text-[0.95rem]">
+            You are watching a shared sample case, so the buttons are off.
+          </p>
         ) : (
-          <StepAction key={`${step.id}:${demo.caseId}`} step={step} demo={demo} now={now} />
+          <StepAction
+            key={`${step.id}:${demo.caseId}`}
+            step={step}
+            demo={demo}
+            now={now}
+          />
         )}
       </div>
     );
@@ -190,7 +210,7 @@ function LiveBand({ demo, step, now }: { demo: GuidedDemo; step: StepInfo; now: 
         loading={busy === who}
         onClick={() => void become(who)}
       >
-        Continue as {CAST[who].name}
+        Switch to {CAST[who].name}
       </Button>
       {error ? (
         <p role="alert" className="w-full text-danger">
@@ -246,13 +266,17 @@ export function ExampleCaseScreen() {
       band={
         <>
           <div className="min-w-0 flex-[1_1_420px]">
-            <p className="text-lg font-semibold">This is an example repair for the demo</p>
+            <p className="text-lg font-semibold">This is an example repair</p>
             <p className="text-sm text-muted">
-              Nothing on this page ran on Solana. The toilets case at Thandolwethu Primary does: follow
-              it to see every step and its transaction.
+              Nothing on this page ran on Solana. The toilets case at Thandolwethu Primary
+              does: follow it to see every step and its transaction.
             </p>
           </div>
-          <ButtonLink href="/demo" variant="secondary" className="border-2 border-brand text-brand-strong">
+          <ButtonLink
+            href="/demo"
+            variant="secondary"
+            className="border-2 border-brand text-brand-strong"
+          >
             Follow the live repair
           </ButtonLink>
         </>

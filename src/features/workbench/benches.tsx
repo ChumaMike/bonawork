@@ -7,14 +7,7 @@ import { cn } from "@/components/ui/cn";
 import { PageLoading } from "@/components/ui/page";
 import type { GuidedDemo } from "@/features/demo/client";
 import type { DemoPerson, StepInfo } from "@/features/demo/steps";
-import {
-  Bench,
-  CaseRail,
-  CaseSummary,
-  CaseTabs,
-  RailList,
-  RailRow,
-} from "./bench";
+import { Bench, CaseRail, CaseSummary, CaseTabs, RailList, RailRow } from "./bench";
 import {
   DEMO_SCHOOL,
   EXAMPLE_REPAIRS,
@@ -26,7 +19,7 @@ import { StartHere, useLive } from "./live";
 import { guidedLine, liveStatus, rand } from "./model";
 import { ContractorTask, FunderLock, LockPanel, ReviewerTask, SchoolTask } from "./tasks";
 
-const EXAMPLE_NOTE = "Example repairs for the demo. Only the toilets case runs on Solana.";
+const EXAMPLE_NOTE = "Example cases. The toilets case runs on Solana devnet.";
 
 /** Loading, switched off, or no case yet: the same three answers on every bench. */
 function useBenchGate(person: DemoPerson) {
@@ -35,7 +28,7 @@ function useBenchGate(person: DemoPerson) {
   if (live.loading) gate = <PageLoading />;
   else if (live.guided.status === "off")
     gate = (
-      <p className="page-wrap py-16 text-lg">The guided demo is switched off on this server.</p>
+      <p className="page-wrap py-16 text-lg">This case is not set up on this server.</p>
     );
   else if (live.guided.status === "error")
     gate = <p className="page-wrap py-16 text-lg">{live.guided.message}</p>;
@@ -56,7 +49,15 @@ export function SchoolBench() {
   return <SchoolBenchView demo={demo} step={step} now={now} />;
 }
 
-function SchoolBenchView({ demo, step, now }: { demo: GuidedDemo; step: StepInfo; now: number }) {
+function SchoolBenchView({
+  demo,
+  step,
+  now,
+}: {
+  demo: GuidedDemo;
+  step: StepInfo;
+  now: number;
+}) {
   const ours = EXAMPLE_REPAIRS.filter((r) => r.school === DEMO_SCHOOL.name);
   const live = liveStatus(step, "school");
   const tones = [live.tone, ...ours.map((r) => exampleStatus(r).tone)];
@@ -123,8 +124,16 @@ function SchoolBenchView({ demo, step, now }: { demo: GuidedDemo; step: StepInfo
               <h2 className="text-base font-semibold">Fixed here before</h2>
               <div className="grid grid-cols-2 gap-1.5">
                 <figure className="m-0 flex flex-col gap-1">
-                  <Photo name="ceiling_before" alt="A broken classroom ceiling, before" shape="free" sizes="180px" className="h-24 w-full rounded-lg" />
-                  <figcaption className="text-xs font-semibold text-danger">Before, 12 Oct</figcaption>
+                  <Photo
+                    name="ceiling_before"
+                    alt="A broken classroom ceiling, before"
+                    shape="free"
+                    sizes="180px"
+                    className="h-24 w-full rounded-lg"
+                  />
+                  <figcaption className="text-xs font-semibold text-danger">
+                    Before, 12 Oct
+                  </figcaption>
                 </figure>
                 <figure className="m-0 flex flex-col gap-1">
                   <Photo
@@ -134,25 +143,44 @@ function SchoolBenchView({ demo, step, now }: { demo: GuidedDemo; step: StepInfo
                     sizes="180px"
                     className="h-24 w-full rounded-lg"
                   />
-                  <figcaption className="text-xs font-semibold text-st-verified">After, checked 3 Nov</figcaption>
+                  <figcaption className="text-xs font-semibold text-st-verified">
+                    After, checked 3 Nov
+                  </figcaption>
                 </figure>
               </div>
-              <span className="text-xs text-faint">Example photo for the demo</span>
+              <span className="text-xs text-faint">Example photo</span>
               <p className="pt-2 text-xs text-faint">{EXAMPLE_NOTE}</p>
             </div>
           </div>
         }
       >
-        <CaseTabs demo={demo} line={guidedLine(demo, now)} task={<SchoolTask demo={demo} step={step} now={now} />} />
+        <CaseTabs
+          demo={demo}
+          line={guidedLine(demo, now)}
+          task={<SchoolTask demo={demo} step={step} now={now} />}
+        />
       </Bench>
     </>
   );
 }
 
-function Count({ n, label, green = false }: { n: number; label: string; green?: boolean }) {
+function Count({
+  n,
+  label,
+  green = false,
+}: {
+  n: number;
+  label: string;
+  green?: boolean;
+}) {
   return (
     <span className="rounded-xl bg-surface px-3.5 py-2.5 text-sm">
-      <strong className={cn("block text-[1.375rem] tracking-[-0.02em]", green && "text-st-verified")}>
+      <strong
+        className={cn(
+          "block text-[1.375rem] tracking-[-0.02em]",
+          green && "text-st-verified",
+        )}
+      >
         {n}
       </strong>
       {label}
@@ -171,9 +199,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "small", label: "Under R3 000" },
 ];
 
-type FundRow =
-  | { kind: "live" }
-  | { kind: "example"; repair: ExampleRepair };
+type FundRow = { kind: "live" } | { kind: "example"; repair: ExampleRepair };
 
 export function FunderBench() {
   const { demo, step, now, gate } = useBenchGate("funder");
@@ -181,7 +207,15 @@ export function FunderBench() {
   return <FunderBenchView demo={demo} step={step} now={now} />;
 }
 
-function FunderBenchView({ demo, step, now }: { demo: GuidedDemo; step: StepInfo; now: number }) {
+function FunderBenchView({
+  demo,
+  step,
+  now,
+}: {
+  demo: GuidedDemo;
+  step: StepInfo;
+  now: number;
+}) {
   const [filter, setFilter] = useState<Filter>("all");
   const [chosen, setChosen] = useState<string>("live");
   const open = EXAMPLE_REPAIRS.filter((r) => r.stage === "needs_funder");
@@ -189,18 +223,26 @@ function FunderBenchView({ demo, step, now }: { demo: GuidedDemo; step: StepInfo
   const total = demo.template.amounts[0] + demo.template.amounts[1];
 
   const rows: FundRow[] = useMemo(() => {
-    const all: FundRow[] = [{ kind: "live" }, ...open.map((repair) => ({ kind: "example" as const, repair }))];
-    const amount = (r: FundRow) => (r.kind === "live" ? total : (exampleTotal(r.repair) ?? 0));
+    const all: FundRow[] = [
+      { kind: "live" },
+      ...open.map((repair) => ({ kind: "example" as const, repair })),
+    ];
+    const amount = (r: FundRow) =>
+      r.kind === "live" ? total : (exampleTotal(r.repair) ?? 0);
     const danger = (r: FundRow) => r.kind === "live" || r.repair.tag?.tone === "danger";
     const water = (r: FundRow) =>
-      r.kind === "live" || r.repair.category === "water" || r.repair.category === "sanitation";
-    if (filter === "danger") return [...all.filter(danger), ...all.filter((r) => !danger(r))];
+      r.kind === "live" ||
+      r.repair.category === "water" ||
+      r.repair.category === "sanitation";
+    if (filter === "danger")
+      return [...all.filter(danger), ...all.filter((r) => !danger(r))];
     if (filter === "water") return all.filter(water);
     if (filter === "small") return all.filter((r) => amount(r) < 300_000);
     return all;
   }, [filter, open, total]);
 
-  const example = chosen === "live" ? null : (open.find((r) => r.slug === chosen) ?? null);
+  const example =
+    chosen === "live" ? null : (open.find((r) => r.slug === chosen) ?? null);
 
   return (
     <Bench
@@ -208,9 +250,12 @@ function FunderBenchView({ demo, step, now }: { demo: GuidedDemo; step: StepInfo
         <div className="flex flex-col py-5">
           <div className="flex flex-col gap-2.5 px-4 pb-3.5 sm:px-6">
             <div>
-              <h1 className="text-xl font-semibold tracking-[-0.02em]">Vaal Ridge repair fund</h1>
+              <h1 className="text-xl font-semibold tracking-[-0.02em]">
+                Vaal Ridge repair fund
+              </h1>
               <p className="text-sm text-muted">
-                Sandbox rand. The toilets case is live on Solana devnet; the rest are examples.
+                Sandbox rand. The toilets case is live on Solana devnet; the rest are
+                examples.
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
@@ -222,7 +267,9 @@ function FunderBenchView({ demo, step, now }: { demo: GuidedDemo; step: StepInfo
                   onClick={() => setFilter(f.id)}
                   className={cn(
                     "flex min-h-9 items-center rounded-full px-3 text-[0.8rem]",
-                    filter === f.id ? "bg-ink font-semibold text-on-brand" : "border border-line-strong",
+                    filter === f.id
+                      ? "bg-ink font-semibold text-on-brand"
+                      : "border border-line-strong",
                   )}
                 >
                   {f.id === "all" ? `All ${open.length + 1}` : f.label}
@@ -262,7 +309,14 @@ function FunderBenchView({ demo, step, now }: { demo: GuidedDemo; step: StepInfo
               note={EXAMPLE_NOTE}
               rows={[
                 ...(demo.escrow?.funded
-                  ? [{ label: "Toilets, Thandolwethu", status: liveStatus(step, "funder").text, tone: liveStatus(step, "funder").tone, href: "/demo" }]
+                  ? [
+                      {
+                        label: "Toilets, Thandolwethu",
+                        status: liveStatus(step, "funder").text,
+                        tone: liveStatus(step, "funder").tone,
+                        href: "/demo",
+                      },
+                    ]
                   : []),
                 ...funded.map((r) => ({
                   label: `${r.title.split(",")[0].replace(/^Broken /, "")}, ${r.schoolShort.split(" ")[0]}`,
@@ -272,7 +326,11 @@ function FunderBenchView({ demo, step, now }: { demo: GuidedDemo; step: StepInfo
                       : r.stage === "objected"
                         ? "School objected"
                         : "Waiting for Check 2",
-                  tone: (r.stage === "fixed" ? "done" : r.stage === "objected" ? "stopped" : "muted") as "done" | "stopped" | "muted",
+                  tone: (r.stage === "fixed"
+                    ? "done"
+                    : r.stage === "objected"
+                      ? "stopped"
+                      : "muted") as "done" | "stopped" | "muted",
                   href: `/cases/${r.slug}`,
                 })),
               ]}
@@ -326,10 +384,14 @@ function ExampleFund({ repair }: { repair: ExampleRepair }) {
         payees={["the supplier", "the contractor"]}
       />
       <div className="rounded-[14px] bg-brand-soft px-4 py-4 text-[0.95rem]">
-        This is an example repair for the demo, so it cannot be locked here. Only the toilets case
-        runs on Solana devnet.
+        This is an example repair for the demo, so it cannot be locked here. Only the
+        toilets case runs on Solana devnet.
       </div>
-      <ButtonLink href={`/cases/${repair.slug}`} variant="secondary" className="self-start">
+      <ButtonLink
+        href={`/cases/${repair.slug}`}
+        variant="secondary"
+        className="self-start"
+      >
         See its case page
       </ButtonLink>
     </div>
@@ -354,14 +416,23 @@ export function ContractorBench() {
             rows={others.map((r) => ({
               label: `${r.title.replace(/^Broken /, "").replace(/ over the Grade 4 class/, "")}, ${r.schoolShort}`,
               status: r.contractorNote ?? exampleStatus(r).text,
-              tone: r.stage === "fixed" ? "done" : r.contractorNote?.startsWith("Ask") ? "need" : "muted",
+              tone:
+                r.stage === "fixed"
+                  ? "done"
+                  : r.contractorNote?.startsWith("Ask")
+                    ? "need"
+                    : "muted",
               href: `/cases/${r.slug}`,
             }))}
           />
         </CaseRail>
       }
     >
-      <CaseTabs demo={demo} line={guidedLine(demo, now)} task={<ContractorTask demo={demo} step={step} />} />
+      <CaseTabs
+        demo={demo}
+        line={guidedLine(demo, now)}
+        task={<ContractorTask demo={demo} step={step} />}
+      />
     </Bench>
   );
 }
@@ -391,7 +462,11 @@ export function ReviewerBench() {
         </CaseRail>
       }
     >
-      <CaseTabs demo={demo} line={guidedLine(demo, now)} task={<ReviewerTask demo={demo} step={step} />} />
+      <CaseTabs
+        demo={demo}
+        line={guidedLine(demo, now)}
+        task={<ReviewerTask demo={demo} step={step} />}
+      />
     </Bench>
   );
 }

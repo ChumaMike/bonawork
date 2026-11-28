@@ -40,9 +40,11 @@ export function impactNote(impact: LearnerImpact): string {
   const parts: string[] = [];
   if (impact.learners) parts.push(`${impact.learners} learners cannot use it`);
   if (impact.since) parts.push(`since: ${impact.since}`);
-  if (impact.instead?.length) parts.push(`instead they ${impact.instead.join(", ").toLowerCase()}`);
+  if (impact.instead?.length)
+    parts.push(`instead they ${impact.instead.join(", ").toLowerCase()}`);
   if (impact.danger === "yes") parts.push("someone is in danger now");
-  if (impact.danger === "unhealthy") parts.push("no one is in danger, but it is unhealthy");
+  if (impact.danger === "unhealthy")
+    parts.push("no one is in danger, but it is unhealthy");
   return parts.length ? `Learners: ${parts.join("; ")}.` : "";
 }
 
@@ -71,7 +73,9 @@ function Chip({
       onClick={onClick}
       className={cn(
         "flex min-h-10 items-center rounded-full px-3.5 text-sm",
-        on ? "border-2 border-brand bg-brand-soft font-semibold" : "border border-line-strong",
+        on
+          ? "border-2 border-brand bg-brand-soft font-semibold"
+          : "border border-line-strong",
       )}
     >
       {children}
@@ -101,7 +105,10 @@ function ImpactFields({
             min={0}
             value={value.learners ?? ""}
             onChange={(e) =>
-              onChange({ ...value, learners: e.target.value ? Number(e.target.value) : undefined })
+              onChange({
+                ...value,
+                learners: e.target.value ? Number(e.target.value) : undefined,
+              })
             }
             className="h-12 rounded-xl border border-line-strong px-3.5 font-normal"
           />
@@ -149,7 +156,9 @@ function ImpactFields({
             <Chip
               key={d.id}
               on={value.danger === d.id}
-              onClick={() => onChange({ ...value, danger: value.danger === d.id ? undefined : d.id })}
+              onClick={() =>
+                onChange({ ...value, danger: value.danger === d.id ? undefined : d.id })
+              }
             >
               {d.label}
             </Chip>
@@ -157,8 +166,8 @@ function ImpactFields({
         </div>
         {value.danger === "yes" ? (
           <p className="text-sm font-semibold text-danger">
-            If someone could be hurt now, keep learners away and phone the district office too.
-            This report does not replace that call.
+            If someone could be hurt now, keep learners away and phone the district office
+            too. This report does not replace that call.
           </p>
         ) : null}
       </div>
@@ -179,12 +188,20 @@ function AfterRail() {
   ];
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-6">
-      <h2 className="text-xl font-semibold tracking-[-0.02em]">What happens after you send it</h2>
+      <h2 className="text-xl font-semibold tracking-[-0.02em]">
+        What happens after you send it
+      </h2>
       <ol className="relative m-0 list-none p-0">
         {steps.map(([bold, rest], i) => (
-          <li key={bold} className="relative grid grid-cols-[22px_minmax(0,1fr)] gap-3 pb-4 last:pb-0">
+          <li
+            key={bold}
+            className="relative grid grid-cols-[22px_minmax(0,1fr)] gap-3 pb-4 last:pb-0"
+          >
             {i < steps.length - 1 ? (
-              <span aria-hidden="true" className="absolute top-5 bottom-0 left-[9px] w-1 bg-line" />
+              <span
+                aria-hidden="true"
+                className="absolute top-5 bottom-0 left-[9px] w-1 bg-line"
+              />
             ) : null}
             <span
               aria-hidden="true"
@@ -200,9 +217,10 @@ function AfterRail() {
         ))}
       </ol>
       <div className="rounded-[14px] bg-accent-soft px-4 py-3.5 text-sm leading-normal text-accent-strong">
-        <strong className="font-semibold">Why you don&apos;t name a price.</strong> The school reports
-        the problem, not the cost. A price comes from the quote and the supplier&apos;s receipt, and is
-        public once a funder locks the money. That way nobody can pad a report.
+        <strong className="font-semibold">Why you don&apos;t name a price.</strong> The
+        school reports the problem, not the cost. A price comes from the quote and the
+        supplier&apos;s receipt, and is public once a funder locks the money. That way
+        nobody can pad a report.
       </div>
     </div>
   );
@@ -212,9 +230,18 @@ function Frame({ school, children }: { school: string; children: ReactNode }) {
   return (
     <>
       <section className="relative h-[120px] overflow-hidden bg-ink sm:h-[140px]">
-        <Photo name="school_brick" alt="" priority shape="free" sizes="100vw" className="absolute inset-0 h-full w-full" />
+        <Photo
+          name="school_brick"
+          alt=""
+          priority
+          shape="free"
+          sizes="100vw"
+          className="absolute inset-0 h-full w-full"
+        />
         <div className="absolute bottom-4 left-4 rounded-[14px] bg-ink px-4 py-3 text-on-brand sm:left-6">
-          <span className="text-xl font-bold tracking-[-0.03em] sm:text-2xl">{school}</span>
+          <span className="text-xl font-bold tracking-[-0.03em] sm:text-2xl">
+            {school}
+          </span>
         </div>
       </section>
       <div className="flex flex-col lg:flex-row">
@@ -238,10 +265,12 @@ export function ReportBench() {
   if (audience.role && !audience.community) {
     return (
       <Frame school="Report a problem">
-        <h1 className="text-3xl font-semibold tracking-[-0.035em]">Reports come from the school community</h1>
+        <h1 className="text-3xl font-semibold tracking-[-0.035em]">
+          Reports come from the school community
+        </h1>
         <p className="text-muted">
-          You are signed in as staff. Sign out, or switch to Nomvula (the school) or the public, to
-          report a problem.
+          You are signed in as staff. Sign out, or switch to Nomvula (the school) or the
+          public, to report a problem.
         </p>
         <ButtonLink href="/sign-in" className="self-start">
           Switch person
@@ -272,10 +301,10 @@ function SchoolReport() {
         <p className="text-muted">
           {demo
             ? "The toilets report is on its way. See where it is on your school's page."
-            : "Start the demo to get the toilets case at Thandolwethu Primary."}
+            : "Open the toilets case at Thandolwethu Primary to continue."}
         </p>
         <ButtonLink href={demo ? "/school" : "/sign-in"} className="self-start">
-          {demo ? "Go to our school" : "Start the demo"}
+          {demo ? "Go to our school" : "Open the toilets case"}
         </ButtonLink>
       </Frame>
     );
@@ -287,7 +316,10 @@ function SchoolReport() {
     setError(null);
     try {
       const extra = impactNote(cleanImpact(impact) ?? {});
-      await demoActions.logProblem(demo.caseId, [note.trim(), extra].filter(Boolean).join(" "));
+      await demoActions.logProblem(
+        demo.caseId,
+        [note.trim(), extra].filter(Boolean).join(" "),
+      );
       await refreshGuided();
       router.push("/school");
     } catch (e) {
@@ -298,15 +330,23 @@ function SchoolReport() {
 
   return (
     <Frame school={DEMO_SCHOOL.name}>
-      <h1 className="text-[2rem] font-semibold tracking-[-0.035em] sm:text-[2.1rem]">What is broken?</h1>
+      <h1 className="text-[2rem] font-semibold tracking-[-0.035em] sm:text-[2.1rem]">
+        What is broken?
+      </h1>
       <div className="flex flex-col gap-2">
         <span className="font-semibold">Photos</span>
         <div className="grid grid-cols-3 gap-2.5">
           <figure className="m-0 flex flex-col gap-1.5">
-            <Photo name="toilets_before" alt="The broken toilets" shape="free" sizes="240px" className="h-32 w-full rounded-xl sm:h-36" />
+            <Photo
+              name="toilets_before"
+              alt="The broken toilets"
+              shape="free"
+              sizes="240px"
+              className="h-32 w-full rounded-xl sm:h-36"
+            />
             <figcaption className="text-[0.8rem] text-muted">
               From the parent&apos;s report
-              <span className="block text-faint">Example photo for the demo</span>
+              <span className="block text-faint">Example photo</span>
             </figcaption>
           </figure>
         </div>
@@ -390,7 +430,9 @@ function CommunityReport() {
 
   return (
     <Frame school={school?.name ?? "Report a problem"}>
-      <h1 className="text-[2rem] font-semibold tracking-[-0.035em] sm:text-[2.1rem]">What is broken?</h1>
+      <h1 className="text-[2rem] font-semibold tracking-[-0.035em] sm:text-[2.1rem]">
+        What is broken?
+      </h1>
       <label className="flex flex-col gap-2 font-semibold">
         Which school?
         <select
@@ -398,7 +440,9 @@ function CommunityReport() {
           onChange={(e) => setSchoolId(e.target.value)}
           className="h-12 rounded-xl border border-line-strong bg-surface px-3 font-normal"
         >
-          <option value="">{schools.loading ? "Loading schools…" : "Choose a school"}</option>
+          <option value="">
+            {schools.loading ? "Loading schools…" : "Choose a school"}
+          </option>
           {list.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}, {s.town}

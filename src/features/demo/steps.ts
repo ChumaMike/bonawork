@@ -237,15 +237,15 @@ const INFO: Record<StepId, Omit<StepInfo, "id">> = {
     number: null,
     check2Number: null,
     person: null,
-    title: "Demo finished",
+    title: "Case complete",
     why: "Both checks are released and the repair is verified by the independent reviewer.",
   },
   off_path: {
     number: null,
     check2Number: null,
     person: null,
-    title: "This demo case left the guided path",
-    why: "A check was disputed or refunded. Restart the demo to begin again.",
+    title: "This case left the usual path",
+    why: "A check was disputed or refunded. Start a new case to begin again.",
   },
   chain_unreadable: {
     number: null,

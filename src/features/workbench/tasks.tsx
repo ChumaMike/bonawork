@@ -129,7 +129,9 @@ function SchoolObjection({
           >
             {clock(left)}
           </span>
-          <span className="text-xs text-accent-strong">60-second demo window</span>
+          <span className="text-xs text-accent-strong">
+            60-second challenge window (test setting)
+          </span>
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2.5">
@@ -154,9 +156,9 @@ function SchoolObjection({
       </div>
       {said === "object" ? (
         <p role="status" className="border-l-4 border-danger py-1 pl-4">
-          Objections are not switched on in this demo, so the money still moves after the
-          wait. On a real case an objection stops the money until a dispute reviewer looks
-          at it.
+          Objections are not switched on in this test setting, so the money still moves
+          after the wait. On a real case an objection stops the money until a dispute
+          reviewer looks at it.
         </p>
       ) : said === "fine" ? (
         <p role="status" className="border-l-4 border-st-verified py-1 pl-4">
@@ -287,7 +289,7 @@ export function FunderLock({ demo, step }: { demo: GuidedDemo; step: StepInfo })
             </Button>
             <span className="text-sm text-muted">
               Sandbox rand. The lock is a real transaction on Solana devnet, signed by the
-              demo funder key on the server.
+              funder’s test key on the server.
             </span>
           </div>
           {POLLAR_ENABLED ? (

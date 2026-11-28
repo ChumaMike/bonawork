@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useAudience } from "@/data/audience";
@@ -44,11 +44,45 @@ function MiniPath({
   );
 }
 
+const PRESENTER_KEY = "bona-presenter";
+
+/**
+ * Presenter mode: the guide strip shows only when it is on. `?guide=1` turns
+ * it on for this browser tab, `?guide=0` turns it off. Off by default, so the
+ * product reads as the product.
+ */
+function subscribePresenter(onChange: () => void): () => void {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+
+function readPresenter(): boolean {
+  try {
+    return sessionStorage.getItem(PRESENTER_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function usePresenterMode(pathname: string): boolean {
+  useEffect(() => {
+    try {
+      const flag = new URLSearchParams(window.location.search).get("guide");
+      if (flag === "1") sessionStorage.setItem(PRESENTER_KEY, "1");
+      if (flag === "0") sessionStorage.removeItem(PRESENTER_KEY);
+      if (flag) window.dispatchEvent(new Event("storage"));
+    } catch {
+      // Storage blocked: presenter mode stays off.
+    }
+  }, [pathname]);
+  return useSyncExternalStore(subscribePresenter, readPresenter, () => false);
+}
+
 /**
  * The guide strip: a slim bar on every page but the public case page while
  * this browser runs the guided demo. "Step N of 7", what it is, a "Next step"
  * button that switches to the right demo person and opens their page, and
- * "Restart demo". Switching person is in the header.
+ * "Start again". Switching person is in the header.
  */
 export function GuideStrip() {
   const guided = useGuided();
@@ -57,6 +91,7 @@ export function GuideStrip() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const presenter = usePresenterMode(pathname);
 
   // Read the demo again whenever the visitor moves to another page.
   useEffect(() => {
@@ -71,6 +106,7 @@ export function GuideStrip() {
     return () => clearInterval(timer);
   }, [step, pathname]);
 
+  if (!presenter) return null;
   if (guided.status !== "ready" || !guided.demo || !step) return null;
   if (pathname === "/demo") return null;
   const demo = guided.demo;
@@ -109,18 +145,23 @@ export function GuideStrip() {
 
   return (
     <aside
-      aria-label="Guided demo"
+      aria-label="Walk-through"
       data-testid="guide-strip"
       data-step={step.id}
       className="demo-strip no-print border-b border-line bg-brand-soft text-ink"
     >
       <div className="mx-auto flex w-full max-w-[1240px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm sm:px-6">
         <p className="min-w-0 flex-[1_1_320px]">
-          <span className="text-muted">Demo · {stepCounter(step)}:</span>{" "}
+          <span className="text-muted">{stepCounter(step)}:</span>{" "}
           <span className="font-semibold">{step.title}</span>
           <span className="hidden text-muted md:inline">
             {" "}
-            · <MiniPath states={states} funded={demo.escrow?.funded === true} amounts={demo.template.amounts} />
+            ·{" "}
+            <MiniPath
+              states={states}
+              funded={demo.escrow?.funded === true}
+              amounts={demo.template.amounts}
+            />
           </span>
         </p>
         {here && ready ? (
@@ -134,7 +175,7 @@ export function GuideStrip() {
           </Button>
         )}
         <Button size="sm" variant="quiet" disabled={busy} onClick={restart}>
-          Restart demo
+          Start again
         </Button>
         {error ? (
           <p role="alert" className="w-full font-medium text-danger">

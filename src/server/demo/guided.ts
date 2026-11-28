@@ -356,7 +356,7 @@ export async function demoWalletLow(minLamports: bigint): Promise<boolean> {
   }
 }
 
-export const LOW_SOL_MESSAGE = "Demo wallet needs a top-up, try again later.";
+export const LOW_SOL_MESSAGE = "The test wallet needs a top-up. Try again later.";
 
 async function countRecentDemoCases(ctx: ServerContext, since: string): Promise<number> {
   const [row] = await ctx.db

@@ -30,6 +30,7 @@ export function LandingHeader({
   current,
   school = null,
   plain = false,
+  person = null,
 }: {
   links: readonly LandingLink[];
   /** The community reports; staff do not, so they get no report button. */
@@ -40,6 +41,8 @@ export function LandingHeader({
   school?: { id: string; name: string } | null;
   /** The page has no navy band: the bar is solid and takes its own room. */
   plain?: boolean;
+  /** Who is signed in, when the role label alone would mislead (a contractor signs in with the supplier role). */
+  person?: { name: string; role: string } | null;
 }) {
   const m = useMessages();
   const l = m.landingPage.nav;
@@ -65,17 +68,20 @@ export function LandingHeader({
   }, [open]);
 
   const solid = (scrolled || plain) && !open;
-  const role = session ? m.auth.role[session.user.role] : null;
+  const role = person?.role ?? (session ? m.auth.role[session.user.role] : null);
+  const name = person?.name ?? session?.user.displayName ?? "";
 
   const account =
     status === "loading" ? null : session ? (
       <div data-testid="account-area" className="vl-account-area">
         <Link
           href="/sign-in"
-          aria-label={`${m.nav.account}: ${session.user.displayName}, ${role}`}
+          aria-label={`${m.nav.account}: ${name}, ${role}. Switch account`}
+          title="Switch account"
           className="vl-account vl-link"
+          data-testid="role-switch"
         >
-          <span className="truncate">{session.user.displayName}</span>
+          <span className="truncate">{name}</span>
           <small>{role}</small>
         </Link>
         <button type="button" onClick={() => void signOut()} className="vl-link vl-wide">
@@ -165,7 +171,7 @@ export function LandingHeader({
               ))}
               <li>
                 <Link href="/sign-in" onClick={() => setOpen(false)}>
-                  {session ? session.user.displayName : m.nav.signIn}
+                  {session ? `${name} · Switch account` : m.nav.signIn}
                   <Icon name="user" className="size-5" />
                 </Link>
               </li>

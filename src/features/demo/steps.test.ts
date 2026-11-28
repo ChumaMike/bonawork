@@ -100,7 +100,7 @@ describe("step info", () => {
     expect(stepCounter(stepInfo("fund"))).toBe("Step 3 of 7");
     expect(stepCounter(stepInfo("proof"))).toBe("Step 7 of 7");
     expect(stepCounter(stepInfo("review2"))).toBe("Check 2 · step 3 of 4");
-    expect(stepCounter(stepInfo("done"))).toBe("Demo finished");
+    expect(stepCounter(stepInfo("done"))).toBe("Case complete");
   });
 
   it("names who acts and where", () => {

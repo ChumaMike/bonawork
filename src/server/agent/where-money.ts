@@ -25,7 +25,8 @@ import {
 import type { AiDeps } from "../ai/provider";
 import type { OnChainCase } from "../solana/escrow-service";
 
-export type StageState = "Pending" | "Claimed" | "Verified" | "Disputed" | "Released" | "Refunded";
+export type StageState =
+  "Pending" | "Claimed" | "Verified" | "Disputed" | "Released" | "Refunded";
 
 /** The public state of one escrow, as code reads it from the chain. Amounts in cents. */
 export interface PublicMoneyState {
@@ -111,29 +112,36 @@ export const SAMPLE_MONEY_STATE: PublicMoneyState = {
 
 const day = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 
-const STAGE_TEXT: Record<StageState, (s: PublicMoneyState["stages"][number]) => string> = {
-  Pending: () => "waiting for the contractor to say the work is done",
-  Claimed: (s) =>
-    `the contractor says the work is done; waiting for an independent reviewer${s.verificationDeadline ? ` (by ${day(s.verificationDeadline)})` : ""}`,
-  Verified: (s) =>
-    `checked by an independent reviewer; anyone may challenge it until ${day(s.challengeUntil)}, then it is sent to the contractor`,
-  Disputed: () => "challenged; the money stays in the escrow until the dispute is settled",
-  Released: () => "sent from the escrow to the contractor's wallet",
-  Refunded: () => "returned to the funder",
-};
+const STAGE_TEXT: Record<StageState, (s: PublicMoneyState["stages"][number]) => string> =
+  {
+    Pending: () => "waiting for the contractor to say the work is done",
+    Claimed: (s) =>
+      `the contractor says the work is done; waiting for an independent reviewer${s.verificationDeadline ? ` (by ${day(s.verificationDeadline)})` : ""}`,
+    Verified: (s) =>
+      `checked by an independent reviewer; anyone may challenge it until ${day(s.challengeUntil)}, then it is sent to the contractor`,
+    Disputed: () =>
+      "challenged; the money stays in the escrow until the dispute is settled",
+    Released: () => "sent from the escrow to the contractor's wallet",
+    Refunded: () => "returned to the funder",
+  };
 
 /** The facts, written by code. These are what is shown and all the model may use. */
 export function moneyFacts(state: PublicMoneyState): string[] {
   const facts: string[] = [];
-  if (state.sample) facts.push("This is a sample case for the demo, not a real escrow.");
-  facts.push(`Escrow total: ${formatRand(state.totalCents)} in sandbox demo rand (BDZAR), not real money.`);
+  if (state.sample) facts.push("This is an example case, not a live escrow.");
+  facts.push(
+    `Escrow total: ${formatRand(state.totalCents)} in sandbox demo rand (BDZAR), not real money.`,
+  );
   if (state.cancelled) facts.push("The escrow was cancelled.");
   else if (!state.funded) {
-    facts.push(`Not funded yet. The funder has until ${day(state.fundingDeadline)} to fill it.`);
+    facts.push(
+      `Not funded yet. The funder has until ${day(state.fundingDeadline)} to fill it.`,
+    );
   }
   facts.push(`Held in the escrow now: ${formatRand(state.heldCents)}.`);
   facts.push(`Sent to the contractor so far: ${formatRand(state.releasedCents)}.`);
-  if (state.refundedCents > 0) facts.push(`Returned to the funder: ${formatRand(state.refundedCents)}.`);
+  if (state.refundedCents > 0)
+    facts.push(`Returned to the funder: ${formatRand(state.refundedCents)}.`);
   for (const s of state.stages) {
     facts.push(`${s.name}, ${formatRand(s.amountCents)}: ${STAGE_TEXT[s.state](s)}.`);
   }
@@ -180,7 +188,8 @@ export async function answerWhereMoney(
       if (inventedNumbers(answer, allowed).length > 0) {
         throw new ModelRefused("the answer has a number that is not in the facts");
       }
-      if (WORDS_OF_DECISION.test(answer)) throw new ModelRefused("the answer uses a word of decision");
+      if (WORDS_OF_DECISION.test(answer))
+        throw new ModelRefused("the answer uses a word of decision");
       return answer;
     },
     () => ruleAnswer(state),

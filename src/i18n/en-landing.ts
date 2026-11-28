@@ -7,7 +7,7 @@
  */
 
 /** The public repository and the BonaWork program on devnet, shown in the footer. */
-const REPOSITORY = "https://github.com/obxalethia-star/BonaChain";
+const REPOSITORY = "https://github.com/ChumaMike/bonawork";
 const REGISTRY =
   "https://explorer.solana.com/address/5LkegW1dBfTL1Xiw2n15Rt99ZVcG4uipCjDH9bMiyEGY?cluster=devnet";
 
@@ -351,7 +351,7 @@ export const landingPage = {
       },
       {
         q: "Does any money move?",
-        a: "No. The last step records a release instruction on a test network. It is an instruction, not a payment.",
+        a: "Test rand only. The escrow on Solana devnet holds test rand and releases it to the supplier and the contractor after each check. No real money moves yet.",
       },
       {
         q: "Who is the independent reviewer?",
@@ -395,7 +395,7 @@ export const landingPage = {
         links: [
           { label: "Check a file", href: "/verify" },
           { label: "Bona AI", href: "/assistant" },
-          { label: "Bona Agent demo", href: "/agent" },
+          { label: "Bona Agent", href: "/agent" },
           { label: "Sign in", href: "/sign-in" },
         ],
       },

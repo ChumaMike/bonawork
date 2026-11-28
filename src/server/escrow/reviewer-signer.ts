@@ -29,7 +29,7 @@ export interface ReviewerSigner {
   sign(transaction: string): Promise<string>;
 }
 
-export const DEMO_REVIEWER_LABEL = "Demo reviewer key (devnet)";
+export const DEMO_REVIEWER_LABEL = "Reviewer test key (devnet)";
 
 export function demoKeyReviewerSigner(key: KeyPairSigner): ReviewerSigner {
   return {

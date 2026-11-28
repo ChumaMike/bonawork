@@ -36,7 +36,8 @@ function toCents(value: string): number | null {
   return Math.round(Number(clean) * 100);
 }
 
-const centsText = (cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2));
+const centsText = (cents: number | null) =>
+  cents === null ? "" : (cents / 100).toFixed(2);
 
 /**
  * Repair Scout for the school: describe the problem (typed or spoken), get a
@@ -69,11 +70,18 @@ export function RepairScout({
     setError(null);
     setConfirmed(false);
     try {
-      const data = await postJson<ScoutResult>("/api/agent/scout", { reportText: report, demo });
+      const data = await postJson<ScoutResult>("/api/agent/scout", {
+        reportText: report,
+        demo,
+      });
       setResult(data);
       setLines(data.lines);
     } catch (e) {
-      setError(e instanceof AgentRequestError ? e.message : "Could not draft a budget. Try again.");
+      setError(
+        e instanceof AgentRequestError
+          ? e.message
+          : "Could not draft a budget. Try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -94,7 +102,8 @@ export function RepairScout({
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">Repair Scout</h2>
         <p className="text-sm text-muted">
-          Describe the problem. We suggest parts and look up shop prices. You check every line.
+          Describe the problem. We suggest parts and look up shop prices. You check every
+          line.
         </p>
       </div>
 
@@ -129,10 +138,12 @@ export function RepairScout({
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-2">
             <Badge tone="neutral">
-              {result.partsSource === "ai" ? "Parts suggested by Bona AI" : "Parts from our repair list"}
+              {result.partsSource === "ai"
+                ? "Parts suggested by Bona AI"
+                : "Parts from our repair list"}
             </Badge>
             {result.prices.mode === "sample" ? (
-              <Badge tone="accent">Sample prices (recorded demo)</Badge>
+              <Badge tone="accent">Recorded sample prices</Badge>
             ) : result.prices.mode === "off" ? (
               <Badge tone="accent">Shop prices not set up</Badge>
             ) : (
@@ -157,7 +168,10 @@ export function RepairScout({
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <div className="flex flex-col gap-1">
-                    <label htmlFor={`${id}-${line.lineId}-qty`} className="text-sm text-muted">
+                    <label
+                      htmlFor={`${id}-${line.lineId}-qty`}
+                      className="text-sm text-muted"
+                    >
                       {line.kind === "service" ? "Hours" : "Quantity"}
                     </label>
                     <Input
@@ -166,12 +180,16 @@ export function RepairScout({
                       value={String(line.quantity)}
                       onChange={(e) => {
                         const n = Number.parseInt(e.target.value, 10);
-                        if (Number.isInteger(n) && n >= 1 && n <= 50) update(line.lineId, { quantity: n });
+                        if (Number.isInteger(n) && n >= 1 && n <= 50)
+                          update(line.lineId, { quantity: n });
                       }}
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label htmlFor={`${id}-${line.lineId}-price`} className="text-sm text-muted">
+                    <label
+                      htmlFor={`${id}-${line.lineId}-price`}
+                      className="text-sm text-muted"
+                    >
                       Price each (R, VAT incl.)
                     </label>
                     <Input
@@ -182,7 +200,12 @@ export function RepairScout({
                         const cents = toCents(e.target.value);
                         update(line.lineId, {
                           unitPriceCents: cents,
-                          priceSource: cents === null ? "none" : cents === line.unitPriceCents ? line.priceSource : "person",
+                          priceSource:
+                            cents === null
+                              ? "none"
+                              : cents === line.unitPriceCents
+                                ? line.priceSource
+                                : "person",
                         });
                       }}
                     />
@@ -196,7 +219,12 @@ export function RepairScout({
                   <ul className="mt-1 flex flex-col gap-0.5 text-sm">
                     {line.offers.slice(0, 3).map((offer) => (
                       <li key={offer.url}>
-                        <a href={offer.url} target="_blank" rel="noreferrer" className="text-brand-strong underline">
+                        <a
+                          href={offer.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-brand-strong underline"
+                        >
                           {offer.retailer}
                         </a>{" "}
                         {formatRand(offer.priceCents)}
@@ -214,24 +242,35 @@ export function RepairScout({
               <dd className="text-lg font-semibold">{formatRand(budget.totalCents)}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted">Stage 1: materials ({MATERIALS_SHARE_PERCENT}%)</dt>
-              <dd className="text-lg font-semibold">{formatRand(budget.materialsCents)}</dd>
+              <dt className="text-sm text-muted">
+                Stage 1: materials ({MATERIALS_SHARE_PERCENT}%)
+              </dt>
+              <dd className="text-lg font-semibold">
+                {formatRand(budget.materialsCents)}
+              </dd>
             </div>
             <div>
-              <dt className="text-sm text-muted">Stage 2: on completion ({100 - MATERIALS_SHARE_PERCENT}%)</dt>
-              <dd className="text-lg font-semibold">{formatRand(budget.completionCents)}</dd>
+              <dt className="text-sm text-muted">
+                Stage 2: on completion ({100 - MATERIALS_SHARE_PERCENT}%)
+              </dt>
+              <dd className="text-lg font-semibold">
+                {formatRand(budget.completionCents)}
+              </dd>
             </div>
           </dl>
 
           {budget.unpriced > 0 ? (
             <Alert tone="warning">
-              {budget.unpriced === 1 ? "1 line has" : `${budget.unpriced} lines have`} no price. Add a
-              price from a quote before you confirm.
+              {budget.unpriced === 1 ? "1 line has" : `${budget.unpriced} lines have`} no
+              price. Add a price from a quote before you confirm.
             </Alert>
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={confirm} disabled={budget.unpriced > 0 || budget.totalCents === 0}>
+            <Button
+              onClick={confirm}
+              disabled={budget.unpriced > 0 || budget.totalCents === 0}
+            >
               Confirm this budget
             </Button>
             {confirmed ? (

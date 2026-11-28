@@ -7,9 +7,8 @@ import { USING_FIXTURES } from "@/data/api";
 import { useAudience, workspaceFor, type Audience } from "@/data/audience";
 import { useSession } from "@/data/session";
 import { CAST } from "@/features/demo/cast";
-import { useGuided } from "@/features/demo/client";
 import { personForRole } from "@/features/demo/steps";
-import { LandingFooter } from "@/features/landing/vellure/landing-chrome";
+import { LandingFooter, LandingHeader } from "@/features/landing/vellure/landing-chrome";
 import { useMessages } from "@/i18n";
 import { cn } from "./ui/cn";
 import { Icon, type IconName } from "./ui/icon";
@@ -139,96 +138,56 @@ function benchMenu(role: string | null): NavItem[] | null {
   }
 }
 
-const PUBLIC_MENU: NavItem[] = [
-  { href: "/issues", label: "Cases", icon: "list" },
-  { href: "/schools", label: "Schools", icon: "school" },
-  { href: "/verify", label: "Check a proof", icon: "shieldCheck" },
+/** Walk-through pages with no navy band: the bar is solid and takes its own room. */
+const PLAIN_PAGES = [
+  "/sign-in",
+  "/demo",
+  "/school",
+  "/fund",
+  "/jobs",
+  "/checks",
+  "/cases",
+  "/report",
 ];
 
+function isPlain(pathname: string): boolean {
+  return PLAIN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 /**
- * The one top bar of the site: the wordmark, the menu for the person signed
- * in, and who you are, "Name, role · switch", which opens the list of demo
- * people. Signed out, it offers sign in and the demo.
+ * The one top bar of the site, the landing page's: the logo, the menu for the
+ * person signed in, the account (which opens the account switcher) and one
+ * blue button. It lies over the navy band at the top of a page and turns
+ * solid once the page is scrolled.
  */
 export function SiteHeader() {
+  const m = useMessages();
   const pathname = usePathname();
-  const { session, status } = useSession();
-  const guided = useGuided();
+  const school = useSchoolContext();
+  const nav = navItemsFor(useAudience(), m);
+  const { session } = useSession();
   const role = session?.user.role ?? null;
-  const menu = benchMenu(role) ?? PUBLIC_MENU;
-  const person = personForRole(role);
-  const demoOn = guided.status === "ready" && guided.demo !== null;
-
-  let who: string | null = null;
-  if (session) {
-    const name =
-      person && person !== "public" ? CAST[person].name : session.user.displayName;
-    const label =
-      person && person !== "public" ? CAST[person].short : (ROLE_LABEL[role!] ?? "staff");
-    who = `${name}, ${label}`;
-  } else if (demoOn) {
-    who = "Viewing as the public";
-  }
-
+  const bench = benchMenu(role);
+  const who = personForRole(role);
+  const person =
+    session && who && who !== "public"
+      ? { name: CAST[who].name, role: capitalise(CAST[who].short) }
+      : null;
   return (
-    <header className="no-print bg-ink text-on-brand" data-testid="site-header">
-      <div className="mx-auto flex min-h-[60px] w-full max-w-[1240px] flex-wrap items-center gap-x-7 gap-y-1 px-4 py-2 sm:px-6">
-        <Link
-          href="/"
-          className="font-brand text-[1.3rem] font-bold text-on-brand"
-          aria-label="BonaWork, home"
-        >
-          BonaWork
-        </Link>
-        <nav
-          aria-label="Main"
-          className="order-3 flex w-full gap-5 overflow-x-auto text-[0.95rem] font-medium sm:order-none sm:w-auto sm:flex-1"
-        >
-          {menu.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive(pathname, item.href.split("#")[0]) ? "page" : undefined}
-              className="flex min-h-10 items-center whitespace-nowrap text-on-brand underline-offset-[6px] hover:underline aria-[current=page]:underline"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-3 sm:ml-0">
-          {status === "loading" ? null : who ? (
-            <Link
-              href="/sign-in"
-              data-testid="role-switch"
-              className="flex min-h-10 items-center rounded-full border border-muted px-3.5 text-sm font-medium text-on-brand hover:border-on-brand"
-            >
-              {who} · switch
-            </Link>
-          ) : (
-            <>
-              <Link href="/sign-in" className="text-[0.95rem] font-medium text-on-brand">
-                Sign in
-              </Link>
-              <Link
-                href="/demo"
-                className="hidden min-h-[42px] items-center rounded-full bg-brand px-[18px] text-[0.95rem] font-semibold text-on-brand hover:bg-brand-strong sm:flex"
-              >
-                Try the demo
-              </Link>
-            </>
-          )}
-        </div>
-      </div>
-    </header>
+    <LandingHeader
+      links={bench ? bench.map(({ href, label }) => ({ href, label })) : nav.header}
+      showReport={!nav.staff && !bench}
+      current={pathname}
+      school={school}
+      plain={isPlain(pathname)}
+      person={person}
+    />
   );
 }
 
-const ROLE_LABEL: Record<string, string> = {
-  reporter: "reporter",
-  district_official: "district",
-  receiving_officer: "receiving officer",
-  payment_approver: "payment approver",
-};
+function capitalise(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
 
 /* ------------------------------------------------------------------------ */
 /* Phone bottom bar                                                          */
