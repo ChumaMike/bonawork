@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["pdx1"],
   "crons": [
     { "path": "/api/ledger/retry", "schedule": "0 3 * * *" },
     { "path": "/api/cron/watchdog", "schedule": "30 3 * * *" }
