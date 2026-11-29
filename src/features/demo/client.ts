@@ -115,6 +115,11 @@ async function call<T>(
   return body.data as T;
 }
 
+/** The latest state, read outside React (after an await). */
+export function currentGuided(): GuidedState {
+  return state;
+}
+
 /** Reads the demo again from the server. */
 export async function refreshGuided(): Promise<void> {
   requested = true;

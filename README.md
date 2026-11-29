@@ -74,11 +74,58 @@ never approves, verifies or signs anything.
 
 ## Live on devnet
 
-| What                           | Where                                                                                                                                             |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Program `bonawork` (Anchor)    | [`5LkegW1dBfTL1Xiw2n15Rt99ZVcG4uipCjDH9bMiyEGY`](https://explorer.solana.com/address/5LkegW1dBfTL1Xiw2n15Rt99ZVcG4uipCjDH9bMiyEGY?cluster=devnet) |
-| Sandbox demo rand mint `BDZAR` | [`5AHRPsVABhZESFmPMXX9jeYb6krkz9XUAsLy1LiWXud3`](https://explorer.solana.com/address/5AHRPsVABhZESFmPMXX9jeYb6krkz9XUAsLy1LiWXud3?cluster=devnet) |
-| All public addresses           | [`config/solana-devnet.json`](config/solana-devnet.json) (admin, match, dispute, feepayer, treasury, keeper, demo reviewer)                       |
+| What                                               | Address                                                                                                                                           | Role                                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Program `bonawork` (Anchor, upgradeable on devnet) | [`5LkegW1dBfTL1Xiw2n15Rt99ZVcG4uipCjDH9bMiyEGY`](https://explorer.solana.com/address/5LkegW1dBfTL1Xiw2n15Rt99ZVcG4uipCjDH9bMiyEGY?cluster=devnet) | Holds every escrow's rules: claim, verify, challenge window, release, refund, dispute |
+| Test rand mint `BDZAR` (2 decimals)                | [`5AHRPsVABhZESFmPMXX9jeYb6krkz9XUAsLy1LiWXud3`](https://explorer.solana.com/address/5AHRPsVABhZESFmPMXX9jeYb6krkz9XUAsLy1LiWXud3?cluster=devnet) | The only token an escrow accepts. No real value                                       |
+| Admin                                              | [`1256WGST3eD9eJkftLrLnnMrA42ioXRrFLEdM17Wtif1`](https://explorer.solana.com/address/1256WGST3eD9eJkftLrLnnMrA42ioXRrFLEdM17Wtif1?cluster=devnet) | Creates escrows, lists reviewers                                                      |
+| Match key                                          | [`5g1LswC7r4uAQST8M4YWKqM9JcT2qnPoye939jf1yjjt`](https://explorer.solana.com/address/5g1LswC7r4uAQST8M4YWKqM9JcT2qnPoye939jf1yjjt?cluster=devnet) | Co-signs a claim once invoice, order and delivery match                               |
+| Dispute authority                                  | [`EqEmop4L62J1EXgqvDEVDS2M2pTTHDTtnvoxfivCmzze`](https://explorer.solana.com/address/EqEmop4L62J1EXgqvDEVDS2M2pTTHDTtnvoxfivCmzze?cluster=devnet) | Settles a school's objection                                                          |
+| Fee payer                                          | [`J2bMwzDURRuKWJunXu1ZEjdzjFV1tRWmYJk8pDwrMHuz`](https://explorer.solana.com/address/J2bMwzDURRuKWJunXu1ZEjdzjFV1tRWmYJk8pDwrMHuz?cluster=devnet) | Pays network fees, so nobody needs SOL                                                |
+| Treasury                                           | [`CBu6NtDfY3pq56Wf5Re7bSbJBfuNjp3r1MHzofgumepY`](https://explorer.solana.com/address/CBu6NtDfY3pq56Wf5Re7bSbJBfuNjp3r1MHzofgumepY?cluster=devnet) | Mints test rand for the sandbox cash-in                                               |
+| Keeper (Escrow Watchdog)                           | [`K1RpcZWdwB9Py8usGfPWDYn9W3DiCcRkjKUcZCUrWCX`](https://explorer.solana.com/address/K1RpcZWdwB9Py8usGfPWDYn9W3DiCcRkjKUcZCUrWCX?cluster=devnet)   | Sends releases and refunds when the program allows them                               |
+| Reviewer test key                                  | [`DJ4nwQdup8vvACbcFpmn2rB28fcwt3LDnFgGGGLAVqRh`](https://explorer.solana.com/address/DJ4nwQdup8vvACbcFpmn2rB28fcwt3LDnFgGGGLAVqRh?cluster=devnet) | Sipho's signing key on devnet                                                         |
+
+The same list is in [`config/solana-devnet.json`](config/solana-devnet.json),
+which the app reads. Challenge window: 60 seconds minimum (the test setting
+used here), 7 days maximum.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph People
+    S[School admin] --- F[Funder]
+    F --- C[Contractor]
+    C --- R[Independent reviewer]
+  end
+  subgraph App["Next.js on Vercel (bonawork.vercel.app)"]
+    UI[Screens: /school /fund /jobs /checks /issues]
+    API[API routes /api/issues/:id/escrow/*]
+    G[Bona Guardian: fixed rules check each transaction]
+    AI[Bona AI: explains, never signs]
+    W[Escrow Watchdog: cron keeper]
+  end
+  DB[(Supabase Postgres: cases, evidence, fingerprints)]
+  P[[Solana devnet: bonawork program + vault]]
+  PO[Pollar email wallet]
+  FC[Firecrawl: SA shop prices]
+  EL[ElevenLabs: voice]
+  People --> UI --> API
+  API --> DB
+  API --> G --> P
+  W --> P
+  F -. optional .-> PO --> P
+  API --> FC
+  UI --> EL
+  UI --> AI
+```
+
+What lives where: evidence (photos, invoices, notes) stays private in
+Postgres; only SHA-256 fingerprints and the money go on chain. The program,
+not the app, decides whether money can move: the app can only ask, and a
+refused request (for example `ChallengeWindowActive`) is shown as the
+program's own answer.
 
 ### One case through the app's API (26 Nov 2026, upgraded program)
 

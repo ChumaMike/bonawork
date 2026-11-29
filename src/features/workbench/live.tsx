@@ -7,6 +7,7 @@ import { useAudience } from "@/data/audience";
 import { signOut } from "@/data/session";
 import { BENCH, CAST } from "@/features/demo/cast";
 import {
+  currentGuided,
   refreshGuided,
   startGuided,
   switchPerson,
@@ -63,8 +64,15 @@ export function useBecome() {
     setBusy(person);
     setError(null);
     try {
-      if (guided.status === "ready") {
-        if (!guided.demo) await startGuided(false);
+      // A click can come before the first status read finishes, or after one
+      // failed: read it again rather than turning the visitor away.
+      let current = guided;
+      if (current.status !== "ready") {
+        await refreshGuided();
+        current = currentGuided();
+      }
+      if (current.status === "ready") {
+        if (!current.demo) await startGuided(false);
         await switchPerson(person);
       } else if (person === "public") {
         await signOut();
