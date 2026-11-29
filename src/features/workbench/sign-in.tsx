@@ -68,8 +68,9 @@ export function DemoSignIn() {
             Or use a test account
           </h2>
           <p className="max-w-[600px] leading-relaxed text-muted">
-            Five accounts share one repair at Thandolwethu Primary. One click signs you
-            in. Switch at any time from your name at the top of the page.
+            Five people work on one repair at Thandolwethu Primary, and this browser gets
+            its own copy of it. One click signs you in as each of them. Switch at any time
+            from your name at the top of the page.
           </p>
           <ul className="mt-2 border-t border-line" data-testid="demo-people">
             {DEMO_PEOPLE.map((p) => (

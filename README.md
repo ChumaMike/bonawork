@@ -13,21 +13,29 @@ devnet · test rand, no real money.
 
 ## Try it in five minutes
 
-1. Open [bonawork.vercel.app/sign-in](https://bonawork.vercel.app/sign-in).
-   Sign in with email, or pick one of the five test accounts (one click each).
-   They all share one repair: two of four toilets leak at Thandolwethu Primary.
-2. **Nomvula (school)** reports the leak and confirms the repair scope.
-3. **Naledi (funder)** locks R5 000 test rand in the escrow on Solana.
-4. **Themba (contractor)** asks for Check 1 with the delivery photos and invoice.
-5. **Sipho (independent reviewer)** reads Bona Guardian's findings and signs Check 1.
-6. **Anyone** tries to release it at once: the program refuses
-   (`ChallengeWindowActive`). After the 60-second challenge window, R3 000
-   goes to the supplier, with a Solana Explorer link for each transaction.
-7. Check 2 repeats this for the labour: R2 000 to the contractor, and the case
-   becomes `verified`.
+1. Open [bonawork.vercel.app/sign-in?guide=1](https://bonawork.vercel.app/sign-in?guide=1).
+   Pick one of the five test accounts (one click each). Your browser gets its
+   own repair, so other testers never move your case: two of four toilets
+   leak at Thandolwethu Primary. `?guide=1` shows a strip that says whose
+   turn it is (`?guide=0` hides it).
+2. **Nomvula (school)** finishes the report and confirms the checked quote.
+3. **Naledi (funder)** locks R5 000 test rand in the escrow on Solana. Choose
+   **Pay R5 000 with Pollar** to pay from an email wallet (Pollar emails you a
+   code; the wallet is topped up with test rand first, the stand-in for a
+   bank deposit), or **Lock R5 000 with the test key** for one click.
+4. **Themba (contractor)** asks for Check 1.
+5. **Sipho (independent reviewer)** loads the checklist, presses **Mark all as
+   looks right** and **Finish review**, reads Bona Guardian's check of the
+   transaction, then signs Check 1.
+6. **Anyone** (sign out, or _Continue without signing in_) tries to release it
+   at once: the program refuses (`ChallengeWindowActive`). After the
+   60-second challenge window, R3 000 goes to the supplier, with a Solana
+   Explorer link for each transaction.
+7. Check 2 repeats this for the labour: the school says the toilets work,
+   Sipho signs, and R2 000 goes to the contractor.
 
-Switch person at any time from your name at the top of the page. Add
-`?guide=1` to any address to show a step-by-step strip (`?guide=0` hides it).
+Switch person at any time from your name at the top of the page. When the
+case is finished, Nomvula's page has **Start a new case**.
 
 | Person          | What they do                                        | Their page |
 | --------------- | --------------------------------------------------- | ---------- |
