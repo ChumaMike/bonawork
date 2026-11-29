@@ -8,6 +8,40 @@ Repair money for South African schools, held in escrow on Solana devnet.
 BonaWork enforces agreed payment conditions around recorded inspection
 evidence.
 
+**Live site: [bonawork.vercel.app](https://bonawork.vercel.app)** · Solana
+devnet · test rand, no real money.
+
+## Try it in five minutes
+
+1. Open [bonawork.vercel.app/sign-in](https://bonawork.vercel.app/sign-in).
+   Sign in with email, or pick one of the five test accounts (one click each).
+   They all share one repair: two of four toilets leak at Thandolwethu Primary.
+2. **Nomvula (school)** reports the leak and confirms the repair scope.
+3. **Naledi (funder)** locks R5 000 test rand in the escrow on Solana.
+4. **Themba (contractor)** asks for Check 1 with the delivery photos and invoice.
+5. **Sipho (independent reviewer)** reads Bona Guardian's findings and signs Check 1.
+6. **Anyone** tries to release it at once: the program refuses
+   (`ChallengeWindowActive`). After the 60-second challenge window, R3 000
+   goes to the supplier, with a Solana Explorer link for each transaction.
+7. Check 2 repeats this for the labour: R2 000 to the contractor, and the case
+   becomes `verified`.
+
+Switch person at any time from your name at the top of the page. Add
+`?guide=1` to any address to show a step-by-step strip (`?guide=0` hides it).
+
+| Person          | What they do                                        | Their page |
+| --------------- | --------------------------------------------------- | ---------- |
+| Nomvula Dlamini | School admin: reports, can object, confirms the job | `/school`  |
+| Naledi Dlamini  | Funder, Vaal Ridge repair fund: locks the money     | `/fund`    |
+| Themba Zulu     | Contractor, plumber: does the work, asks for checks | `/jobs`    |
+| Sipho Mokoena   | Independent reviewer: signs each check              | `/checks`  |
+| Anyone          | Not signed in: watches the money, can release it    | `/demo`    |
+
+Latest full run on the live site (29 Nov 2026): Check 1 released to the
+supplier in
+[5m5Cv…ERiFtXL](https://explorer.solana.com/tx/5m5CvWnHnqncfKkHs1bywLPiXTPckSgEAVS6iJqGuFa2GDDgEoWx3Jtd3AUs2zxsz7L61hPLSTeth6UXhERiFtXL?cluster=devnet),
+after the program refused the early release.
+
 A community member reports a broken thing at a school. A funder puts money for
 the repair into an escrow. An independent reviewer, who does not work for the
 school, the funder or the contractor, makes two checks, one per payment part:
@@ -30,11 +64,11 @@ verifies before the deadline, that part goes back to the funder.
 Evidence (photos, invoices, notes) stays private in the app. Only SHA-256
 fingerprints go on chain. No learner photos are needed.
 
-**What is simulated, and labelled so on screen:** the money is **sandbox demo
-rand** (token `BDZAR`, 2 decimals, no real value); the funder, contractor and
-reviewer (and the supplier and school, where they appear) sign with or are
-**demo keys held by the server on devnet**; and the demo uses
-a **60-second challenge window** (real cases would use days). A release is a
+**What is simulated, and labelled so on screen:** the money is **test rand**
+(token `BDZAR`, 2 decimals, no real value); the funder, contractor and
+reviewer (and the supplier and school, where they appear) sign with
+**test keys held by the server on devnet**; and the challenge window is
+**60 seconds** as a test setting (real cases would use days). A release is a
 sandbox payout instruction carried out by the program, never a payment. AI
 never approves, verifies or signs anything.
 
@@ -148,16 +182,31 @@ BONAWORK_KEYS_DIR=/path/outside/the/repo/keys   # local dev only: keypair files
 CRON_SECRET=<random>
 ```
 
-Sign in from `/sign-in` (password `bona-demo-2026`): `buyer@vaalridge.demo`
-funds, `supplier@emseni-supplies.demo` claims, `reviewer@vaalridge.demo`
-verifies. Open a case, then **Repair money**.
+Sign in from `/sign-in`: one click on a test account, or email and password
+(`bona-demo-2026` for the seeded accounts): `buyer@vaalridge.demo` funds,
+`supplier@emseni-supplies.demo` claims, `reviewer@vaalridge.demo` verifies.
 
 | Command            | What it does                                         |
 | ------------------ | ---------------------------------------------------- |
 | `pnpm check`       | lint + typecheck + unit tests                        |
 | `pnpm e2e`         | browser tests at 390, 768 and 1440 px                |
+| `pnpm e2e:live`    | browser tests against a deployment (`LIVE_BASE_URL`) |
 | `pnpm build`       | production build                                     |
 | `pnpm db:generate` | new SQL migration after editing `database/schema.ts` |
+
+### Tests
+
+| Suite                   | Where                   | What it covers                                                                                          |
+| ----------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| Unit and API (Vitest)   | `src/**/*.test.ts(x)`   | 869 tests: screens, the walk-through steps, escrow API, Bona Guardian rules, price check, voice, agents |
+| Verifier (Vitest)       | `verifier/`             | 184 tests for BonaBlock Verify                                                                          |
+| Program (LiteSVM, Rust) | `solana/tests-litesvm`  | 34 tests: every instruction, the challenge window, refunds, disputes, payee checks                      |
+| Browser (Playwright)    | `e2e/`                  | Screens at 390, 768 and 1440 px, accessibility, no sideways scroll                                      |
+| Live site (Playwright)  | `e2e/live/site.spec.ts` | Every public page and link, no failed API call, each test account signs in with one click               |
+
+```bash
+LIVE_BASE_URL=https://bonawork.vercel.app pnpm e2e:live site
+```
 
 ### Program and its tests
 

@@ -17,7 +17,7 @@ export const POST = route(async (request) => {
   const { person } = await parseJson(request, Body);
   const ctx = await getContext();
   if (!readDemoCookie(request, ctx.secret)) {
-    throw new HttpError("forbidden", "Start the demo first.");
+    throw new HttpError("forbidden", "Open the toilets case first.");
   }
   const { session, cookie } = await signInAsPerson(ctx, person);
   return ok({ person, session }, 200, {

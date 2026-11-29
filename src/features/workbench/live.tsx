@@ -120,10 +120,10 @@ export function StartHere({ person }: { person: DemoPerson }) {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.035em]">
-        No demo repair yet
+        No repair open yet
       </h2>
       <p className="max-w-prose text-muted">
-        Start the demo to get the toilets case at Thandolwethu Primary. You play all five
+        Open the toilets case at Thandolwethu Primary. You can act as each of the five
         people in turn.
       </p>
       <Button
@@ -132,7 +132,7 @@ export function StartHere({ person }: { person: DemoPerson }) {
         loading={busy !== null}
         onClick={() => void become(person)}
       >
-        Start the demo
+        Open the toilets case
       </Button>
       {error ? (
         <p role="alert" className="text-danger">

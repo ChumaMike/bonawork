@@ -28,7 +28,7 @@ export const POST = route(async (request) => {
   const session = requireSession(scope.session);
   const ctx = await getContext();
   const cookie = readDemoCookie(request, ctx.secret);
-  if (!cookie) throw new HttpError("forbidden", "Start the demo first.");
+  if (!cookie) throw new HttpError("forbidden", "Open the toilets case first.");
   if (cookie.shared) {
     throw new HttpError(
       "forbidden",

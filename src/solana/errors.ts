@@ -16,7 +16,7 @@ export const BONA_ERRORS = [
   ],
   ["ReviewerInactive", "This reviewer is not active."],
   ["ReviewerMismatch", "Only the reviewer assigned to this repair can verify it."],
-  ["InvalidMint", "This escrow only holds the demo rand token."],
+  ["InvalidMint", "This escrow only holds the test rand token."],
   ["InvalidAmount", "Each payment stage must be more than zero."],
   ["InvalidDeadline", "A deadline is in the wrong order or already past."],
   ["InvalidChallengeDuration", "The challenge window is too short or too long."],

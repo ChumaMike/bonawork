@@ -363,7 +363,7 @@ function FundForm({
               {existing ? "Finish funding" : "Fund with sandbox rand"}
             </Button>
             <p className="text-sm text-muted">
-              Demo funder (devnet): a key held by the server signs the transfer. This
+              Funder test key (devnet): a key held by the server signs the transfer. This
               takes up to a minute.
             </p>
           </>
@@ -882,7 +882,7 @@ export function EscrowView({
         <p className="text-muted">
           Funder:{" "}
           {escrow.funder.kind === "demo" ? "funder test key" : "funder's own wallet"} ·
-          Contractor: demo contractor key · Reviewer:{" "}
+          Contractor: contractor test key · Reviewer:{" "}
           {escrow.reviewer.demo
             ? "Reviewer test key (devnet)"
             : shortKey(escrow.reviewer.address)}

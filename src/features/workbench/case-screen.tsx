@@ -126,8 +126,8 @@ export function DemoCaseScreen() {
         </summary>
         <div className="mt-2 flex flex-col gap-2">
           <p>
-            Escrow program on Solana devnet. Token: sandbox demo rand (BDZAR), no real
-            value. The demo people sign with keys held by the server.
+            Escrow program on Solana devnet. Token: test rand (BDZAR), no real value. The
+            demo people sign with keys held by the server.
           </p>
           {demo.escrow ? (
             <p className="font-mono break-all">

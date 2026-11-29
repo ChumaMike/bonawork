@@ -20,7 +20,9 @@ for (const viewport of viewports) {
     await page.goto("/demo");
     await settled(page);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("toilets leak");
-    await expect(page.getByRole("button", { name: /start the demo/i })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /open the toilets case/i }),
+    ).toBeVisible();
     await expect(page.getByTestId("money-path")).toBeVisible();
     await expect(page.getByTestId("path-check-1")).toContainText("R3 000");
     await expect(page.getByTestId("path-check-2")).toContainText("R2 000");

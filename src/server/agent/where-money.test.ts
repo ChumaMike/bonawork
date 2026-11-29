@@ -13,7 +13,7 @@ describe("Where's the money?", () => {
     const facts = moneyFacts(SAMPLE_MONEY_STATE);
     expect(facts[0]).toMatch(/example case/);
     expect(facts.join(" ")).toContain("Held in the escrow now: R3 870.00.");
-    expect(facts.join(" ")).toMatch(/sandbox demo rand/);
+    expect(facts.join(" ")).toMatch(/test rand \(BDZAR\)/);
     expect(facts.join(" ")).not.toMatch(/\b(paid|resolved)\b/i);
   });
 

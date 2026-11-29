@@ -130,7 +130,7 @@ export function moneyFacts(state: PublicMoneyState): string[] {
   const facts: string[] = [];
   if (state.sample) facts.push("This is an example case, not a live escrow.");
   facts.push(
-    `Escrow total: ${formatRand(state.totalCents)} in sandbox demo rand (BDZAR), not real money.`,
+    `Escrow total: ${formatRand(state.totalCents)} in test rand (BDZAR), not real money.`,
   );
   if (state.cancelled) facts.push("The escrow was cancelled.");
   else if (!state.funded) {
