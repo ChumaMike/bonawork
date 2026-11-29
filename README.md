@@ -41,8 +41,6 @@ Latest full run on the live site (29 Nov 2026, case `BB-2026-000145`):
 R5 000 locked, Check 1 claimed and signed, the early release refused
 (`ChallengeWindowActive`), then R3 000 released to the supplier in
 [4PG8o…R563dG](https://explorer.solana.com/tx/4PG8oJPLANANXbaKKdiYWhdErT2ccpyQAQpThxLpQbB7PPuk9q1Q8XZbYz4tDDnzw33yewFJdP7Ya3nkb3R563dG?cluster=devnet).
-Every button and wait for a recording is in
-[`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
 
 A community member reports a broken thing at a school. A funder puts money for
 the repair into an escrow. An independent reviewer, who does not work for the

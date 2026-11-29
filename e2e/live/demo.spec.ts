@@ -1,5 +1,5 @@
 /**
- * The 17-step demo (docs/hackathon/DEMO_GUIDE.md) run against a LIVE deployment:
+ * The 17-step BonaBlock walk-through run against a LIVE deployment:
  * real API, real database, whatever ledger the server is configured with.
  *
  *   LIVE_BASE_URL=https://bona.example pnpm e2e:live

@@ -6,7 +6,7 @@
  *   LIVE_BASE_URL=https://bonawork.vercel.app pnpm e2e:live site
  *
  * Nothing here funds or releases money; the 7-step flow on Solana devnet is
- * walked by hand (docs/DEMO_SCRIPT.md).
+ * checked by hand.
  */
 import { expect, test, type Page } from "@playwright/test";
 

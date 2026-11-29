@@ -20,7 +20,7 @@ import {
 /**
  * One account per role for the demo. The sign-in screen offers these as
  * one-tap cards, so a presenter can switch people without typing. They are
- * the accounts in docs/hackathon/DEMO_GUIDE.md, in the order people act on a
+ * the seeded test accounts, in the order people act on a
  * case: reporter, school, buyer, supplier, receiving officer, reviewer,
  * payment approver, and the district looking on.
  */

@@ -58,7 +58,7 @@ Each row is traceable to a source in section 6. "Confidence" is about how direct
 **Two limits we must state ourselves before a judge does.**
 
 1. **The study is not about schools.** Neither the release nor the article mentions schools or education. It covers public service delivery generally. Say "research from this university on citizen reporting", never "research on school reporting".
-2. **F24 cuts against a naive version of our pitch.** The author explicitly warns against more reporting platforms. Our answer is in `docs/demo/JUDGES_QA.md` (objection 1): BonaBlock is a verification layer for the response, and reporting is only the input it needs.
+2. **F24 cuts against a naive version of our pitch.** The author explicitly warns against more reporting platforms. Our answer: BonaBlock is a verification layer for the response, and reporting is only the input it needs.
 
 ### 2.4 Further documented examples
 
