@@ -13,5 +13,7 @@ export default defineConfig({
   reporter: "list",
   workers: 1,
   retries: 0,
+  // A cold serverless instance opens its database connection first; link checks visit every page.
+  timeout: 120_000,
   use: { baseURL, channel: "chrome" },
 });
