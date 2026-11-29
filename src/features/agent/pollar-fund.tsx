@@ -52,7 +52,10 @@ export function PollarFund({
   amountCents,
   onWallet,
   onFunded,
+  embedded = false,
 }: {
+  /** Inside another card: no frame or heading of its own. */
+  embedded?: boolean;
   /** The escrow PDA. Pollar sends to its BDZAR account, which is the vault. */
   escrow: string | null;
   amountCents: number;
@@ -211,9 +214,10 @@ export function PollarFund({
     );
   }
 
+  const Frame = embedded ? "div" : Card;
   return (
-    <Card className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
+    <Frame className="flex flex-col gap-4">
+      <div className={embedded ? "hidden" : "flex flex-col gap-1"}>
         <h2 className="text-xl font-semibold">Fund with Pollar</h2>
         <p className="text-sm text-muted">
           Sign in with your email. Pollar emails you a 6-digit code. Your wallet is
@@ -362,7 +366,7 @@ export function PollarFund({
           ) : null}
         </div>
       ) : null}
-    </Card>
+    </Frame>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
 import { CAST, SUPPLIER_NAME } from "@/features/demo/cast";
@@ -15,6 +15,7 @@ import {
   useAction,
 } from "@/features/demo/demo-screen";
 import { isFinished, type StepInfo } from "@/features/demo/steps";
+import { PollarFund, type PollarFunded } from "@/features/agent/pollar-fund";
 import { escrowApi } from "@/features/escrow/api";
 import { ReviewTask } from "@/features/escrow/review-screen";
 import { GuardianNote, ProofPhoto, TaskHeading, splitOf } from "./bench";
@@ -281,46 +282,146 @@ export function FunderLock({ demo, step }: { demo: GuidedDemo; step: StepInfo })
             locks {rand(total)} in this case&apos;s account on Solana and sends nothing to
             anyone yet. Who gets each part is fixed now and cannot be changed later.
           </GuardianNote>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              size="lg"
-              className="w-full sm:w-auto"
-              loading={action.busy !== null}
-              onClick={() =>
-                action.run("Sending to Solana… this takes up to a minute.", async () => {
-                  const escrow = await escrowApi.fund(demo.caseId, {
-                    materials: String(m),
-                    completion: String(l),
-                    challengeSeconds: demo.template.challengeSeconds,
-                    materialsPayee: "demo_supplier",
-                  });
-                  const tx = lastTx(escrow, "activate") ?? lastTx(escrow, "fund");
-                  return tx ? { label: `${rand(total)} is locked.`, url: tx.url } : null;
-                })
-              }
-            >
-              Lock {rand(total)}
-            </Button>
-            <span className="text-sm text-muted">
-              Test rand. The lock is a real transaction on Solana devnet, signed by the
-              funder’s test key on the server.
-            </span>
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            {POLLAR_ENABLED ? (
+              <FunderPollar demo={demo} total={total} split={[m, l]} />
+            ) : null}
+            <div className="flex flex-col gap-3 rounded-2xl border border-line p-5">
+              <h3 className="text-[1.1rem] font-semibold">
+                {POLLAR_ENABLED
+                  ? "Or use the funder's test key"
+                  : "Lock it with the test key"}
+              </h3>
+              <p className="text-[0.95rem] text-muted">
+                One step: a key held on our server for testing signs the lock.
+              </p>
+              <Button
+                size={POLLAR_ENABLED ? "md" : "lg"}
+                variant={POLLAR_ENABLED ? "secondary" : "primary"}
+                className="mt-auto self-start"
+                loading={action.busy !== null}
+                onClick={() =>
+                  action.run(
+                    "Sending to Solana… this takes up to a minute.",
+                    async () => {
+                      const escrow = await escrowApi.fund(demo.caseId, {
+                        materials: String(m),
+                        completion: String(l),
+                        challengeSeconds: demo.template.challengeSeconds,
+                        materialsPayee: "demo_supplier",
+                      });
+                      const tx = lastTx(escrow, "activate") ?? lastTx(escrow, "fund");
+                      return tx
+                        ? { label: `${rand(total)} is locked.`, url: tx.url }
+                        : null;
+                    },
+                  )
+                }
+              >
+                Lock {rand(total)} with the test key
+              </Button>
+            </div>
           </div>
-          {POLLAR_ENABLED ? (
-            <p className="text-sm text-muted">
-              Or{" "}
-              <a className="underline" href={`/issues/${demo.caseId}/escrow`}>
-                lock it from your own email wallet (Pollar)
-              </a>
-              .
-            </p>
-          ) : null}
+          <p className="text-sm text-muted">
+            Test rand on Solana devnet. Every lock is a real transaction you can look up.
+          </p>
           <Footer action={action} />
         </>
       ) : (
         <NotYourTurn step={step} person="funder" />
       )}
     </>
+  );
+}
+
+/**
+ * The funder pays from an email wallet made by Pollar. Sign in with an email
+ * code; the wallet is topped up with the test rand it needs (the stand-in for
+ * a bank deposit), sends it to this case's account on Solana, and the server
+ * checks the transfer before the money counts as locked.
+ */
+function FunderPollar({
+  demo,
+  total,
+  split,
+}: {
+  demo: GuidedDemo;
+  total: number;
+  split: [number, number];
+}) {
+  const [open, setOpen] = useState(false);
+  const [escrow, setEscrow] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const preparedFor = useRef<string | null>(null);
+
+  async function onWallet(wallet: string) {
+    if (preparedFor.current === wallet) return;
+    preparedFor.current = wallet;
+    setError(null);
+    try {
+      const plan = await escrowApi.prepareWalletFunding(demo.caseId, {
+        materials: String(split[0]),
+        completion: String(split[1]),
+        challengeSeconds: demo.template.challengeSeconds,
+        materialsPayee: "demo_supplier",
+        funderWallet: wallet,
+      });
+      setEscrow(plan.escrow);
+    } catch (e) {
+      preparedFor.current = null;
+      setError((e as Error).message);
+    }
+  }
+
+  async function onFunded(funded: PollarFunded) {
+    setBusy(true);
+    setError(null);
+    try {
+      await escrowApi.confirmWalletFunding(demo.caseId, funded.signature);
+      await refreshGuided();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="flex flex-col gap-3 rounded-2xl border-2 border-brand bg-surface p-5"
+      data-testid="funder-pollar"
+    >
+      <h3 className="text-[1.2rem] font-semibold">Pay from your email wallet</h3>
+      <p className="text-[0.95rem] text-muted">
+        Sign in with your email. Pollar makes your wallet and pays the network fee. Your
+        rand goes in, is held on Solana, and leaves as a payment to the supplier and the
+        plumber. You never handle crypto.
+      </p>
+      {!open ? (
+        <Button size="lg" className="self-start" onClick={() => setOpen(true)}>
+          Pay {rand(total)} with Pollar
+        </Button>
+      ) : (
+        <PollarFund
+          embedded
+          escrow={escrow}
+          amountCents={total}
+          onWallet={onWallet}
+          onFunded={onFunded}
+        />
+      )}
+      {busy ? (
+        <p className="text-sm" role="status">
+          Checking the transfer on Solana and locking the money…
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
