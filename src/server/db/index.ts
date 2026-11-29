@@ -1,7 +1,7 @@
 /**
  * Database access: one `Db` type behind two drivers.
  *
- * - `DATABASE_URL` set → Postgres through postgres-js (Neon in production).
+ * - `DATABASE_URL` set → Postgres through node-postgres (Supabase in production).
  * - unset → PGlite (Postgres compiled to WASM) persisted under `.data/pglite`
  *   locally, or in memory for tests and read-only hosts.
  *
@@ -40,22 +40,27 @@ export async function openDb(options: DbOptions): Promise<DbHandle> {
 }
 
 async function openPostgres(url: string): Promise<DbHandle> {
-  const [{ default: postgres }, { drizzle }] = await Promise.all([
-    import("postgres"),
-    import("drizzle-orm/postgres-js"),
+  const [{ default: pg }, { drizzle }, { attachDatabasePool }] = await Promise.all([
+    import("pg"),
+    import("drizzle-orm/node-postgres"),
+    import("@vercel/functions"),
   ]);
-  // The Supabase session pooler allows 15 clients in total. On Vercel every
-  // function instance opens its own pool, so each keeps one connection and
-  // lets it go after 10 idle seconds; otherwise idle instances use up the 15.
+  // Vercel freezes an idle function instance, so a pool's own idle timer
+  // never runs and frozen instances keep their connections. The Supabase
+  // session pooler allows 15 in total. attachDatabasePool closes idle
+  // connections before an instance is frozen; each instance keeps one.
   const serverless = Boolean(process.env.VERCEL);
-  const client = postgres(url, {
+  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
+  const pool = new pg.Pool({
+    connectionString: url,
     max: serverless ? 1 : 5,
-    idle_timeout: serverless ? 10 : undefined,
-    max_lifetime: serverless ? 60 * 5 : undefined,
-    prepare: false,
+    idleTimeoutMillis: serverless ? 5_000 : 30_000,
+    connectionTimeoutMillis: 15_000,
+    ssl: local ? undefined : { rejectUnauthorized: false },
   });
-  const db = drizzle(client, { schema });
-  return { db, kind: "postgres", close: () => client.end() };
+  if (serverless) attachDatabasePool(pool);
+  const db = drizzle(pool, { schema });
+  return { db, kind: "postgres", close: () => pool.end() };
 }
 
 async function openPglite(dataDir: string | "memory" = "memory"): Promise<DbHandle> {
@@ -99,7 +104,7 @@ export async function applyMigrations(db: Db): Promise<void> {
   }
 }
 
-/** postgres-js returns an array; PGlite returns `{ rows }`. */
+/** node-postgres and PGlite return `{ rows }`; an array is accepted too. */
 function rowsOf(result: unknown): Array<Record<string, string>> {
   if (Array.isArray(result)) return result as Array<Record<string, string>>;
   const rows = (result as { rows?: unknown }).rows;

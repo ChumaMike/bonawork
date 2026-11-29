@@ -247,7 +247,7 @@ Sign in from `/sign-in`: one click on a test account, or email and password
 
 | Suite                   | Where                   | What it covers                                                                                          |
 | ----------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| Unit and API (Vitest)   | `src/**/*.test.ts(x)`   | 869 tests: screens, the walk-through steps, escrow API, Bona Guardian rules, price check, voice, agents |
+| Unit and API (Vitest)   | `src/**/*.test.ts(x)`   | 871 tests: screens, the walk-through steps, escrow API, Bona Guardian rules, price check, voice, agents |
 | Verifier (Vitest)       | `verifier/`             | 184 tests for BonaBlock Verify                                                                          |
 | Program (LiteSVM, Rust) | `solana/tests-litesvm`  | 34 tests: every instruction, the challenge window, refunds, disputes, payee checks                      |
 | Browser (Playwright)    | `e2e/`                  | Screens at 390, 768 and 1440 px, accessibility, no sideways scroll                                      |
