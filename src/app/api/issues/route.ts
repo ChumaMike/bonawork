@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withLatestWalkThrough } from "@/server/demo/guided";
 import { schema } from "@/server/db";
 import { ok, queryOf, route } from "@/server/http";
 import { findInstitution, loadBundles } from "@/server/reports/common";
@@ -23,7 +24,7 @@ export const GET = route(async (request) => {
   if (filter.schoolId && !institution) return ok([]);
   const status = filter.status ? REPORT_STATUS_FOR[filter.status] : undefined;
   const category = filter.category ? toReportCategory(filter.category) : undefined;
-  const rows = await scope.ctx.db.select().from(schema.reports);
+  const rows = withLatestWalkThrough(await scope.ctx.db.select().from(schema.reports));
   const bundles = await loadBundles(
     scope.ctx.db,
     rows.filter(

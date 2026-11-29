@@ -532,3 +532,19 @@ export async function confirmDemoScope(
   if (!budget) throw new HttpError("conflict", "The budget was not saved. Try again.");
   return budget;
 }
+
+/**
+ * Public lists show one walk-through case, the newest. Each run of the
+ * walk-through makes a fresh copy of the same repair; older copies stay
+ * reachable by their own link but do not crowd the issue and school lists.
+ */
+export function withLatestWalkThrough<T extends Pick<ReportRow, "title" | "createdAt">>(
+  rows: T[],
+): T[] {
+  let latest: T | null = null;
+  for (const row of rows) {
+    if (row.title !== DEMO_TEMPLATE.title) continue;
+    if (!latest || row.createdAt > latest.createdAt) latest = row;
+  }
+  return rows.filter((row) => row.title !== DEMO_TEMPLATE.title || row === latest);
+}
