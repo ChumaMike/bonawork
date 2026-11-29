@@ -254,7 +254,7 @@ function FunderBenchView({
                 Vaal Ridge repair fund
               </h1>
               <p className="text-sm text-muted">
-                Sandbox rand. The toilets case is live on Solana devnet; the rest are
+                Test rand. The toilets case is live on Solana devnet; the rest are
                 examples.
               </p>
             </div>

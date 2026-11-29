@@ -37,10 +37,12 @@ Switch person at any time from your name at the top of the page. Add
 | Sipho Mokoena   | Independent reviewer: signs each check              | `/checks`  |
 | Anyone          | Not signed in: watches the money, can release it    | `/demo`    |
 
-Latest full run on the live site (29 Nov 2026): Check 1 released to the
-supplier in
-[5m5Cv…ERiFtXL](https://explorer.solana.com/tx/5m5CvWnHnqncfKkHs1bywLPiXTPckSgEAVS6iJqGuFa2GDDgEoWx3Jtd3AUs2zxsz7L61hPLSTeth6UXhERiFtXL?cluster=devnet),
-after the program refused the early release.
+Latest full run on the live site (29 Nov 2026, case `BB-2026-000145`):
+R5 000 locked, Check 1 claimed and signed, the early release refused
+(`ChallengeWindowActive`), then R3 000 released to the supplier in
+[4PG8o…R563dG](https://explorer.solana.com/tx/4PG8oJPLANANXbaKKdiYWhdErT2ccpyQAQpThxLpQbB7PPuk9q1Q8XZbYz4tDDnzw33yewFJdP7Ya3nkb3R563dG?cluster=devnet).
+Every button and wait for a recording is in
+[`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
 
 A community member reports a broken thing at a school. A funder puts money for
 the repair into an escrow. An independent reviewer, who does not work for the

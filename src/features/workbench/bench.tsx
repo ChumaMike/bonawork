@@ -381,7 +381,7 @@ export function CaseTabs({
 
 const TX_LABEL: Record<string, string> = {
   create: "Case account made",
-  cash_in: "Sandbox rand issued to the funder",
+  cash_in: "Test rand issued to the funder",
   fund: "Money sent to the case account",
   activate: "Money locked",
   claim: "Check asked for",

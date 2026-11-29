@@ -288,7 +288,7 @@ export function FunderLock({ demo, step }: { demo: GuidedDemo; step: StepInfo })
               Lock {rand(total)}
             </Button>
             <span className="text-sm text-muted">
-              Sandbox rand. The lock is a real transaction on Solana devnet, signed by the
+              Test rand. The lock is a real transaction on Solana devnet, signed by the
               funder’s test key on the server.
             </span>
           </div>

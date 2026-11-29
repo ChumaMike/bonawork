@@ -61,7 +61,7 @@ const STATE_TEXT: Record<EscrowTranche["state"], string> = {
 const STEP_TEXT: Record<EscrowTx["step"], string> = {
   create: "Escrow created",
   cash_in: "Sandbox cash-in",
-  fund: "Sandbox rand moved into the vault",
+  fund: "Test rand moved into the vault",
   activate: "Escrow marked funded",
   claim: "Contractor claimed",
   verify: "Reviewer verified",
@@ -915,7 +915,7 @@ export function EscrowScreen() {
         }}
         eyebrow="Escrow on Solana devnet"
         title="Repair money"
-        intro="Sandbox rand held for this repair. The reviewer makes two checks; each one releases its part."
+        intro="Test rand held for this repair. The reviewer makes two checks; each one releases its part."
       />
       <Container size="narrow">
         <EscrowView
