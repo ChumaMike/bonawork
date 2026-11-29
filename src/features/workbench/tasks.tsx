@@ -14,7 +14,7 @@ import {
   lastTx,
   useAction,
 } from "@/features/demo/demo-screen";
-import type { StepInfo } from "@/features/demo/steps";
+import { isFinished, type StepInfo } from "@/features/demo/steps";
 import { escrowApi } from "@/features/escrow/api";
 import { ReviewTask } from "@/features/escrow/review-screen";
 import { GuardianNote, ProofPhoto, TaskHeading, splitOf } from "./bench";
@@ -91,8 +91,11 @@ export function SchoolTask({
     const left = Number(waiting.challengeUntil) - now;
     return <SchoolObjection demo={demo} index={waiting.index} left={left} />;
   }
-  // The school can always open a fresh case, so a finished one never leaves
-  // the school's page without a report to start.
+  // Once Check 1 is paid (or the case has ended) the school can open a fresh
+  // case, so its page never sits without a report to start. Not earlier, so a
+  // case in progress cannot be thrown away by mistake.
+  const canRestart = step.id === "proof" || isFinished(step.id);
+  if (!canRestart) return <NotYourTurn step={step} person="school" />;
   return (
     <div className="flex flex-col gap-6">
       <NotYourTurn step={step} person="school" />
