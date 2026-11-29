@@ -82,7 +82,7 @@ export const landingPage = {
       {
         value: "1",
         title: "Anchor program on Solana devnet",
-        body: "Each repair gets an escrow of sandbox rand, released in two stages after independent review.",
+        body: "Each repair gets an escrow of test rand, released in two stages after independent review.",
       },
       {
         value: "7",
@@ -93,7 +93,7 @@ export const landingPage = {
     /** The drawing on the "1 Anchor program" card: one escrow, two stages, a check between. */
     contracts: {
       factory: "Escrow",
-      factoryNote: "Holds the sandbox rand",
+      factoryNote: "Holds the test rand",
       operations: "Materials",
       operationsNote: "Stage 1",
       finance: "Completion",

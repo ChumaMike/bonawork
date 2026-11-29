@@ -13,7 +13,15 @@ import { AgentRequestError, postJson } from "./client";
 /** Publishable key: public by design. Inlined at build time. */
 const POLLAR_KEY = process.env.NEXT_PUBLIC_POLLAR_API_KEY ?? "";
 
-type Step = "email" | "sending" | "code" | "verifying" | "wallet" | "sending_tx" | "checking" | "done";
+type Step =
+  | "email"
+  | "sending"
+  | "code"
+  | "verifying"
+  | "wallet"
+  | "sending_tx"
+  | "checking"
+  | "done";
 
 type CheckResult =
   | { ok: true; vault: string; slot: number; status: string }
@@ -149,7 +157,11 @@ export function PollarFund({
         setStep("wallet");
       }
     } catch (e) {
-      setError(e instanceof AgentRequestError ? e.message : "Could not check the transfer. Try again.");
+      setError(
+        e instanceof AgentRequestError
+          ? e.message
+          : "Could not check the transfer. Try again.",
+      );
       setStep("wallet");
     }
   }
@@ -192,7 +204,8 @@ export function PollarFund({
       <Card className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Fund with Pollar</h2>
         <Alert tone="warning" title="Pollar not configured">
-          Set NEXT_PUBLIC_POLLAR_API_KEY to a Pollar test-mode key to fund from an email wallet.
+          Set NEXT_PUBLIC_POLLAR_API_KEY to a Pollar test-mode key to fund from an email
+          wallet.
         </Alert>
       </Card>
     );
@@ -203,10 +216,11 @@ export function PollarFund({
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">Fund with Pollar</h2>
         <p className="text-sm text-muted">
-          Sign in with your email. Pollar emails you a 6-digit code. Your wallet is created for you.
+          Sign in with your email. Pollar emails you a 6-digit code. Your wallet is
+          created for you.
         </p>
         <Badge tone="accent" className="self-start">
-          Solana devnet · BDZAR sandbox rand, no real money
+          Solana devnet · BDZAR test rand, no real money
         </Badge>
       </div>
 
@@ -236,7 +250,11 @@ export function PollarFund({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <Button type="submit" loading={step === "sending"} disabled={!email.includes("@")}>
+          <Button
+            type="submit"
+            loading={step === "sending"}
+            disabled={!email.includes("@")}
+          >
             Email me a code
           </Button>
         </form>
@@ -262,7 +280,11 @@ export function PollarFund({
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
           />
-          <Button type="submit" loading={step === "verifying"} disabled={code.length !== 6}>
+          <Button
+            type="submit"
+            loading={step === "verifying"}
+            disabled={code.length !== 6}
+          >
             Sign in
           </Button>
         </form>
@@ -275,19 +297,30 @@ export function PollarFund({
           </p>
           {step !== "done" ? (
             escrow ? (
-              <Button onClick={send} loading={step === "sending_tx" || step === "checking"} className="self-start">
+              <Button
+                onClick={send}
+                loading={step === "sending_tx" || step === "checking"}
+                className="self-start"
+              >
                 Send {formatRand(amountCents)} to the escrow
               </Button>
             ) : (
-              <p className="text-sm text-muted">The escrow is being set up for this wallet.</p>
+              <p className="text-sm text-muted">
+                The escrow is being set up for this wallet.
+              </p>
             )
           ) : null}
           {pending ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-line p-3" role="alertdialog" aria-label="Confirm the transfer">
+            <div
+              className="flex flex-col gap-2 rounded-xl border border-line p-3"
+              role="alertdialog"
+              aria-label="Confirm the transfer"
+            >
               <p className="font-medium">Confirm this transfer</p>
               <p className="text-sm">
-                Send {formatRand(amountCents)} BDZAR (sandbox rand) from your Pollar wallet to escrow{" "}
-                <span className="font-mono break-all">{escrow}</span> on Solana devnet.
+                Send {formatRand(amountCents)} BDZAR (test rand) from your Pollar wallet
+                to escrow <span className="font-mono break-all">{escrow}</span> on Solana
+                devnet.
               </p>
               <div className="flex gap-2">
                 <Button size="sm" onClick={() => pending.confirm()}>
@@ -305,14 +338,24 @@ export function PollarFund({
             </p>
           ) : null}
           {step === "wallet" && signature ? (
-            <Button variant="secondary" size="sm" className="self-start" onClick={() => check(signature, wallet)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-start"
+              onClick={() => check(signature, wallet)}
+            >
               Check the transfer again
             </Button>
           ) : null}
           {step === "done" && signature ? (
             <Alert tone="success" title="Transfer checked on Solana">
               The escrow&apos;s vault received {formatRand(amountCents)} from your wallet.{" "}
-              <a href={explorerTx(signature)} target="_blank" rel="noreferrer" className="underline">
+              <a
+                href={explorerTx(signature)}
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
                 See it on Solana Explorer
               </a>
             </Alert>

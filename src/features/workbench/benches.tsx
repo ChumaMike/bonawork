@@ -15,7 +15,7 @@ import {
   exampleTotal,
   type ExampleRepair,
 } from "./fixtures";
-import { StartHere, useLive } from "./live";
+import { RoleStrip, StartHere, useLive } from "./live";
 import { guidedLine, liveStatus, rand } from "./model";
 import { ContractorTask, FunderLock, LockPanel, ReviewerTask, SchoolTask } from "./tasks";
 
@@ -46,7 +46,12 @@ function useBenchGate(person: DemoPerson) {
 export function SchoolBench() {
   const { demo, step, now, gate } = useBenchGate("school");
   if (gate || !demo || !step) return gate;
-  return <SchoolBenchView demo={demo} step={step} now={now} />;
+  return (
+    <>
+      <RoleStrip person="school" />
+      <SchoolBenchView demo={demo} step={step} now={now} />
+    </>
+  );
 }
 
 function SchoolBenchView({
@@ -204,7 +209,12 @@ type FundRow = { kind: "live" } | { kind: "example"; repair: ExampleRepair };
 export function FunderBench() {
   const { demo, step, now, gate } = useBenchGate("funder");
   if (gate || !demo || !step) return gate;
-  return <FunderBenchView demo={demo} step={step} now={now} />;
+  return (
+    <>
+      <RoleStrip person="funder" />
+      <FunderBenchView demo={demo} step={step} now={now} />
+    </>
+  );
 }
 
 function FunderBenchView({
@@ -406,34 +416,37 @@ export function ContractorBench() {
   const lit: [boolean, boolean] = [step.id === "claim1", step.id === "claim2"];
   const others = EXAMPLE_REPAIRS.filter((r) => r.themba);
   return (
-    <Bench
-      summary={<CaseSummary demo={demo} lit={lit} />}
-      rail={
-        <CaseRail demo={demo} me="contractor" lit={lit}>
-          <RailList
-            title="Your other jobs"
-            note={EXAMPLE_NOTE}
-            rows={others.map((r) => ({
-              label: `${r.title.replace(/^Broken /, "").replace(/ over the Grade 4 class/, "")}, ${r.schoolShort}`,
-              status: r.contractorNote ?? exampleStatus(r).text,
-              tone:
-                r.stage === "fixed"
-                  ? "done"
-                  : r.contractorNote?.startsWith("Ask")
-                    ? "need"
-                    : "muted",
-              href: `/cases/${r.slug}`,
-            }))}
-          />
-        </CaseRail>
-      }
-    >
-      <CaseTabs
-        demo={demo}
-        line={guidedLine(demo, now)}
-        task={<ContractorTask demo={demo} step={step} />}
-      />
-    </Bench>
+    <>
+      <RoleStrip person="contractor" />
+      <Bench
+        summary={<CaseSummary demo={demo} lit={lit} />}
+        rail={
+          <CaseRail demo={demo} me="contractor" lit={lit}>
+            <RailList
+              title="Your other jobs"
+              note={EXAMPLE_NOTE}
+              rows={others.map((r) => ({
+                label: `${r.title.replace(/^Broken /, "").replace(/ over the Grade 4 class/, "")}, ${r.schoolShort}`,
+                status: r.contractorNote ?? exampleStatus(r).text,
+                tone:
+                  r.stage === "fixed"
+                    ? "done"
+                    : r.contractorNote?.startsWith("Ask")
+                      ? "need"
+                      : "muted",
+                href: `/cases/${r.slug}`,
+              }))}
+            />
+          </CaseRail>
+        }
+      >
+        <CaseTabs
+          demo={demo}
+          line={guidedLine(demo, now)}
+          task={<ContractorTask demo={demo} step={step} />}
+        />
+      </Bench>
+    </>
   );
 }
 
@@ -445,29 +458,32 @@ export function ReviewerBench() {
   const lit: [boolean, boolean] = [step.id === "review1", step.id === "review2"];
   const others = EXAMPLE_REPAIRS.filter((r) => r.sipho);
   return (
-    <Bench
-      summary={<CaseSummary demo={demo} lit={lit} />}
-      rail={
-        <CaseRail demo={demo} me="reviewer" lit={lit}>
-          <RailList
-            title="Other checks waiting for you"
-            note={EXAMPLE_NOTE}
-            rows={others.map((r) => ({
-              label: `${r.title.replace(/^Broken /, "").replace(/ over the Grade 4 class/, "")}, ${r.schoolShort}`,
-              status: r.sipho ?? "",
-              tone: r.stage === "objected" ? "stopped" : "muted",
-              href: `/cases/${r.slug}`,
-            }))}
-          />
-        </CaseRail>
-      }
-    >
-      <CaseTabs
-        demo={demo}
-        line={guidedLine(demo, now)}
-        task={<ReviewerTask demo={demo} step={step} />}
-      />
-    </Bench>
+    <>
+      <RoleStrip person="reviewer" />
+      <Bench
+        summary={<CaseSummary demo={demo} lit={lit} />}
+        rail={
+          <CaseRail demo={demo} me="reviewer" lit={lit}>
+            <RailList
+              title="Other checks waiting for you"
+              note={EXAMPLE_NOTE}
+              rows={others.map((r) => ({
+                label: `${r.title.replace(/^Broken /, "").replace(/ over the Grade 4 class/, "")}, ${r.schoolShort}`,
+                status: r.sipho ?? "",
+                tone: r.stage === "objected" ? "stopped" : "muted",
+                href: `/cases/${r.slug}`,
+              }))}
+            />
+          </CaseRail>
+        }
+      >
+        <CaseTabs
+          demo={demo}
+          line={guidedLine(demo, now)}
+          task={<ReviewerTask demo={demo} step={step} />}
+        />
+      </Bench>
+    </>
   );
 }
 

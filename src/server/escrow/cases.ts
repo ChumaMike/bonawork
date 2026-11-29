@@ -421,6 +421,18 @@ export async function prepareWalletFunding(
     );
   }
   const total = BigInt(row.trancheAmounts[0]) + BigInt(row.trancheAmounts[1]);
+  // The sandbox stand-in for a bank deposit: the wallet gets the test rand it
+  // is short of, so the funder never has to find tokens. Only the shortfall,
+  // so asking again mints nothing more.
+  const balance = await deps.service.walletBalance(input.funderWallet);
+  if (balance < total) {
+    await recordTx(
+      deps.db,
+      row.id,
+      "cash_in",
+      await deps.service.sandboxCashIn(input.funderWallet, total - balance),
+    );
+  }
   return {
     escrow: row.escrowAddress,
     vault: row.vaultAddress,

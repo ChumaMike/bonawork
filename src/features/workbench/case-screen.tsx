@@ -5,14 +5,14 @@ import { useParams } from "next/navigation";
 import type { ReactNode } from "react";
 import type { PhotoName } from "@/components/media/manifest";
 import { Photo } from "@/components/media/photo";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { PageLoading } from "@/components/ui/page";
 import { CAST, SUPPLIER_NAME } from "@/features/demo/cast";
 import type { GuidedDemo } from "@/features/demo/client";
 import { RestartButton, StepAction } from "@/features/demo/demo-screen";
 import { stepCounter, type StepInfo } from "@/features/demo/steps";
 import { exampleBySlug } from "./fixtures";
-import { StartHere, useBecome, useLive } from "./live";
+import { StartHere, useLive } from "./live";
 import { MoneyLine } from "./money-line";
 import { exampleLine, guidedLine, type CaseLine } from "./model";
 
@@ -168,7 +168,6 @@ function LiveBand({
   step: StepInfo;
   now: number;
 }) {
-  const { become, busy, error } = useBecome();
   const publicTurn = step.person === "public" || step.person === null;
   if (publicTurn) {
     return (
@@ -198,25 +197,15 @@ function LiveBand({
     <>
       <div className="min-w-0 flex-[1_1_420px]">
         <p className="text-lg font-semibold">
-          Next: {CAST[who].name} · {step.title.toLowerCase()}
+          Next, {CAST[who].name}: {step.title}
         </p>
         <p className="text-sm text-muted">
           {stepCounter(step)}. {step.why}
         </p>
       </div>
-      <Button
-        variant="secondary"
-        className="border-2 border-brand text-brand-strong"
-        loading={busy === who}
-        onClick={() => void become(who)}
-      >
-        Switch to {CAST[who].name}
-      </Button>
-      {error ? (
-        <p role="alert" className="w-full text-danger">
-          {error}
-        </p>
-      ) : null}
+      <p className="w-full text-sm text-muted">
+        Switch account from your name at the top of the page.
+      </p>
     </>
   );
 }

@@ -100,7 +100,11 @@ export function EscrowReviewScreen() {
       />
       <Container size="narrow" className="flex flex-col gap-5">
         <SandboxBadge />
-        <ReviewTask issueId={issueId} stage={asked} backHref={`/issues/${issueId}/escrow`} />
+        <ReviewTask
+          issueId={issueId}
+          stage={asked}
+          backHref={`/issues/${issueId}/escrow`}
+        />
       </Container>
     </>
   );
@@ -174,14 +178,14 @@ export function ReviewTask({
   const lines = invoiceLines.length > 0 ? invoiceLines : budgetLines;
   const blocker = reviewBlocker(review);
 
-  async function prepare() {
-    if (!claimed || !review || blocker) return;
+  async function prepare(record: ReviewRecord | null = review) {
+    if (!claimed || !record || reviewBlocker(record)) return;
     setBusy("prepare");
     setError(null);
     setPrepared(null);
     try {
       setPrepared(
-        await escrowApi.prepareVerify(issueId, { index: claimed.index, review }),
+        await escrowApi.prepareVerify(issueId, { index: claimed.index, review: record }),
       );
     } catch (e) {
       setError(e as EscrowApiError);
@@ -277,12 +281,14 @@ export function ReviewTask({
           onFinish={(finished) => {
             setReview(finished.record);
             setPrepared(null);
+            // A complete checklist goes straight on to the transaction check.
+            void prepare(finished.record);
           }}
         />
 
         <div className="flex flex-col gap-2">
           <Button
-            onClick={prepare}
+            onClick={() => void prepare()}
             variant={prepared ? "secondary" : "primary"}
             loading={busy === "prepare"}
             disabled={blocker !== null}
@@ -290,7 +296,10 @@ export function ReviewTask({
             Check the transaction
           </Button>
           {blocker ? (
-            <p className="text-sm text-muted" data-testid="review-blocker">
+            <p
+              className={review ? "font-medium text-danger" : "text-sm text-muted"}
+              data-testid="review-blocker"
+            >
               {blocker}
             </p>
           ) : (
@@ -328,15 +337,15 @@ export function ReviewTask({
 
   return (
     <div className="flex flex-col gap-5">
-        {body}
-        {error ? (
-          <Notice tone="danger" icon="alert" title="Not sent">
-            <p>{error.message}</p>
-            {error.programError ? (
-              <p className="font-mono text-xs">Program: {error.programError}</p>
-            ) : null}
-          </Notice>
-        ) : null}
+      {body}
+      {error ? (
+        <Notice tone="danger" icon="alert" title="Not sent">
+          <p>{error.message}</p>
+          {error.programError ? (
+            <p className="font-mono text-xs">Program: {error.programError}</p>
+          ) : null}
+        </Notice>
+      ) : null}
     </div>
   );
 }

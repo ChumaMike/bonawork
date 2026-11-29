@@ -78,7 +78,7 @@ export function SandboxBadge() {
       className="inline-flex items-center gap-2 self-start rounded-full border border-line-strong bg-surface px-3 py-1 text-sm font-semibold tracking-wide"
     >
       <Icon name="info" className="size-4" />
-      SANDBOX RAND · Solana devnet · no real money
+      Test rand · Solana devnet · no real money
     </p>
   );
 }
@@ -283,7 +283,7 @@ function FundForm({
                 {formatCents(budget.totalCents)}, split 40/60). You can change them.
               </p>
             ) : null}
-            <Field id="fund-materials" label="Check 1: Materials on site (sandbox rand)">
+            <Field id="fund-materials" label="Check 1: Materials on site (test rand)">
               <Input
                 id="fund-materials"
                 inputMode="decimal"
@@ -310,7 +310,7 @@ function FundForm({
                 <option value="contractor">The contractor</option>
               </Select>
             </Field>
-            <Field id="fund-completion" label="Check 2: Work done (sandbox rand)">
+            <Field id="fund-completion" label="Check 2: Work done (test rand)">
               <Input
                 id="fund-completion"
                 inputMode="decimal"
@@ -360,7 +360,7 @@ function FundForm({
         {method === "demo" ? (
           <>
             <Button type="submit" loading={busy} className="w-full">
-              {existing ? "Finish funding" : "Fund with sandbox rand"}
+              {existing ? "Finish funding" : "Fund with test rand"}
             </Button>
             <p className="text-sm text-muted">
               Funder test key (devnet): a key held by the server signs the transfer. This
@@ -693,7 +693,7 @@ function SweepCard({
 /** One plain paragraph for read-aloud: where the money is, check by check. */
 function spokenSummary(escrow: PublicEscrow): string {
   const parts = [
-    `This repair has ${escrow.totalLabel} of sandbox rand in escrow on Solana devnet.`,
+    `This repair has ${escrow.totalLabel} of test rand in escrow on Solana devnet.`,
     `The vault holds ${escrow.vault.label ?? "an unknown amount"} now.`,
   ];
   for (const t of escrow.tranches ?? []) {

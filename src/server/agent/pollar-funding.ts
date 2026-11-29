@@ -67,7 +67,10 @@ export interface FundingRpc {
 }
 
 /** Plain JSON-RPC over fetch against SOLANA_RPC_URL (devnet by default). */
-export function jsonRpcFundingRpc(url = solanaRpcUrl(), doFetch: typeof fetch = fetch): FundingRpc {
+export function jsonRpcFundingRpc(
+  url = solanaRpcUrl(),
+  doFetch: typeof fetch = fetch,
+): FundingRpc {
   async function call<T>(method: string, params: unknown[]): Promise<T> {
     const response = await doFetch(url, {
       method: "POST",
@@ -84,13 +87,16 @@ export function jsonRpcFundingRpc(url = solanaRpcUrl(), doFetch: typeof fetch = 
     getTransaction: (signature) =>
       call<ParsedTransaction | null>("getTransaction", [
         signature,
-        { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 },
+        {
+          encoding: "jsonParsed",
+          commitment: "confirmed",
+          maxSupportedTransactionVersion: 0,
+        },
       ]),
     async getSignatureStatus(signature) {
-      const result = await call<{ value: ({ confirmationStatus?: SignatureStatus } | null)[] }>(
-        "getSignatureStatuses",
-        [[signature], { searchTransactionHistory: true }],
-      );
+      const result = await call<{
+        value: ({ confirmationStatus?: SignatureStatus } | null)[];
+      }>("getSignatureStatuses", [[signature], { searchTransactionHistory: true }]);
       return result.value[0]?.confirmationStatus ?? null;
     },
   };
@@ -126,10 +132,11 @@ export type FundingCheck =
   | { ok: false; reason: FundingRejection; message: string };
 
 const MESSAGES: Record<FundingRejection, string> = {
-  not_found: "This transaction is not on Solana devnet yet. Wait a few seconds and check again.",
+  not_found:
+    "This transaction is not on Solana devnet yet. Wait a few seconds and check again.",
   not_confirmed: "This transaction is not confirmed yet. Check again in a few seconds.",
   failed: "This transaction failed on Solana, so nothing moved.",
-  wrong_mint: "This transfer is not in BDZAR, the escrow's sandbox rand.",
+  wrong_mint: "This transfer is not in BDZAR, the escrow's test rand.",
   wrong_destination: "This transfer did not go to this escrow's vault.",
   wrong_amount: "This transfer is not the escrow's full amount.",
   wrong_source: "This transfer did not come from the funder's wallet.",
@@ -147,7 +154,10 @@ const keyOf = (k: { pubkey: string } | string) => (typeof k === "string" ? k : k
 
 function delta(tx: ParsedTransaction, accountIndex: number, mint: string): bigint {
   const pick = (list?: TokenBalance[]) =>
-    BigInt(list?.find((b) => b.accountIndex === accountIndex && b.mint === mint)?.uiTokenAmount.amount ?? "0");
+    BigInt(
+      list?.find((b) => b.accountIndex === accountIndex && b.mint === mint)?.uiTokenAmount
+        .amount ?? "0",
+    );
   return pick(tx.meta?.postTokenBalances) - pick(tx.meta?.preTokenBalances);
 }
 
@@ -199,17 +209,28 @@ export async function verifyPollarFunding(
   if (!tx.meta || tx.meta.err !== null) return reject("failed");
 
   const keys = tx.transaction.message.accountKeys.map(keyOf);
-  const balances = [...(tx.meta.preTokenBalances ?? []), ...(tx.meta.postTokenBalances ?? [])];
+  const balances = [
+    ...(tx.meta.preTokenBalances ?? []),
+    ...(tx.meta.postTokenBalances ?? []),
+  ];
   const vaultIndex = keys.indexOf(vault);
 
   // The vault must be in the transaction and gain exactly the amount of our mint.
   if (vaultIndex < 0) {
-    return reject(balances.some((b) => b.mint !== mint) ? "wrong_mint" : "wrong_destination");
+    return reject(
+      balances.some((b) => b.mint !== mint) ? "wrong_mint" : "wrong_destination",
+    );
   }
   const vaultGain = delta(tx, vaultIndex, mint);
   if (vaultGain === BigInt(0)) {
-    const otherMint = balances.some((b) => b.accountIndex === vaultIndex && b.mint !== mint);
-    return reject(otherMint || balances.every((b) => b.mint !== mint) ? "wrong_mint" : "wrong_destination");
+    const otherMint = balances.some(
+      (b) => b.accountIndex === vaultIndex && b.mint !== mint,
+    );
+    return reject(
+      otherMint || balances.every((b) => b.mint !== mint)
+        ? "wrong_mint"
+        : "wrong_destination",
+    );
   }
   if (vaultGain !== expected.amount) return reject("wrong_amount");
 
@@ -217,7 +238,9 @@ export async function verifyPollarFunding(
   const sourceIndexes = [
     ...new Set(
       balances
-        .filter((b) => b.mint === mint && b.owner === funder && b.accountIndex !== vaultIndex)
+        .filter(
+          (b) => b.mint === mint && b.owner === funder && b.accountIndex !== vaultIndex,
+        )
         .map((b) => b.accountIndex),
     ),
   ];
@@ -228,7 +251,9 @@ export async function verifyPollarFunding(
   // And an SPL transfer that says so, signed by the funder's wallet.
   const moved = allInstructions(tx)
     .filter((ix) => ix.program === "spl-token")
-    .filter((ix) => ix.parsed?.type === "transfer" || ix.parsed?.type === "transferChecked")
+    .filter(
+      (ix) => ix.parsed?.type === "transfer" || ix.parsed?.type === "transferChecked",
+    )
     .filter((ix) => {
       const info = ix.parsed?.info ?? {};
       const authority = info.authority ?? info.multisigAuthority;
@@ -239,7 +264,10 @@ export async function verifyPollarFunding(
         (info.mint === undefined || info.mint === mint)
       );
     })
-    .reduce((sum, ix) => sum + (transferAmount(ix.parsed?.info ?? {}) ?? BigInt(0)), BigInt(0));
+    .reduce(
+      (sum, ix) => sum + (transferAmount(ix.parsed?.info ?? {}) ?? BigInt(0)),
+      BigInt(0),
+    );
   if (moved === BigInt(0)) return reject("no_transfer");
   if (moved !== expected.amount) return reject("wrong_amount");
 

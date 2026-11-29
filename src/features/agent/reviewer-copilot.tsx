@@ -87,6 +87,16 @@ export function ReviewerCopilot({
     setRows((all) => all?.map((r) => (r.id === itemId ? { ...r, ...patch } : r)) ?? null);
   }
 
+  /** Every check still open becomes "Looks right". A "Problem" stays a problem. */
+  function markAllRight() {
+    setFinished(null);
+    setRows(
+      (all) =>
+        all?.map((r) => (r.result === "not_checked" ? { ...r, result: "pass" } : r)) ??
+        null,
+    );
+  }
+
   function addCheck() {
     const text = newCheck.trim();
     if (text.length < 3 || !rows) return;
@@ -187,6 +197,16 @@ export function ReviewerCopilot({
               Bona AI is not set up here. Standard checks only.
             </Badge>
           ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" onClick={markAllRight} disabled={open === 0}>
+              Mark all as looks right
+            </Button>
+            <span className="text-sm text-muted">
+              {open > 0
+                ? `${open} of ${rows.length} still to check`
+                : `All ${rows.length} checked`}
+            </span>
+          </div>
           <ol className="flex flex-col gap-3">
             {rows.map((row, index) => (
               <li key={row.id} className="rounded-xl border border-line p-3">
@@ -296,9 +316,7 @@ export function ReviewerCopilot({
             ) : null}
             {finished ? (
               <div className="rounded-xl bg-sunken p-3 text-sm" role="status">
-                <p>
-                  Review recorded on this page. Sign it in your wallet to put it on-chain.
-                </p>
+                <p>Review recorded. Next, read the transaction below, then sign.</p>
                 <p className="mt-1 break-all font-mono text-xs">
                   review_hash {finished.reviewHashHex}
                 </p>

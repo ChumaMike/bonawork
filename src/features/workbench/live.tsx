@@ -91,13 +91,72 @@ export function useBecome() {
   return { become, busy, error };
 }
 
-/** "Nothing for you now", with the way to the person whose turn it is. */
+/**
+ * What this person just finished, read from the step the case is on now. It
+ * survives a reload, and needs no record of the click itself.
+ */
+const DONE: Partial<Record<string, { title: string; line: string }>> = {
+  "school:fund": {
+    title: "Job and prices confirmed",
+    line: "The quote matches what the shops ask. Next, a funder locks the money.",
+  },
+  "funder:claim1": {
+    title: "R5 000 locked on Solana",
+    line: "Safer than the tuck-shop tin. Nobody can move it without an independent check.",
+  },
+  "contractor:review1": {
+    title: "Check 1 asked for",
+    line: "The materials are on site. Sipho comes next to count the cisterns.",
+  },
+  "reviewer:release1": {
+    title: "Check 1 signed",
+    line: "Nothing moves for 60 seconds, so the school can still object.",
+  },
+  "contractor:school2": {
+    title: "Check 2 asked for",
+    line: "Now the school has to agree the toilets flush.",
+  },
+  "school:review2": {
+    title: "You said the toilets work",
+    line: "Dry floors at last. Sipho checks the work next.",
+  },
+  "reviewer:release2": {
+    title: "Check 2 signed",
+    line: "After 60 seconds the plumber's R2 000 can be released.",
+  },
+};
+
+/** A tick and a short line when this person's part is done. */
+export function DoneCard({ step, person }: { step: StepInfo; person: DemoPerson }) {
+  const done = DONE[`${person}:${step.id}`];
+  if (!done) return null;
+  return (
+    <div
+      role="status"
+      data-testid="done-card"
+      className="bona-pop flex items-start gap-4 rounded-2xl border border-st-verified/30 bg-st-verified/10 p-5"
+    >
+      <span
+        aria-hidden
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-st-verified text-[1.4rem] font-bold text-white"
+      >
+        ✓
+      </span>
+      <span className="flex flex-col gap-1">
+        <span className="text-[1.2rem] font-semibold">{done.title}</span>
+        <span className="text-muted">{done.line}</span>
+      </span>
+    </div>
+  );
+}
+
+/** "Nothing for you now", and whose turn it is. Switching account is up to the person. */
 export function NotYourTurn({ step, person }: { step: StepInfo; person: DemoPerson }) {
-  const { become, busy, error } = useBecome();
   const next = step.person;
   if (!next) return null;
   return (
     <div className="flex flex-col gap-4" data-testid="not-your-turn">
+      <DoneCard step={step} person={person} />
       <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.035em] sm:text-[2.1rem]">
         Nothing for you right now
       </h2>
@@ -105,19 +164,40 @@ export function NotYourTurn({ step, person }: { step: StepInfo; person: DemoPers
         Next, {next === "public" ? "anyone" : CAST[next].name}: {step.title}.{" "}
         {person === next ? "" : step.why}
       </p>
-      <Button
-        size="lg"
-        className="w-full sm:w-auto sm:self-start"
-        loading={busy === next}
-        onClick={() => void become(next)}
-      >
-        {next === "public" ? "Watch as the public" : `Switch to ${CAST[next].name}`}
-      </Button>
-      {error ? (
-        <p role="alert" className="text-danger">
-          {error}
-        </p>
-      ) : null}
+    </div>
+  );
+}
+
+const ROLE_LINE: Record<Exclude<DemoPerson, "public">, { role: string; does: string }> = {
+  school: {
+    role: "School admin",
+    does: "You report problems, check the quote and say when the work is finished.",
+  },
+  funder: {
+    role: "Funder",
+    does: "You lock money for repairs. It only moves after an independent check.",
+  },
+  contractor: {
+    role: "Contractor",
+    does: "You do the work and ask for each check. The materials money goes to the supplier.",
+  },
+  reviewer: {
+    role: "Independent reviewer",
+    does: "You visit the site and sign each check. You work for none of the others.",
+  },
+};
+
+/** Who is signed in on this page, and what their part is. */
+export function RoleStrip({ person }: { person: Exclude<DemoPerson, "public"> }) {
+  const line = ROLE_LINE[person];
+  return (
+    <div className="border-b border-line bg-sunken" data-testid="role-strip">
+      <p className="page-wrap flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3">
+        <span className="font-semibold">
+          {CAST[person].name}, {line.role.toLowerCase()}
+        </span>
+        <span className="text-muted">{line.does}</span>
+      </p>
     </div>
   );
 }
