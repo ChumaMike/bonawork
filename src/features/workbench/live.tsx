@@ -102,8 +102,8 @@ export function NotYourTurn({ step, person }: { step: StepInfo; person: DemoPers
         Nothing for you right now
       </h2>
       <p className="max-w-prose text-[1.05rem] text-muted">
-        Next: {next === "public" ? "anyone" : CAST[next].name} ·{" "}
-        {step.title.toLowerCase()}. {person === next ? "" : step.why}
+        Next, {next === "public" ? "anyone" : CAST[next].name}: {step.title}.{" "}
+        {person === next ? "" : step.why}
       </p>
       <Button
         size="lg"

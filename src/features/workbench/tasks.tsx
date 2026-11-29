@@ -7,6 +7,7 @@ import { CAST, SUPPLIER_NAME } from "@/features/demo/cast";
 import { demoActions, refreshGuided, type GuidedDemo } from "@/features/demo/client";
 import {
   ActionError,
+  RestartButton,
   ScopeStep,
   Sending,
   SentLine,
@@ -90,7 +91,17 @@ export function SchoolTask({
     const left = Number(waiting.challengeUntil) - now;
     return <SchoolObjection demo={demo} index={waiting.index} left={left} />;
   }
-  return <NotYourTurn step={step} person="school" />;
+  // The school can always open a fresh case, so a finished one never leaves
+  // the school's page without a report to start.
+  return (
+    <div className="flex flex-col gap-6">
+      <NotYourTurn step={step} person="school" />
+      <div className="flex flex-col gap-2 border-t border-line pt-5">
+        <p className="text-muted">Report a new problem at the school.</p>
+        <RestartButton />
+      </div>
+    </div>
+  );
 }
 
 function SchoolObjection({
