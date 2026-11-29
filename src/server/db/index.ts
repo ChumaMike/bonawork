@@ -44,7 +44,16 @@ async function openPostgres(url: string): Promise<DbHandle> {
     import("postgres"),
     import("drizzle-orm/postgres-js"),
   ]);
-  const client = postgres(url, { max: 5, prepare: false });
+  // The Supabase session pooler allows 15 clients in total. On Vercel every
+  // function instance opens its own pool, so each keeps one connection and
+  // lets it go after 10 idle seconds; otherwise idle instances use up the 15.
+  const serverless = Boolean(process.env.VERCEL);
+  const client = postgres(url, {
+    max: serverless ? 1 : 5,
+    idle_timeout: serverless ? 10 : undefined,
+    max_lifetime: serverless ? 60 * 5 : undefined,
+    prepare: false,
+  });
   const db = drizzle(client, { schema });
   return { db, kind: "postgres", close: () => client.end() };
 }
