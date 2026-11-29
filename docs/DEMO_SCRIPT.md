@@ -4,6 +4,8 @@ Checked on the live site on 29 Nov 2026: every step below was clicked on
 bonawork.vercel.app, and the release was finalized on Solana devnet
 ([4PG8o…R563dG](https://explorer.solana.com/tx/4PG8oJPLANANXbaKKdiYWhdErT2ccpyQAQpThxLpQbB7PPuk9q1Q8XZbYz4tDDnzw33yewFJdP7Ya3nkb3R563dG?cluster=devnet)).
 
+What to say over each shot is in [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md).
+
 Target length: about 2:30 after editing (3:00 at most). Record at 1440 px wide,
 browser zoom 100%, one tab, no bookmarks bar. The waits marked **CUT** are
 taken out in the edit, so you don't need to fill them.
