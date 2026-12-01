@@ -105,6 +105,17 @@ export const users = pgTable(
      */
     supplierRef: text("supplier_ref"),
     supplierName: text("supplier_name"),
+    /**
+     * Runs the platform: invites people, suspends accounts, makes reset links.
+     * It is a flag beside the role, so an operator still cannot fund, claim or
+     * verify unless their role allows it.
+     */
+    operator: boolean("operator").notNull().default(false),
+    /** Set when an operator suspends the account. A suspended account cannot sign in. */
+    suspendedAt: text("suspended_at"),
+    /** Wrong passwords in a row. Five lock the account for 15 minutes. */
+    failedSignIns: integer("failed_sign_ins").notNull().default(0),
+    lockedUntil: text("locked_until"),
     createdAt: isoNow(),
   },
   (t) => [
@@ -611,6 +622,47 @@ export const repairBudgets = pgTable("repair_budgets", {
   confirmedBy: uuid("confirmed_by").references(() => users.id),
   confirmedAt: text("confirmed_at").notNull(),
 });
+
+/* ------------------------------ Account links ------------------------------ */
+
+/**
+ * One-time links: an invite to make an account, or a password reset. Only the
+ * SHA-256 of the token is stored, so a copy of this table opens nothing. The
+ * person who makes a link sends it themselves (WhatsApp, email); the platform
+ * sends no mail yet.
+ */
+export const accountLinks = pgTable(
+  "account_links",
+  {
+    id: uuid("id").primaryKey(),
+    kind: text("kind").notNull().$type<"invite" | "reset">(),
+    tokenHash: text("token_hash").notNull(),
+    /** Invites: the role the new account gets, and its school when it has one. */
+    role: text("role").$type<UserRole>(),
+    institutionId: uuid("institution_id").references(() => institutions.id),
+    /** Invites: when set, only this email address can accept. */
+    email: text("email"),
+    /** Invites: the new account is a platform operator. */
+    operator: boolean("operator").notNull().default(false),
+    /** Resets: whose password it sets. */
+    userId: uuid("user_id").references(() => users.id),
+    /** A private note for the person who made it, e.g. "Mr Dube, plumber". */
+    note: text("note"),
+    /** Null for the first operator's invite, which is made from the command line. */
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: text("created_at").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    usedAt: text("used_at"),
+    usedBy: uuid("used_by").references(() => users.id),
+    revokedAt: text("revoked_at"),
+  },
+  (t) => [
+    uniqueIndex("account_links_token_idx").on(t.tokenHash),
+    index("account_links_created_by_idx").on(t.createdBy),
+  ],
+);
+
+export type AccountLinkRow = typeof accountLinks.$inferSelect;
 
 /** The three people a repair's money depends on. */
 export const CASE_PARTY_ROLES = ["funder", "contractor", "reviewer"] as const;

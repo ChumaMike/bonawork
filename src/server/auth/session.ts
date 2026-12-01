@@ -20,7 +20,14 @@ let warned = false;
 
 /** The wire shape of `GET /api/auth/session`. */
 export interface Session {
-  user: { id: string; displayName: string; role: UserRole; institutionId: string | null };
+  user: {
+    id: string;
+    displayName: string;
+    role: UserRole;
+    institutionId: string | null;
+    /** Runs the platform: may invite people and manage accounts. */
+    operator: boolean;
+  };
   permissions: Permission[];
 }
 
@@ -30,6 +37,7 @@ export interface SessionActor {
   role: UserRole;
   publicLabel: string;
   institutionId: string | null;
+  operator: boolean;
 }
 
 export interface AuthenticatedSession extends Session {
@@ -46,6 +54,7 @@ export function sessionFor(user: {
   role: UserRole;
   institutionId: string | null;
   publicLabel: string;
+  operator?: boolean;
 }): AuthenticatedSession {
   return {
     user: {
@@ -53,6 +62,7 @@ export function sessionFor(user: {
       displayName: user.displayName,
       role: user.role,
       institutionId: user.institutionId,
+      operator: user.operator ?? false,
     },
     permissions: [...ROLE_PERMISSIONS[user.role]],
     actor: {
@@ -60,6 +70,7 @@ export function sessionFor(user: {
       role: user.role,
       publicLabel: user.publicLabel,
       institutionId: user.institutionId,
+      operator: user.operator ?? false,
     },
   };
 }
@@ -145,7 +156,16 @@ export async function readSession(
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .limit(1);
-  return user ? sessionFor(user) : null;
+  // A suspended account is signed out everywhere on its next request.
+  return user && !user.suspendedAt ? sessionFor(user) : null;
+}
+
+/** The platform operator. A role alone is never enough for account management. */
+export function requireOperator<S extends AuthenticatedSession>(session: S): S {
+  if (!session.actor.operator) {
+    throw new HttpError("forbidden", "Only an operator can do this.");
+  }
+  return session;
 }
 
 export function requireSession(

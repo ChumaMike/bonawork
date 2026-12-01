@@ -88,6 +88,10 @@ const EnvSchema = z
      */
     LEDGER_FINANCE_MODE: z.enum(["auto", "off"]).default("auto"),
 
+    /* Sign in with Google. Both set: the button shows. Either missing: it is off. */
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+
     /* Bona AI */
     AI_GATEWAY_API_KEY: z.string().min(1).optional(),
     /**

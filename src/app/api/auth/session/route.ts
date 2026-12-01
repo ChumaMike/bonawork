@@ -1,5 +1,11 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import {
+  LOCK_MINUTES,
+  lockMinutesLeft,
+  recordFailedSignIn,
+  recordSignIn,
+} from "@/server/auth/accounts";
 import { verifyPassword } from "@/server/auth/password";
 import {
   createSessionToken,
@@ -23,7 +29,10 @@ export const GET = route(async (request) => {
   return ok(session ? toSession(session) : null);
 });
 
-/** Sign in with a demo account. */
+/**
+ * Sign in with an email address and password. Five wrong passwords in a row
+ * lock the account for a while; a suspended account cannot sign in.
+ */
 export const POST = route(async (request) => {
   const { email, password } = await parseJson(request, Credentials);
   const ctx = await getContext();
@@ -32,9 +41,27 @@ export const POST = route(async (request) => {
     .from(schema.users)
     .where(eq(schema.users.email, email))
     .limit(1);
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+  if (!user) {
     throw new HttpError("unauthenticated", "Unknown email address or wrong password.");
   }
+  const locked = lockMinutesLeft(user);
+  if (locked > 0) {
+    throw new HttpError(
+      "forbidden",
+      `Too many wrong passwords. Try again in ${locked} minute${locked === 1 ? "" : "s"}.`,
+    );
+  }
+  if (!(await verifyPassword(password, user.passwordHash))) {
+    await recordFailedSignIn(ctx.db, user);
+    throw new HttpError(
+      "unauthenticated",
+      `Unknown email address or wrong password. Five wrong passwords lock the account for ${LOCK_MINUTES} minutes.`,
+    );
+  }
+  if (user.suspendedAt) {
+    throw new HttpError("forbidden", "This account is suspended. Contact BonaWork.");
+  }
+  await recordSignIn(ctx.db, user);
   const token = createSessionToken(user.id, ctx.secret);
   return ok(toSession(sessionFor(user)), 200, {
     "set-cookie": sessionCookie(token, ctx.env.NODE_ENV === "production"),

@@ -40,7 +40,9 @@ export const GUEST_REPORTER: Actor = {
 /** The account to attribute a write to; `null` for a signed-out visitor. */
 export const actorUserId = (actor: Actor): string | null => actor.id || null;
 
-export const actorOf = (user: UserRow): Actor => ({
+export const actorOf = (
+  user: Pick<UserRow, "id" | "role" | "publicLabel" | "institutionId">,
+): Actor => ({
   id: user.id,
   role: user.role,
   publicLabel: user.publicLabel,

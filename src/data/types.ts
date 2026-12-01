@@ -336,6 +336,8 @@ export interface Session {
     role: SessionRole;
     /** The school a school administrator belongs to. Null for other roles. */
     institutionId: string | null;
+    /** Runs the platform: may invite people and manage accounts. */
+    operator?: boolean;
   };
   permissions: string[];
 }

@@ -50,6 +50,13 @@
       "when": 1796101444893,
       "tag": "0006_daffy_salo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796114123665,
+      "tag": "0007_romantic_cobalt_man",
+      "breakpoints": true
     }
   ]
 }

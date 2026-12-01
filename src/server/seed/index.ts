@@ -877,15 +877,9 @@ export async function runSeed(
       u.email,
       actorOf({
         id: u.id,
-        email: u.email,
-        passwordHash,
         role: u.role,
         institutionId: u.school ? slugToId[u.school] : null,
-        displayName: u.displayName,
         publicLabel: u.publicLabel,
-        supplierRef: u.supplier?.ref ?? null,
-        supplierName: u.supplier?.name ?? null,
-        createdAt: "",
       }),
     ]),
   );

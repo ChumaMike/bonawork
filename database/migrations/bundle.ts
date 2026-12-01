@@ -151,5 +151,23 @@ export const migrations: BundledMigration[] = [
       "CREATE UNIQUE INDEX \"case_parties_report_role_idx\" ON \"case_parties\" USING btree (\"report_id\",\"role\");",
       "CREATE INDEX \"case_parties_user_idx\" ON \"case_parties\" USING btree (\"user_id\");"
     ]
+  },
+  {
+    "tag": "0007_romantic_cobalt_man",
+    "when": 1796114123665,
+    "hash": "e7a2e89e4fe319ec90daf7074ad2b234b37b74cd3e82dec95186d3794489dbae",
+    "statements": [
+      "CREATE TABLE \"account_links\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"token_hash\" text NOT NULL,\n\t\"role\" text,\n\t\"institution_id\" uuid,\n\t\"email\" text,\n\t\"operator\" boolean DEFAULT false NOT NULL,\n\t\"user_id\" uuid,\n\t\"note\" text,\n\t\"created_by\" uuid,\n\t\"created_at\" text NOT NULL,\n\t\"expires_at\" text NOT NULL,\n\t\"used_at\" text,\n\t\"used_by\" uuid,\n\t\"revoked_at\" text\n);",
+      "ALTER TABLE \"users\" ADD COLUMN \"operator\" boolean DEFAULT false NOT NULL;",
+      "ALTER TABLE \"users\" ADD COLUMN \"suspended_at\" text;",
+      "ALTER TABLE \"users\" ADD COLUMN \"failed_sign_ins\" integer DEFAULT 0 NOT NULL;",
+      "ALTER TABLE \"users\" ADD COLUMN \"locked_until\" text;",
+      "ALTER TABLE \"account_links\" ADD CONSTRAINT \"account_links_institution_id_institutions_id_fk\" FOREIGN KEY (\"institution_id\") REFERENCES \"public\".\"institutions\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"account_links\" ADD CONSTRAINT \"account_links_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"account_links\" ADD CONSTRAINT \"account_links_created_by_users_id_fk\" FOREIGN KEY (\"created_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"account_links\" ADD CONSTRAINT \"account_links_used_by_users_id_fk\" FOREIGN KEY (\"used_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "CREATE UNIQUE INDEX \"account_links_token_idx\" ON \"account_links\" USING btree (\"token_hash\");",
+      "CREATE INDEX \"account_links_created_by_idx\" ON \"account_links\" USING btree (\"created_by\");"
+    ]
   }
 ];
