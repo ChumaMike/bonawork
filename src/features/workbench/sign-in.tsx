@@ -1,13 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import { useAudience, workspaceFor } from "@/data/audience";
+import { useAudience } from "@/data/audience";
 import { ApiError } from "@/data/errors";
 import { signIn, signOut, useSession } from "@/data/session";
-import { BENCH, CAST } from "@/features/demo/cast";
+import { accountsApi, homeFor } from "@/features/accounts/api";
+import { CAST } from "@/features/demo/cast";
 import { DEMO_PEOPLE, personForRole, type DemoPerson } from "@/features/demo/steps";
 import { useBecome } from "./live";
 
@@ -116,13 +117,41 @@ export function DemoSignIn() {
   );
 }
 
+/** Why the trip to Google and back did not sign the person in. */
+const GOOGLE_ERRORS: Record<string, string> = {
+  google_off: "Google sign-in is not set up on this server. Use your email and password.",
+  google_failed: "Google sign-in did not finish. Try again.",
+  no_account:
+    "No BonaWork account uses that Google address. You need an invite to make one.",
+  refused:
+    "That account cannot sign in. It may be suspended, or the invite was for another address.",
+  invite_closed: "That invite has been used, has expired or was cancelled.",
+};
+
 function EmailSignIn() {
   const router = useRouter();
+  const search = useSearchParams();
   const { session } = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    GOOGLE_ERRORS[search.get("error") ?? ""] ?? null,
+  );
+  const [google, setGoogle] = useState(false);
+  const arrived = search.get("go") === "1";
+
+  useEffect(() => {
+    accountsApi
+      .providers()
+      .then((providers) => setGoogle(providers.google))
+      .catch(() => setGoogle(false));
+  }, []);
+
+  // Back from Google with a session: go to where this account works.
+  useEffect(() => {
+    if (arrived && session) router.replace(homeFor(session.user));
+  }, [arrived, session, router]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -131,17 +160,11 @@ function EmailSignIn() {
     setError(null);
     try {
       const signedIn = await signIn(email, password);
-      const person = personForRole(signedIn.user.role);
-      router.push(
-        person && person !== "public"
-          ? BENCH[person]
-          : (workspaceFor(signedIn.user.role)?.href ?? "/"),
-      );
+      router.push(homeFor(signedIn.user));
     } catch (caught) {
+      // The server says why: wrong details, a locked account or a suspended one.
       setError(
-        caught instanceof ApiError && caught.code === "unauthenticated"
-          ? "That email and password do not match an account."
-          : "Something went wrong. Try again.",
+        caught instanceof ApiError ? caught.message : "Something went wrong. Try again.",
       );
       setBusy(false);
     }
@@ -168,6 +191,9 @@ function EmailSignIn() {
             Signed in as{" "}
             <strong className="font-semibold">{session.user.displayName}</strong>.
           </p>
+          {session.user.operator ? (
+            <ButtonLink href="/operator">People and accounts</ButtonLink>
+          ) : null}
           <Button variant="secondary" onClick={() => void signOut()}>
             Sign out
           </Button>
@@ -203,6 +229,18 @@ function EmailSignIn() {
           <Button type="submit" loading={busy}>
             Sign in
           </Button>
+          {google ? (
+            <a
+              href="/api/auth/google/start"
+              className="inline-flex min-h-12 items-center justify-center rounded-full border border-line-strong px-5 font-medium hover:border-ink"
+            >
+              Sign in with Google
+            </a>
+          ) : null}
+          <p className="text-sm leading-normal text-muted">
+            No account? You need an invite from BonaWork or from your school. Forgot your
+            password? Ask BonaWork for a reset link.
+          </p>
         </form>
       )}
     </section>

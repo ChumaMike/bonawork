@@ -27,6 +27,8 @@ export interface Session {
     institutionId: string | null;
     /** Runs the platform: may invite people and manage accounts. */
     operator: boolean;
+    /** One of the walk-through's test accounts, not a real person. */
+    test: boolean;
   };
   permissions: Permission[];
 }
@@ -55,6 +57,7 @@ export function sessionFor(user: {
   institutionId: string | null;
   publicLabel: string;
   operator?: boolean;
+  email?: string;
 }): AuthenticatedSession {
   return {
     user: {
@@ -63,6 +66,7 @@ export function sessionFor(user: {
       role: user.role,
       institutionId: user.institutionId,
       operator: user.operator ?? false,
+      test: user.email?.endsWith(".demo") ?? false,
     },
     permissions: [...ROLE_PERMISSIONS[user.role]],
     actor: {

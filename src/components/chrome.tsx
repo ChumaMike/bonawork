@@ -138,7 +138,7 @@ function benchMenu(role: string | null): NavItem[] | null {
   }
 }
 
-/** Walk-through pages with no navy band: the bar is solid and takes its own room. */
+/** Pages with no navy band: the bar is solid and takes its own room. */
 const PLAIN_PAGES = [
   "/sign-in",
   "/demo",
@@ -148,6 +148,9 @@ const PLAIN_PAGES = [
   "/checks",
   "/cases",
   "/report",
+  "/invite",
+  "/reset",
+  "/operator",
 ];
 
 function isPlain(pathname: string): boolean {
@@ -169,10 +172,18 @@ export function SiteHeader() {
   const role = session?.user.role ?? null;
   const bench = benchMenu(role);
   const who = personForRole(role);
-  const person =
-    session && who && who !== "public"
-      ? { name: CAST[who].name, role: capitalise(CAST[who].short) }
-      : null;
+  // A test account shows the walk-through's character; a real account shows
+  // its own name, with the same plain word for what it does on a repair.
+  const person = !session
+    ? null
+    : session.user.operator && role === "district_official"
+      ? { name: session.user.displayName, role: "Operator" }
+      : who && who !== "public"
+        ? {
+            name: session.user.test ? CAST[who].name : session.user.displayName,
+            role: capitalise(CAST[who].short),
+          }
+        : null;
   return (
     <LandingHeader
       links={bench ? bench.map(({ href, label }) => ({ href, label })) : nav.header}

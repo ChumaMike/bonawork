@@ -1,0 +1,149 @@
+/** Browser calls for invites, resets and the operator page. */
+import { workspaceFor } from "@/data/audience";
+import { apiErrorFrom } from "@/data/http-api";
+import type { Session, SessionRole } from "@/data/types";
+import { BENCH } from "@/features/demo/cast";
+import { personForRole } from "@/features/demo/steps";
+
+async function request<T>(path: string, method = "GET", json?: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    credentials: "same-origin",
+    headers: json === undefined ? undefined : { "content-type": "application/json" },
+    body: json === undefined ? undefined : JSON.stringify(json),
+  });
+  let body: { data?: T; error?: { code: string; message: string } } = {};
+  try {
+    body = await response.json();
+  } catch {
+    // Not JSON: the status check below reports it.
+  }
+  if (!response.ok || body.error) {
+    throw apiErrorFrom(
+      body.error?.code,
+      body.error?.message ?? `Request failed (${response.status}).`,
+      response.status,
+    );
+  }
+  return body.data as T;
+}
+
+export type LinkState = "open" | "used" | "expired" | "revoked";
+
+export type PublicInvite = {
+  state: LinkState;
+  role: SessionRole;
+  school: string | null;
+  email: string | null;
+  operator: boolean;
+};
+
+export type InviteSummary = {
+  id: string;
+  state: LinkState;
+  role: SessionRole;
+  school: string | null;
+  email: string | null;
+  note: string | null;
+  operator: boolean;
+  createdAt: string;
+  expiresAt: string;
+};
+
+export type AccountSummary = {
+  id: string;
+  displayName: string;
+  email: string;
+  role: SessionRole;
+  school: string | null;
+  operator: boolean;
+  suspended: boolean;
+  createdAt: string;
+};
+
+export type MadeLink = { url: string; expiresAt: string };
+
+const token = (value: string) => encodeURIComponent(value);
+
+export const accountsApi = {
+  providers: () => request<{ google: boolean }>("/api/auth/providers"),
+  invite: (t: string) => request<PublicInvite>(`/api/invites/${token(t)}`),
+  acceptInvite: (
+    t: string,
+    body: { displayName: string; email: string; password: string },
+  ) => request<Session>(`/api/invites/${token(t)}`, "POST", body),
+  resetState: (t: string) => request<{ state: LinkState }>(`/api/auth/reset/${token(t)}`),
+  resetPassword: (t: string, password: string) =>
+    request<Session>(`/api/auth/reset/${token(t)}`, "POST", { password }),
+  invites: () => request<InviteSummary[]>("/api/invites"),
+  createInvite: (body: {
+    role: SessionRole;
+    institutionId: string | null;
+    email: string;
+    note: string;
+    operator: boolean;
+  }) => request<MadeLink & { id: string }>("/api/invites", "POST", body),
+  cancelInvite: (id: string) =>
+    request<InviteSummary[]>("/api/invites", "DELETE", { id }),
+  accounts: () => request<AccountSummary[]>("/api/operator/accounts"),
+  setSuspended: (userId: string, suspended: boolean) =>
+    request<AccountSummary[]>("/api/operator/accounts", "POST", {
+      action: suspended ? "suspend" : "restore",
+      userId,
+    }),
+  resetLink: (userId: string) =>
+    request<MadeLink>("/api/operator/accounts", "POST", { action: "reset_link", userId }),
+  schools: () => request<{ id: string; name: string; town: string }[]>("/api/schools"),
+};
+
+/** What people call each account role. */
+export const ROLE_NAME: Record<SessionRole, string> = {
+  reporter: "Community reporter",
+  school_admin: "School admin",
+  district_official: "District official",
+  independent_reviewer: "Reviewer",
+  buyer: "Funder",
+  supplier: "Contractor",
+  receiving_officer: "Receiving officer",
+  payment_approver: "Payment approver",
+};
+
+/** The role inside a sentence: "You were invited as a contractor." */
+export const ROLE_AS: Record<SessionRole, string> = {
+  reporter: "a community reporter",
+  school_admin: "a school admin",
+  district_official: "a district official",
+  independent_reviewer: "a reviewer",
+  buyer: "a funder",
+  supplier: "a contractor",
+  receiving_officer: "a receiving officer",
+  payment_approver: "a payment approver",
+};
+
+/** What each role does on a repair, in one line. */
+export const ROLE_DOES: Record<SessionRole, string> = {
+  reporter: "Reports problems at a school and follows what happens to them.",
+  school_admin: "Confirms the job, names the contractor and can object to a check.",
+  district_official: "Reads every repair and its record. Cannot move money.",
+  independent_reviewer:
+    "Visits the site and signs each check. Works for none of the others.",
+  buyer: "Locks the money for a repair and sees it released check by check.",
+  supplier: "Does the work and asks for each check.",
+  receiving_officer: "Records what was delivered to the school.",
+  payment_approver: "Authorises a release instruction.",
+};
+
+/** Where an account lands after signing in. */
+export function homeFor(user: Session["user"]): string {
+  if (user.operator) return "/operator";
+  const person = personForRole(user.role);
+  if (person && person !== "public") return BENCH[person];
+  return workspaceFor(user.role)?.href ?? "/";
+}
+
+export const formatDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-ZA", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });

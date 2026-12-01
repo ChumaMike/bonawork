@@ -338,6 +338,8 @@ export interface Session {
     institutionId: string | null;
     /** Runs the platform: may invite people and manage accounts. */
     operator?: boolean;
+    /** One of the walk-through's test accounts, not a real person. */
+    test?: boolean;
   };
   permissions: string[];
 }
