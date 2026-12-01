@@ -9,6 +9,7 @@ import { cn } from "@/components/ui/cn";
 import { PageLoading } from "@/components/ui/page";
 import { ApiError, getApi } from "@/data/api";
 import { useAudience } from "@/data/audience";
+import { useSession } from "@/data/session";
 import { useQuery } from "@/data/use-query";
 import {
   ISSUE_CATEGORIES,
@@ -260,8 +261,27 @@ function Frame({ school, children }: { school: string; children: ReactNode }) {
 export function ReportBench() {
   const audience = useAudience();
   const live = useLive();
+  const { session } = useSession();
   if (audience.status === "loading" || live.loading) return <PageLoading />;
-  if (audience.role === "school_admin") return <SchoolReport />;
+  if (audience.role === "school_admin") {
+    // A real school opens repairs from its own page; the walk-through's school finishes the test report here.
+    if (session && !session.user.test) {
+      return (
+        <Frame school="Open a repair">
+          <h1 className="text-3xl font-semibold tracking-[-0.035em]">
+            Open a repair from your school&apos;s page
+          </h1>
+          <p className="text-muted">
+            Your school&apos;s page lists every repair and has the form to open a new one.
+          </p>
+          <ButtonLink href="/school" className="self-start">
+            Go to our school
+          </ButtonLink>
+        </Frame>
+      );
+    }
+    return <SchoolReport />;
+  }
   if (audience.role && !audience.community) {
     return (
       <Frame school="Report a problem">

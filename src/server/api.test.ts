@@ -884,8 +884,16 @@ describe("TS-11 invalid input", () => {
       params({ id: guestReceipt.issueId }),
     );
     expect(guestEvidence.status).toBe(201);
-    const staff = (await openReport(ADMIN)).response;
-    expect(staff.status).toBe(403);
+    // Staff do not report, with one exception: a school may open a repair for itself.
+    for (const staff of [REVIEWER, DISTRICT]) {
+      expect((await openReport(staff)).response.status).toBe(403);
+    }
+    const otherSchool = await openReport(ADMIN, { schoolId: "khanyisa-primary" });
+    expect(otherSchool.response.status).toBe(403);
+    const ownSchool = await openReport(ADMIN);
+    expect(ownSchool.response.status).toBe(201);
+    const ownIssue = await getIssue(ownSchool.receipt.issueId);
+    expect(ownIssue.timeline[0].note).toBe("Reported by School admin.");
     const markup = await openReport(LINDIWE, {
       description: "<script>alert(1)</script> leaking pipe",
     });

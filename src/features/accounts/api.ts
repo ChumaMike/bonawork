@@ -94,6 +94,14 @@ export const accountsApi = {
   resetLink: (userId: string) =>
     request<MadeLink>("/api/operator/accounts", "POST", { action: "reset_link", userId }),
   schools: () => request<{ id: string; name: string; town: string }[]>("/api/schools"),
+  addSchool: (body: {
+    name: string;
+    town: string;
+    district: string;
+    province: string;
+    phase: string;
+    externalRef: string | null;
+  }) => request<{ id: string; name: string }>("/api/operator/schools", "POST", body),
 };
 
 /** What people call each account role. */

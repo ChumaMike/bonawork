@@ -5,8 +5,10 @@ import { Photo } from "@/components/media/photo";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { PageLoading } from "@/components/ui/page";
+import { useSession } from "@/data/session";
 import type { GuidedDemo } from "@/features/demo/client";
 import type { DemoPerson, StepInfo } from "@/features/demo/steps";
+import { RealBench } from "@/features/repairs/real-bench";
 import { Bench, CaseRail, CaseSummary, CaseTabs, RailList, RailRow } from "./bench";
 import {
   DEMO_SCHOOL,
@@ -20,6 +22,17 @@ import { guidedLine, liveStatus, rand } from "./model";
 import { ContractorTask, FunderLock, LockPanel, ReviewerTask, SchoolTask } from "./tasks";
 
 const EXAMPLE_NOTE = "Example cases. The toilets case runs on Solana devnet.";
+
+/**
+ * Every role's page serves two kinds of account. A real account (made from an
+ * invite) sees its own repairs; a signed-out visitor or one of the test
+ * accounts sees the walk-through.
+ */
+function useRealAccount(): boolean | "loading" {
+  const { status, session } = useSession();
+  if (status === "loading") return "loading";
+  return session !== null && !session.user.test;
+}
 
 /** Loading, switched off, or no case yet: the same three answers on every bench. */
 function useBenchGate(person: DemoPerson) {
@@ -44,6 +57,12 @@ function useBenchGate(person: DemoPerson) {
 // ------------------------------------------------------------------ school
 
 export function SchoolBench() {
+  const real = useRealAccount();
+  if (real === "loading") return <PageLoading />;
+  return real ? <RealBench kind="school" /> : <DemoSchoolBench />;
+}
+
+function DemoSchoolBench() {
   const { demo, step, now, gate } = useBenchGate("school");
   if (gate || !demo || !step) return gate;
   return (
@@ -207,6 +226,12 @@ const FILTERS: { id: Filter; label: string }[] = [
 type FundRow = { kind: "live" } | { kind: "example"; repair: ExampleRepair };
 
 export function FunderBench() {
+  const real = useRealAccount();
+  if (real === "loading") return <PageLoading />;
+  return real ? <RealBench kind="funder" /> : <DemoFunderBench />;
+}
+
+function DemoFunderBench() {
   const { demo, step, now, gate } = useBenchGate("funder");
   if (gate || !demo || !step) return gate;
   return (
@@ -411,6 +436,12 @@ function ExampleFund({ repair }: { repair: ExampleRepair }) {
 // -------------------------------------------------------------- contractor
 
 export function ContractorBench() {
+  const real = useRealAccount();
+  if (real === "loading") return <PageLoading />;
+  return real ? <RealBench kind="contractor" /> : <DemoContractorBench />;
+}
+
+function DemoContractorBench() {
   const { demo, step, now, gate } = useBenchGate("contractor");
   if (gate || !demo || !step) return gate;
   const lit: [boolean, boolean] = [step.id === "claim1", step.id === "claim2"];
@@ -453,6 +484,12 @@ export function ContractorBench() {
 // ---------------------------------------------------------------- reviewer
 
 export function ReviewerBench() {
+  const real = useRealAccount();
+  if (real === "loading") return <PageLoading />;
+  return real ? <RealBench kind="reviewer" /> : <DemoReviewerBench />;
+}
+
+function DemoReviewerBench() {
   const { demo, step, now, gate } = useBenchGate("reviewer");
   if (gate || !demo || !step) return gate;
   const lit: [boolean, boolean] = [step.id === "review1", step.id === "review2"];

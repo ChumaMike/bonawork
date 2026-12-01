@@ -42,13 +42,17 @@ function parseImpact(text: string | undefined) {
 /**
  * `POST /api/reports` — multipart: fields + `evidence` files (0..n). Returns a `SubmissionReceipt`.
  * No session is required: a signed-out visitor reports as "Reporter" with no reporter id.
- * A signed-in account is recorded (staff accounts are refused: `forbidden`).
+ * A signed-in account is recorded. A school admin may report for their own
+ * school; other staff accounts are refused (`forbidden`).
  */
 export const POST = route(async (request) => {
   const scope = await begin(request);
-  const actor = scope.session
-    ? requirePermission(scope.session, "report:create").actor
-    : GUEST_REPORTER;
+  // A school admin may report for their own school; `createReport` checks which school.
+  const actor = !scope.session
+    ? GUEST_REPORTER
+    : scope.session.actor.role === "school_admin"
+      ? scope.session.actor
+      : requirePermission(scope.session, "report:create").actor;
   const { fields, files } = await parseForm(request, Fields);
   const uploads = await checkUploads(files);
   const report = await createReport(deps(scope.ctx), {

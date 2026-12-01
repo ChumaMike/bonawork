@@ -84,6 +84,7 @@ function Operator() {
   const [invites, setInvites] = useState<InviteSummary[] | null>(null);
   const [accounts, setAccounts] = useState<AccountSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [schoolsVersion, setSchoolsVersion] = useState(0);
 
   const load = useCallback(
     () => Promise.all([accountsApi.invites(), accountsApi.accounts()]),
@@ -134,7 +135,8 @@ function Operator() {
           {error}
         </p>
       ) : null}
-      <InviteForm onMade={reload} />
+      <AddSchool onAdded={() => setSchoolsVersion((n) => n + 1)} />
+      <InviteForm onMade={reload} schoolsVersion={schoolsVersion} />
       <Invites invites={invites} onChange={setInvites} />
       <Accounts accounts={accounts} onChange={setAccounts} />
     </div>
@@ -170,7 +172,166 @@ function OneTimeLink({ link, what }: { link: MadeLink; what: string }) {
   );
 }
 
-function InviteForm({ onMade }: { onMade: () => Promise<void> }) {
+const PROVINCE_NAME: [string, string][] = [
+  ["eastern_cape", "Eastern Cape"],
+  ["free_state", "Free State"],
+  ["gauteng", "Gauteng"],
+  ["kwazulu_natal", "KwaZulu-Natal"],
+  ["limpopo", "Limpopo"],
+  ["mpumalanga", "Mpumalanga"],
+  ["northern_cape", "Northern Cape"],
+  ["north_west", "North West"],
+  ["western_cape", "Western Cape"],
+];
+
+/** A school must exist before its administrator can be invited. */
+function AddSchool({ onAdded }: { onAdded: () => void }) {
+  const [name, setName] = useState("");
+  const [town, setTown] = useState("");
+  const [district, setDistrict] = useState("");
+  const [province, setProvince] = useState("gauteng");
+  const [phase, setPhase] = useState("primary");
+  const [externalRef, setExternalRef] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (name.trim().length < 3) return setError("Type the school's full name.");
+    if (town.trim().length < 2) return setError("Type the town or township.");
+    if (district.trim().length < 2) return setError("Type the education district.");
+    setBusy(true);
+    setError(null);
+    setAdded(null);
+    try {
+      const school = await accountsApi.addSchool({
+        name,
+        town,
+        district,
+        province,
+        phase,
+        externalRef: externalRef.trim() || null,
+      });
+      setAdded(school.name);
+      setName("");
+      setTown("");
+      setDistrict("");
+      setExternalRef("");
+      onAdded();
+    } catch (caught) {
+      setError(messageOf(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="school-title" className="flex flex-col gap-4">
+      <SectionTitle id="school-title">Add a school</SectionTitle>
+      <form
+        onSubmit={submit}
+        noValidate
+        className="grid max-w-[760px] gap-4 rounded-[18px] border border-line bg-surface p-6 sm:grid-cols-2"
+      >
+        <label className="flex flex-col gap-1.5 font-medium sm:col-span-2">
+          School name
+          <input
+            className={control}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={120}
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 font-medium">
+          Town or township
+          <input
+            className={control}
+            value={town}
+            onChange={(e) => setTown(e.target.value)}
+            maxLength={80}
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 font-medium">
+          Education district
+          <input
+            className={control}
+            value={district}
+            onChange={(e) => setDistrict(e.target.value)}
+            maxLength={120}
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 font-medium">
+          Province
+          <select
+            className={control}
+            value={province}
+            onChange={(e) => setProvince(e.target.value)}
+          >
+            {PROVINCE_NAME.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5 font-medium">
+          Phase
+          <select
+            className={control}
+            value={phase}
+            onChange={(e) => setPhase(e.target.value)}
+          >
+            <option value="primary">Primary</option>
+            <option value="secondary">Secondary</option>
+            <option value="combined">Combined</option>
+            <option value="special">Special</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5 font-medium sm:col-span-2">
+          EMIS number (optional)
+          <input
+            className={control}
+            value={externalRef}
+            onChange={(e) => setExternalRef(e.target.value)}
+            maxLength={40}
+          />
+          <span className="text-sm font-normal text-muted">
+            The school&apos;s number at the education department. It stops the same school
+            being added twice.
+          </span>
+        </label>
+        {error ? (
+          <p role="alert" className="text-sm font-medium text-danger sm:col-span-2">
+            {error}
+          </p>
+        ) : null}
+        {added ? (
+          <p role="status" className="text-sm font-medium sm:col-span-2">
+            {added} is added. Invite its school admin below.
+          </p>
+        ) : null}
+        <Button
+          type="submit"
+          variant="secondary"
+          loading={busy}
+          className="self-start sm:col-span-2"
+        >
+          Add school
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+function InviteForm({
+  onMade,
+  schoolsVersion,
+}: {
+  onMade: () => Promise<void>;
+  /** Changes when a school is added, so the list is read again. */
+  schoolsVersion: number;
+}) {
   const [role, setRole] = useState<SessionRole>("school_admin");
   const [institutionId, setInstitutionId] = useState("");
   const [email, setEmail] = useState("");
@@ -188,7 +349,7 @@ function InviteForm({ onMade }: { onMade: () => Promise<void> }) {
       .schools()
       .then(setSchools)
       .catch(() => setSchools([]));
-  }, []);
+  }, [schoolsVersion]);
 
   const showSchool = MAY_HAVE_SCHOOL.includes(role);
 

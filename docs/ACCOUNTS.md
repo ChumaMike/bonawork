@@ -61,3 +61,23 @@ The walk-through's test accounts (addresses ending `.demo`) still exist and
 still share one password. They are for the walk-through only. Before real
 people use a deployment, set `DEMO_ACCOUNT_PASSWORD` to a private value or
 turn the walk-through off with `BONAWORK_DEMO_MODE=off`.
+
+## Real repairs on each role's page
+
+A real account (made from an invite) no longer sees the walk-through on
+`/school`, `/fund`, `/jobs` and `/checks`. It sees its own repairs
+(`GET /api/repairs/mine`), split into "Waiting for you" and the rest:
+
+- **School:** every repair at its own school. It can open a repair, name the
+  contractor and make contractor invite links from the same page.
+- **Funder:** the repairs it funds, and priced repairs with no funder yet.
+- **Contractor:** the repairs a school named it on.
+- **Reviewer:** the repairs it checks, and ones waiting for a check with no
+  reviewer yet, never at a school it is attached to.
+
+Each row opens the repair's own page (`/issues/:id/escrow`), where the prices
+are confirmed, the money is locked and the checks are asked for and signed.
+Signed-out visitors and the test accounts still get the walk-through.
+
+An operator adds a school at `/operator` before inviting its admin
+(`POST /api/operator/schools`).

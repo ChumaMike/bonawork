@@ -52,11 +52,19 @@ export async function createReport(
   deps: { db: Db; ledger: LedgerPort; store: EvidenceStore },
   input: CreateReportInput,
 ): Promise<ReportRow> {
-  if (!can(input.actor.role, "report:create")) {
-    throw new HttpError("forbidden", "Only a community reporter can open a report.");
-  }
   const at = input.at ?? nowIso();
   const institution = await requireInstitutionRow(deps.db, input.institutionIdOrSlug);
+  // The community reports problems; a school may also open a repair for itself.
+  const ownSchool =
+    input.actor.role === "school_admin" && input.actor.institutionId === institution.id;
+  if (!can(input.actor.role, "report:create") && !ownSchool) {
+    throw new HttpError(
+      "forbidden",
+      input.actor.role === "school_admin"
+        ? "A school can only open a repair for itself."
+        : "Only a community reporter or the school itself can open a report.",
+    );
+  }
   const id = input.id ?? newId();
   const document: ReportDocument = {
     type: "report",
@@ -102,7 +110,7 @@ export async function createReport(
       reportId: id,
       type: "report_registered",
       actor: input.anonymous ? null : input.actor,
-      actorRole: "reporter",
+      actorRole: ownSchool ? "school_admin" : "reporter",
       occurredAt: at,
       anchoredValue: commitment,
       note: input.anonymous

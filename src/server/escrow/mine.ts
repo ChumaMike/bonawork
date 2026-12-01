@@ -1,0 +1,228 @@
+/**
+ * "My repairs": the repairs a real account works on, with where each one
+ * stands and what that account does next. Read from the database only (the
+ * seats, the confirmed budget and the transactions already sent), so the list
+ * never waits on Solana. The repair's own page reads the chain.
+ */
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
+
+import type {
+  CasePartyRole,
+  CasePartyRow,
+  EscrowCaseRow,
+  RepairBudgetRow,
+  ReportRow,
+} from "../../../database/schema";
+import { schema, type Db } from "../db";
+import type { Actor } from "../reports/common";
+import { DEMO_TEMPLATE } from "../demo/guided";
+
+/** Where a repair stands, in the order it moves. */
+export type RepairStage =
+  | "needs_prices"
+  | "needs_funder"
+  | "funding"
+  | "needs_claim"
+  | "needs_check"
+  | "waiting_release"
+  | "finished"
+  | "refunded"
+  | "closed";
+
+export type MyRepair = {
+  id: string;
+  reference: string;
+  title: string;
+  school: string;
+  createdAt: string;
+  stage: RepairStage;
+  /** 1 or 2 while a check is being asked for, checked or released. */
+  check: 1 | 2 | null;
+  totalCents: number | null;
+  /** The seat this account holds, `school` for the repair's own school, or null when it is only open to them. */
+  yours: CasePartyRole | "school" | null;
+  /** Whether each seat is filled, and by which public label. */
+  seats: Record<CasePartyRole, string | null>;
+  /** True when this account is the one who acts next. */
+  yourMove: boolean;
+};
+
+const has = (row: EscrowCaseRow, step: string, index?: 0 | 1) =>
+  row.transactions.some(
+    (t) => t.step === step && (index === undefined || t.index === index),
+  );
+
+/** The stage a repair is at, from what has been recorded so far. */
+export function stageOf(
+  report: Pick<ReportRow, "status">,
+  budget: RepairBudgetRow | null,
+  escrow: EscrowCaseRow | null,
+): { stage: RepairStage; check: 1 | 2 | null } {
+  if (report.status === "rejected") return { stage: "closed", check: null };
+  if (!escrow) {
+    return { stage: budget ? "needs_funder" : "needs_prices", check: null };
+  }
+  if (has(escrow, "refund")) return { stage: "refunded", check: null };
+  if (!has(escrow, "activate")) return { stage: "funding", check: null };
+  for (const index of [0, 1] as const) {
+    const check = (index + 1) as 1 | 2;
+    if (has(escrow, "release", index)) continue;
+    if (has(escrow, "verify", index)) return { stage: "waiting_release", check };
+    if (has(escrow, "claim", index)) return { stage: "needs_check", check };
+    return { stage: "needs_claim", check };
+  }
+  return { stage: "finished", check: null };
+}
+
+/** Who acts next at each stage. `anyone` can press release after the wait. */
+const MOVER: Record<RepairStage, CasePartyRole | "school" | "anyone" | null> = {
+  needs_prices: "school",
+  needs_funder: "funder",
+  funding: "funder",
+  needs_claim: "contractor",
+  needs_check: "reviewer",
+  waiting_release: "anyone",
+  finished: null,
+  refunded: null,
+  closed: null,
+};
+
+const SEAT_FOR_ROLE: Partial<Record<Actor["role"], CasePartyRole>> = {
+  buyer: "funder",
+  supplier: "contractor",
+  independent_reviewer: "reviewer",
+};
+
+/**
+ * The repairs for this account:
+ *   - a school: every repair at its own school;
+ *   - a funder: the ones it funds, and the ones priced and waiting for a funder;
+ *   - a contractor: the ones the school named it on;
+ *   - a reviewer: the ones it checks, and the ones waiting for a check with no
+ *     reviewer yet (never at a school it is attached to).
+ * Copies of the walk-through's test repair are left out.
+ */
+export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
+  const seat = SEAT_FOR_ROLE[actor.role];
+  const isSchool = actor.role === "school_admin" && actor.institutionId !== null;
+  if (!seat && !isSchool) return [];
+
+  const notDemo = ne(schema.reports.title, DEMO_TEMPLATE.title);
+  let reports: ReportRow[];
+  if (isSchool) {
+    reports = await db
+      .select()
+      .from(schema.reports)
+      .where(and(eq(schema.reports.institutionId, actor.institutionId!), notDemo))
+      .orderBy(desc(schema.reports.createdAt))
+      .limit(200);
+  } else {
+    // Seated repairs, plus the ones open to this kind of account.
+    const seated = await db
+      .select({ reportId: schema.caseParties.reportId })
+      .from(schema.caseParties)
+      .where(
+        and(eq(schema.caseParties.userId, actor.id), eq(schema.caseParties.role, seat!)),
+      );
+    const open =
+      seat === "funder"
+        ? await db
+            .select({ reportId: schema.repairBudgets.reportId })
+            .from(schema.repairBudgets)
+        : seat === "reviewer"
+          ? await db
+              .select({ reportId: schema.escrowCases.reportId })
+              .from(schema.escrowCases)
+          : [];
+    const ids = [...new Set([...seated, ...open].map((r) => r.reportId))];
+    if (ids.length === 0) return [];
+    reports = await db
+      .select()
+      .from(schema.reports)
+      .where(and(inArray(schema.reports.id, ids), notDemo))
+      .orderBy(desc(schema.reports.createdAt))
+      .limit(200);
+  }
+  if (reports.length === 0) return [];
+
+  const ids = reports.map((r) => r.id);
+  const [budgets, escrows, parties, schools] = await Promise.all([
+    db
+      .select()
+      .from(schema.repairBudgets)
+      .where(inArray(schema.repairBudgets.reportId, ids)),
+    db.select().from(schema.escrowCases).where(inArray(schema.escrowCases.reportId, ids)),
+    db
+      .select({ party: schema.caseParties, label: schema.users.publicLabel })
+      .from(schema.caseParties)
+      .innerJoin(schema.users, eq(schema.users.id, schema.caseParties.userId))
+      .where(inArray(schema.caseParties.reportId, ids)),
+    db
+      .select({ id: schema.institutions.id, name: schema.institutions.name })
+      .from(schema.institutions)
+      .where(
+        inArray(schema.institutions.id, [
+          ...new Set(reports.map((r) => r.institutionId)),
+        ]),
+      ),
+  ]);
+  const budgetOf = new Map(budgets.map((b) => [b.reportId, b]));
+  const escrowOf = new Map(escrows.map((e) => [e.reportId, e]));
+  const schoolOf = new Map(schools.map((s) => [s.id, s.name]));
+  const partiesOf = new Map<string, { party: CasePartyRow; label: string }[]>();
+  for (const row of parties) {
+    const list = partiesOf.get(row.party.reportId) ?? [];
+    list.push(row);
+    partiesOf.set(row.party.reportId, list);
+  }
+
+  const out: MyRepair[] = [];
+  for (const report of reports) {
+    const seats: MyRepair["seats"] = { funder: null, contractor: null, reviewer: null };
+    let mine = false;
+    for (const { party, label } of partiesOf.get(report.id) ?? []) {
+      seats[party.role] = label;
+      if (party.userId === actor.id && party.role === seat) mine = true;
+    }
+    const { stage, check } = stageOf(
+      report,
+      budgetOf.get(report.id) ?? null,
+      escrowOf.get(report.id) ?? null,
+    );
+
+    let yours: MyRepair["yours"] = isSchool ? "school" : mine ? seat! : null;
+    if (!isSchool && !mine) {
+      // Not seated: show it only while the seat is open and it is that seat's turn.
+      const openToFunder = seat === "funder" && stage === "needs_funder" && !seats.funder;
+      const openToReviewer =
+        seat === "reviewer" &&
+        stage === "needs_check" &&
+        !seats.reviewer &&
+        actor.institutionId !== report.institutionId;
+      if (!openToFunder && !openToReviewer) continue;
+      yours = null;
+    }
+
+    const mover = MOVER[stage];
+    const yourMove =
+      mover === "anyone"
+        ? yours !== null
+        : mover === "school"
+          ? isSchool
+          : mover !== null && (yours === mover || (yours === null && mover === seat));
+    out.push({
+      id: report.id,
+      reference: report.reference,
+      title: report.title,
+      school: schoolOf.get(report.institutionId) ?? "",
+      createdAt: report.createdAt,
+      stage,
+      check,
+      totalCents: budgetOf.get(report.id)?.totalCents ?? null,
+      yours,
+      seats,
+      yourMove,
+    });
+  }
+  return out;
+}
