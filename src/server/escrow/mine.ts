@@ -22,6 +22,8 @@ export type RepairStage =
   | "needs_funder"
   | "funding"
   | "needs_claim"
+  /** The contractor asked for Check 2; the school has not yet said the job is finished. */
+  | "needs_school"
   | "needs_check"
   | "waiting_release"
   | "finished"
@@ -67,7 +69,16 @@ export function stageOf(
     const check = (index + 1) as 1 | 2;
     if (has(escrow, "release", index)) continue;
     if (has(escrow, "verify", index)) return { stage: "waiting_release", check };
-    if (has(escrow, "claim", index)) return { stage: "needs_check", check };
+    if (has(escrow, "claim", index)) {
+      // Check 2 is the end of the job: the school says it is finished first,
+      // which is what makes the reviewer's sign-off a verification.
+      const schoolSaid =
+        report.status === "repair_claimed" || report.status === "verified";
+      return {
+        stage: index === 1 && !schoolSaid ? "needs_school" : "needs_check",
+        check,
+      };
+    }
     return { stage: "needs_claim", check };
   }
   return { stage: "finished", check: null };
@@ -79,6 +90,7 @@ const MOVER: Record<RepairStage, CasePartyRole | "school" | "anyone" | null> = {
   needs_funder: "funder",
   funding: "funder",
   needs_claim: "contractor",
+  needs_school: "school",
   needs_check: "reviewer",
   waiting_release: "anyone",
   finished: null,

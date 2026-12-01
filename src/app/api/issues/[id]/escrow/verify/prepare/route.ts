@@ -7,6 +7,7 @@ import {
   getReviewerSigner,
   prepareCaseVerify,
   requireCaseParty,
+  requireSchoolSaidFinished,
 } from "@/server/escrow";
 import { TrancheIndexSchema } from "@/server/escrow/http";
 import { HttpError, ok, parseJson } from "@/server/http";
@@ -37,6 +38,10 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
     role: "reviewer",
     actor: session.actor,
     takeIfOpen: true,
+  });
+  await requireSchoolSaidFinished(scope.ctx.db, {
+    reportIdOrReference: id,
+    index: body.index,
   });
   const deps = await escrowDeps();
   const signer = await getReviewerSigner();

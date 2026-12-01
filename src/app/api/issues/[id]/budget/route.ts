@@ -5,7 +5,9 @@ import {
   loadRepairBudget,
 } from "@/server/escrow";
 import { ok, parseJson, route } from "@/server/http";
-import { begin } from "@/server/request";
+import { startAssessment } from "@/server/reports/admin";
+import { requireReport } from "@/server/reports/common";
+import { begin, deps } from "@/server/request";
 
 /**
  * `GET /api/issues/:id/budget` — public. The repair budget the school
@@ -27,12 +29,20 @@ export const POST = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
   const session = requirePermission(requireSession(scope.session), "case:update");
   const body = await parseJson(request, ConfirmBudgetSchema);
-  return ok(
-    await confirmRepairBudget(scope.ctx.db, {
-      reportIdOrReference: id,
+  const budget = await confirmRepairBudget(scope.ctx.db, {
+    reportIdOrReference: id,
+    actor: session.actor,
+    lines: body.lines,
+  });
+  // Confirming the job is the school taking the report on: a report still
+  // "submitted" becomes "acknowledged", so the later steps can follow.
+  const report = await requireReport(scope.ctx.db, id);
+  if (report.status === "submitted") {
+    await startAssessment(deps(scope.ctx), {
+      reportIdOrReference: report.id,
       actor: session.actor,
-      lines: body.lines,
-    }),
-    201,
-  );
+      note: "The school confirmed the job and its prices.",
+    });
+  }
+  return ok(budget, 201);
 });

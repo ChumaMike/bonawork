@@ -55,7 +55,7 @@ export async function findCaseParty(
 }
 
 /** Whether the repair is at one of the walk-through's sample schools. */
-async function isSampleRepair(db: Db, report: ReportRow): Promise<boolean> {
+export async function isSampleRepair(db: Db, report: ReportRow): Promise<boolean> {
   const [school] = await db
     .select({ sample: schema.institutions.sample })
     .from(schema.institutions)
@@ -228,6 +228,24 @@ export async function requireCaseSchool(
     throw new HttpError("forbidden", "Only this repair's school can do this.");
   }
   return report;
+}
+
+/**
+ * On a real repair, Check 2 waits for the school to say the job is finished.
+ * The walk-through keeps its own order of steps.
+ */
+export async function requireSchoolSaidFinished(
+  db: Db,
+  input: { reportIdOrReference: string; index: 0 | 1 },
+): Promise<void> {
+  if (input.index !== 1) return;
+  const report = await requireReport(db, input.reportIdOrReference);
+  if (report.status === "repair_claimed" || report.status === "verified") return;
+  if (await isSampleRepair(db, report)) return;
+  throw new HttpError(
+    "conflict",
+    "The school has not yet confirmed the job is finished. Check 2 can be signed after that.",
+  );
 }
 
 /** Empties a seat, e.g. the reviewer's after the school changes the reviewer. */

@@ -7,6 +7,8 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import * as budgetRoute from "@/app/api/issues/[id]/budget/route";
+import * as repairClaimRoute from "@/app/api/issues/[id]/repair-claim/route";
 import * as mineRoute from "@/app/api/repairs/mine/route";
 import * as schoolsRoute from "@/app/api/operator/schools/route";
 
@@ -15,9 +17,16 @@ import { acceptInvite, createInvite, type AccountActor } from "../auth/accounts"
 import { createSessionToken, sessionFor } from "../auth/session";
 import { schema } from "../db";
 import { createReport } from "../reports/create";
-import { body, createTestWorld, jsonRequest, type TestWorld } from "../test/harness";
+import {
+  body,
+  createTestWorld,
+  formRequest,
+  jsonRequest,
+  params,
+  type TestWorld,
+} from "../test/harness";
 import { listMyRepairs, stageOf } from "./mine";
-import { assignContractor, requireCaseParty } from "./parties";
+import { assignContractor, requireCaseParty, requireSchoolSaidFinished } from "./parties";
 
 let world: TestWorld;
 let operator: AccountActor;
@@ -278,6 +287,40 @@ describe("a real repair, from a new school to the last check", () => {
     await record("release", 0);
     expect(await one(contractor)).toMatchObject({ stage: "needs_claim", check: 2 });
     await record("claim", 1);
+    // Check 2 ends the job: the school says it is finished before the reviewer signs.
+    expect(await one(school)).toMatchObject({
+      stage: "needs_school",
+      check: 2,
+      yourMove: true,
+    });
+    expect(await one(reviewer)).toMatchObject({ stage: "needs_school", yourMove: false });
+    await expect(
+      requireSchoolSaidFinished(world.ctx.db, {
+        reportIdOrReference: repairId,
+        index: 1,
+      }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    // Check 1 never waits for the school.
+    await requireSchoolSaidFinished(world.ctx.db, {
+      reportIdOrReference: repairId,
+      index: 0,
+    });
+
+    await world.ctx.db
+      .update(schema.reports)
+      .set({ status: "repair_claimed" })
+      .where(eq(schema.reports.id, repairId));
+    expect(await one(reviewer)).toMatchObject({
+      stage: "needs_check",
+      check: 2,
+      yourMove: true,
+    });
+    expect(await one(school)).toMatchObject({ stage: "needs_check", yourMove: false });
+    await requireSchoolSaidFinished(world.ctx.db, {
+      reportIdOrReference: repairId,
+      index: 1,
+    });
+
     await record("verify", 1);
     await record("release", 1);
     for (const who of [school, funder, contractor, reviewer]) {
@@ -304,6 +347,72 @@ describe("a real repair, from a new school to the last check", () => {
     // The seeded test accounts have repairs; a real funder never sees the walk-through copy.
     const titles = (await mine(funder)).map((r) => r.title);
     expect(titles).not.toContain("Leaking toilets in the Grade 3 block");
+  });
+});
+
+describe("the school's two confirmations", () => {
+  it("acknowledges the report when prices are confirmed, so the finish step is accepted", async () => {
+    const deps = { db: world.ctx.db, ledger: world.ctx.ledger, store: world.ctx.store };
+    const report = await createReport(deps, {
+      actor: school,
+      institutionIdOrSlug: schoolId,
+      category: "buildings",
+      title: "Broken window panes in Grade 5B",
+      description: "Three panes are broken.",
+      location: "Grade 5B",
+      anonymous: false,
+      uploads: [],
+    });
+    expect(report.status).toBe("submitted");
+
+    const priced = await budgetRoute.POST(
+      jsonRequest(
+        "POST",
+        "/api/issues/x/budget",
+        {
+          lines: [
+            {
+              description: "Window pane",
+              quantity: 3,
+              kind: "material",
+              unitPriceCents: 32000,
+            },
+            {
+              description: "Glazier labour",
+              quantity: 3,
+              kind: "service",
+              unitPriceCents: 45000,
+            },
+          ],
+        },
+        cookieFor(school),
+      ),
+      params({ id: report.id }),
+    );
+    expect(priced.status).toBe(201);
+    const [acknowledged] = await world.ctx.db
+      .select()
+      .from(schema.reports)
+      .where(eq(schema.reports.id, report.id));
+    expect(acknowledged.status).toBe("acknowledged");
+
+    // The ledger has the acknowledgement already, so the school's "finished" is not refused.
+    const finished = await repairClaimRoute.POST(
+      formRequest(
+        "POST",
+        "/api/issues/x/repair-claim",
+        { note: "All three panes are replaced." },
+        [],
+        cookieFor(school),
+      ),
+      params({ id: report.id }),
+    );
+    expect(finished.status).toBe(200);
+    const [claimed] = await world.ctx.db
+      .select()
+      .from(schema.reports)
+      .where(eq(schema.reports.id, report.id));
+    expect(claimed.status).toBe("repair_claimed");
   });
 });
 

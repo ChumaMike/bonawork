@@ -44,7 +44,12 @@ const DOES: Record<DemoPerson, { who: string; does: string; cta: string }> = {
 export function DemoSignIn() {
   const audience = useAudience();
   const { become, busy, error } = useBecome();
-  const current = audience.status === "ready" ? personForRole(audience.role) : null;
+  const { session: signedIn } = useSession();
+  // A real account is nobody in the walk-through's cast.
+  const current =
+    audience.status === "ready" && (!signedIn || signedIn.user.test)
+      ? personForRole(audience.role)
+      : null;
 
   return (
     <div className="page-wrap flex flex-col gap-8 py-10 sm:py-14">

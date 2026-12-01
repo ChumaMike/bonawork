@@ -92,3 +92,23 @@ Signed-out visitors and the test accounts still get the walk-through.
 
 An operator adds a school at `/operator` before inviting its admin
 (`POST /api/operator/schools`).
+
+## The order of a real repair
+
+1. The school opens the repair and names the contractor.
+2. The school confirms the job and its prices on the repair's page. The
+   report becomes "acknowledged".
+3. A funder locks the money. The first funder to do so holds the funder seat.
+4. The contractor asks for Check 1 (materials on site). A reviewer signs it,
+   and after the waiting time anyone can release it.
+5. The contractor asks for Check 2 (work done).
+6. The school confirms the job is finished, in its own words. That is the
+   school's repair claim; it is not proof.
+7. The reviewer signs Check 2. The report becomes "verified".
+8. After the waiting time anyone can release Check 2.
+
+On a real repair the reviewer cannot sign Check 2 before step 6. The
+walk-through keeps its own order.
+
+This was run end to end on Solana devnet on 1 Dec 2026 with real accounts
+(school admin, funder, contractor, reviewer) on a production build.

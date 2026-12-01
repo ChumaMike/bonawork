@@ -6,6 +6,7 @@ export type RepairStage =
   | "needs_funder"
   | "funding"
   | "needs_claim"
+  | "needs_school"
   | "needs_check"
   | "waiting_release"
   | "finished"
@@ -90,6 +91,16 @@ export const repairsApi = {
       `/api/issues/${encodeURIComponent(repairId)}/parties`,
       json("POST", { role: "contractor", email }),
     ).then((r) => read<unknown>(r)),
+  /** The school says the job is finished, in its own words. */
+  confirmFinished: (repairId: string, note: string) => {
+    const form = new FormData();
+    form.set("note", note);
+    return fetch(`/api/issues/${encodeURIComponent(repairId)}/repair-claim`, {
+      method: "POST",
+      credentials: "same-origin",
+      body: form,
+    }).then((r) => read<unknown>(r));
+  },
   inviteContractor: (note: string) =>
     fetch("/api/invites", json("POST", { role: "supplier", note })).then((r) =>
       read<{ url: string; expiresAt: string }>(r),
@@ -125,6 +136,10 @@ export function stageText(repair: MyRepair, kind: BenchKind): string {
       return kind === "contractor"
         ? `The money is locked. Ask for ${check} when it is ready.`
         : `The money is locked. Waiting for the contractor to ask for ${check}.`;
+    case "needs_school":
+      return kind === "school"
+        ? `The contractor says the work is done and asked for ${check}. Confirm the job is finished so the reviewer can check it.`
+        : `The contractor asked for ${check}. Waiting for the school to confirm the job is finished.`;
     case "needs_check":
       return kind === "reviewer"
         ? `The contractor asked for ${check}. It needs your visit and sign-off.`
@@ -154,6 +169,8 @@ export function actionText(repair: MyRepair): string {
       return "Finish locking";
     case "needs_claim":
       return `Ask for Check ${repair.check}`;
+    case "needs_school":
+      return "Open repair";
     case "needs_check":
       return `Do Check ${repair.check}`;
     case "waiting_release":

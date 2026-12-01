@@ -198,6 +198,9 @@ function RepairList({
                 {actionText(repair)}
               </ButtonLink>
             </div>
+            {kind === "school" && repair.stage === "needs_school" ? (
+              <ConfirmFinished repair={repair} onChange={onChange} />
+            ) : null}
             {kind === "school" ? (
               <ContractorSeat repair={repair} onChange={onChange} />
             ) : null}
@@ -205,6 +208,64 @@ function RepairList({
         ))}
       </ul>
     </section>
+  );
+}
+
+/** The school says the job is finished. Only then can the reviewer sign Check 2. */
+function ConfirmFinished({
+  repair,
+  onChange,
+}: {
+  repair: MyRepair;
+  onChange: () => Promise<void>;
+}) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!note.trim()) return setError("Say in a sentence what was done.");
+    setBusy(true);
+    setError(null);
+    try {
+      await repairsApi.confirmFinished(repair.id, note);
+      await onChange();
+    } catch (caught) {
+      setError(messageOf(caught));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      noValidate
+      className="mt-4 flex max-w-[640px] flex-col gap-3 rounded-xl border-2 border-brand p-4"
+    >
+      <label className="flex flex-col gap-1.5 font-medium">
+        What was done, as you see it at the school
+        <textarea
+          className={cn(control, "min-h-24 py-3 leading-relaxed")}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Say what was fixed and whether it works."
+          maxLength={5000}
+        />
+      </label>
+      <p className="text-sm text-muted">
+        This is your word that the job is finished. It is not proof: the independent
+        reviewer still checks it. If the work is not right, do not confirm.
+      </p>
+      {error ? (
+        <p role="alert" className="text-sm font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
+      <Button type="submit" loading={busy} className="self-start">
+        Confirm the job is finished
+      </Button>
+    </form>
   );
 }
 
