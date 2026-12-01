@@ -1,7 +1,13 @@
 import { address } from "@solana/kit";
 import { z } from "zod";
 import { requirePermission, requireSession } from "@/server/auth/session";
-import { escrowDeps, escrowRoute, reassignCaseReviewer } from "@/server/escrow";
+import {
+  escrowDeps,
+  escrowRoute,
+  clearCaseParty,
+  reassignCaseReviewer,
+  requireCaseSchool,
+} from "@/server/escrow";
 import { ok, parseJson } from "@/server/http";
 import { begin } from "@/server/request";
 
@@ -20,13 +26,18 @@ export const maxDuration = 60;
  */
 export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
-  requirePermission(requireSession(scope.session), "case:update");
+  const session = requirePermission(requireSession(scope.session), "case:update");
   const body = await parseJson(request, Body);
-  return ok(
-    await reassignCaseReviewer(await escrowDeps(), {
-      reportIdOrReference: id,
-      newReviewer: address(body.newReviewer),
-    }),
-    201,
-  );
+  const report = await requireCaseSchool(scope.ctx.db, {
+    reportIdOrReference: id,
+    actor: session.actor,
+  });
+  const deps = await escrowDeps();
+  const sent = await reassignCaseReviewer(deps, {
+    reportIdOrReference: id,
+    newReviewer: address(body.newReviewer),
+  });
+  // A new reviewer on chain means the seat is open for them to take.
+  await clearCaseParty(deps.db, report.id, "reviewer");
+  return ok(sent, 201);
 });

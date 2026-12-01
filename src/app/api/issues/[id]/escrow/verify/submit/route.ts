@@ -5,6 +5,7 @@ import {
   escrowDeps,
   escrowRoute,
   getReviewerSigner,
+  requireCaseParty,
   signAndSubmitCaseVerify,
   syncCaseStatusAfterVerify,
 } from "@/server/escrow";
@@ -36,7 +37,13 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
   const signer = await getReviewerSigner();
   if (!signer)
     throw new HttpError("ledger_unavailable", "No reviewer key is configured.");
-  const sent = await signAndSubmitCaseVerify(await escrowDeps(), {
+  await requireCaseParty(scope.ctx.db, {
+    reportIdOrReference: id,
+    role: "reviewer",
+    actor: session.actor,
+  });
+  const escrow = await escrowDeps();
+  const sent = await signAndSubmitCaseVerify(escrow, {
     reportIdOrReference: id,
     index: body.index,
     transaction: body.transaction,

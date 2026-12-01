@@ -30,6 +30,7 @@ import {
 import type { ServerContext } from "../context";
 import { schema } from "../db";
 import {
+  assignContractor,
   escrowDeps,
   findEscrowCase,
   loadPublicEscrow,
@@ -528,6 +529,12 @@ export async function confirmDemoScope(
     .insert(schema.repairBudgets)
     .values(row)
     .onConflictDoUpdate({ target: schema.repairBudgets.reportId, set: row });
+  // The school that confirms the job also names who does it.
+  await assignContractor(ctx.db, {
+    reportIdOrReference: report.id,
+    email: DEMO_PERSON_EMAIL.contractor,
+    actor: input.actor,
+  });
   const budget = await loadRepairBudget(ctx.db, report.id);
   if (!budget) throw new HttpError("conflict", "The budget was not saved. Try again.");
   return budget;

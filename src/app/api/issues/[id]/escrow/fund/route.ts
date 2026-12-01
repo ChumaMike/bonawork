@@ -6,6 +6,7 @@ import {
   escrowRoute,
   fundCaseWithDemoFunder,
   loadPublicEscrow,
+  requireCaseParty,
 } from "@/server/escrow";
 import {
   CentsSchema,
@@ -35,6 +36,12 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
   const session = requirePermission(requireSession(scope.session), "order:approve");
   const body = await parseJson(request, Body);
+  await requireCaseParty(scope.ctx.db, {
+    reportIdOrReference: id,
+    role: "funder",
+    actor: session.actor,
+    takeIfOpen: true,
+  });
   const deps = await escrowDeps();
   await fundCaseWithDemoFunder(deps, {
     reportIdOrReference: id,

@@ -5,6 +5,7 @@ import {
   escrowDeps,
   escrowRoute,
   loadPublicEscrow,
+  requireCaseParty,
 } from "@/server/escrow";
 import { ok, parseJson } from "@/server/http";
 import { begin } from "@/server/request";
@@ -26,8 +27,13 @@ export const maxDuration = 60;
  */
 export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
-  requirePermission(requireSession(scope.session), "order:approve");
+  const session = requirePermission(requireSession(scope.session), "order:approve");
   const body = await parseJson(request, Body);
+  await requireCaseParty(scope.ctx.db, {
+    reportIdOrReference: id,
+    role: "funder",
+    actor: session.actor,
+  });
   const deps = await escrowDeps();
   await confirmWalletFundingAndActivate(deps, {
     reportIdOrReference: id,

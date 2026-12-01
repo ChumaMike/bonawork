@@ -138,5 +138,18 @@ export const migrations: BundledMigration[] = [
     "statements": [
       "ALTER TABLE \"reports\" ADD COLUMN \"impact\" jsonb;"
     ]
+  },
+  {
+    "tag": "0006_daffy_salo",
+    "when": 1796101444893,
+    "hash": "46d5883bbe4d9eabf6fb1d6f1d6a4b39a21ce0846e026e523ed5e64214135d0d",
+    "statements": [
+      "CREATE TABLE \"case_parties\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"role\" text NOT NULL,\n\t\"user_id\" uuid NOT NULL,\n\t\"assigned_by\" uuid,\n\t\"created_at\" text NOT NULL\n);",
+      "ALTER TABLE \"case_parties\" ADD CONSTRAINT \"case_parties_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"case_parties\" ADD CONSTRAINT \"case_parties_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"case_parties\" ADD CONSTRAINT \"case_parties_assigned_by_users_id_fk\" FOREIGN KEY (\"assigned_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "CREATE UNIQUE INDEX \"case_parties_report_role_idx\" ON \"case_parties\" USING btree (\"report_id\",\"role\");",
+      "CREATE INDEX \"case_parties_user_idx\" ON \"case_parties\" USING btree (\"user_id\");"
+    ]
   }
 ];

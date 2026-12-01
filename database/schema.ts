@@ -612,6 +612,38 @@ export const repairBudgets = pgTable("repair_budgets", {
   confirmedAt: text("confirmed_at").notNull(),
 });
 
+/** The three people a repair's money depends on. */
+export const CASE_PARTY_ROLES = ["funder", "contractor", "reviewer"] as const;
+export type CasePartyRole = (typeof CASE_PARTY_ROLES)[number];
+
+/**
+ * Who holds each seat on a repair: the funder who locks the money, the
+ * contractor who asks for it, and the reviewer who checks the work. One
+ * account per seat per report. The escrow routes refuse anyone else, so an
+ * account with the right role cannot act on a repair it is not part of.
+ */
+export const caseParties = pgTable(
+  "case_parties",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    role: text("role").notNull().$type<CasePartyRole>(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    /** Who put them there. The same account when a funder or reviewer took the seat. */
+    assignedBy: uuid("assigned_by").references(() => users.id),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("case_parties_report_role_idx").on(t.reportId, t.role),
+    index("case_parties_user_idx").on(t.userId),
+  ],
+);
+
+export type CasePartyRow = typeof caseParties.$inferSelect;
 export type RepairBudgetRow = typeof repairBudgets.$inferSelect;
 export type EscrowCaseRow = typeof escrowCases.$inferSelect;
 export type InstitutionRow = typeof institutions.$inferSelect;

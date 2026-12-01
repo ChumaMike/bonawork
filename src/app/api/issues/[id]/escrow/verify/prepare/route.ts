@@ -6,6 +6,7 @@ import {
   escrowRoute,
   getReviewerSigner,
   prepareCaseVerify,
+  requireCaseParty,
 } from "@/server/escrow";
 import { TrancheIndexSchema } from "@/server/escrow/http";
 import { HttpError, ok, parseJson } from "@/server/http";
@@ -29,13 +30,20 @@ export const maxDuration = 60;
  */
 export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
-  requirePermission(requireSession(scope.session), "repair:verify");
+  const session = requirePermission(requireSession(scope.session), "repair:verify");
   const body = await parseJson(request, Body);
+  await requireCaseParty(scope.ctx.db, {
+    reportIdOrReference: id,
+    role: "reviewer",
+    actor: session.actor,
+    takeIfOpen: true,
+  });
+  const deps = await escrowDeps();
   const signer = await getReviewerSigner();
   if (!signer)
     throw new HttpError("ledger_unavailable", "No reviewer key is configured.");
   return ok(
-    await prepareCaseVerify(await escrowDeps(), {
+    await prepareCaseVerify(deps, {
       reportIdOrReference: id,
       index: body.index,
       review: body.review,
