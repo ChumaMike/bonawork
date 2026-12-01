@@ -100,11 +100,17 @@ export async function createInvite(
   }
   if (institutionId) {
     const [school] = await db
-      .select({ id: schema.institutions.id })
+      .select({ id: schema.institutions.id, sample: schema.institutions.sample })
       .from(schema.institutions)
       .where(eq(schema.institutions.id, institutionId))
       .limit(1);
     if (!school) throw new HttpError("not_found", "That school is not on BonaWork.");
+    if (school.sample) {
+      throw new HttpError(
+        "invalid_input",
+        "That is a sample school used by the walk-through. Add the real school first.",
+      );
+    }
   }
 
   const email = invite.email?.trim().toLowerCase() || null;

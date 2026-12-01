@@ -24,6 +24,8 @@ export interface Actor {
   /** What the public sees, e.g. "Reporter R-7F3A" or "School admin". */
   publicLabel: string;
   institutionId: string | null;
+  /** One of the walk-through's test accounts. Unset means a real account. */
+  test?: boolean;
 }
 
 /**
@@ -40,13 +42,20 @@ export const GUEST_REPORTER: Actor = {
 /** The account to attribute a write to; `null` for a signed-out visitor. */
 export const actorUserId = (actor: Actor): string | null => actor.id || null;
 
+/** The walk-through's test accounts all have addresses ending `.demo`. */
+export const isTestEmail = (email: string | undefined | null): boolean =>
+  email?.endsWith(".demo") ?? false;
+
 export const actorOf = (
-  user: Pick<UserRow, "id" | "role" | "publicLabel" | "institutionId">,
+  user: Pick<UserRow, "id" | "role" | "publicLabel" | "institutionId"> & {
+    email?: string;
+  },
 ): Actor => ({
   id: user.id,
   role: user.role,
   publicLabel: user.publicLabel,
   institutionId: user.institutionId,
+  test: isTestEmail(user.email),
 });
 
 export const nowIso = (): IsoDateTime => new Date().toISOString();

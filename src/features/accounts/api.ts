@@ -93,7 +93,8 @@ export const accountsApi = {
     }),
   resetLink: (userId: string) =>
     request<MadeLink>("/api/operator/accounts", "POST", { action: "reset_link", userId }),
-  schools: () => request<{ id: string; name: string; town: string }[]>("/api/schools"),
+  schools: () =>
+    request<{ id: string; name: string; town: string }[]>("/api/operator/schools"),
   addSchool: (body: {
     name: string;
     town: string;

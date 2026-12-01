@@ -38,7 +38,8 @@ async function person(
   institutionId: string | null = null,
 ): Promise<Actor & { email: string }> {
   const id = randomUUID();
-  const email = `${role}-${id.slice(0, 8)}@parties.test`;
+  // The seeded report is at a sample school, so its people are test accounts.
+  const email = `${role}-${id.slice(0, 8)}@parties.demo`;
   await world.ctx.db.insert(schema.users).values({
     id,
     email,
@@ -292,6 +293,60 @@ describe("the reviewer seat", () => {
       takeIfOpen: true,
     });
     expect(seat.userId).toBe(second.id);
+  });
+});
+
+describe("the wall between the walk-through and real work", () => {
+  it("keeps a real account off a sample school's repair", async () => {
+    const id = await emptyReport();
+    const real: Actor = { ...(await person("buyer")), test: false };
+    expect(
+      await refusal(
+        requireCaseParty(world.ctx.db, {
+          reportIdOrReference: id,
+          role: "funder",
+          actor: real,
+          takeIfOpen: true,
+        }),
+      ),
+    ).toMatch(/sample school/);
+    expect(await findCaseParty(world.ctx.db, id, "funder")).toBeNull();
+  });
+
+  it("keeps a test account off a real school's repair", async () => {
+    const id = await emptyReport();
+    await world.ctx.db
+      .update(schema.institutions)
+      .set({ sample: false })
+      .where(eq(schema.institutions.id, schoolId));
+    try {
+      const testFunder = await person("buyer");
+      expect(
+        await refusal(
+          requireCaseParty(world.ctx.db, {
+            reportIdOrReference: id,
+            role: "funder",
+            actor: testFunder,
+            takeIfOpen: true,
+          }),
+        ),
+      ).toMatch(/Test accounts/);
+      // A real school cannot name a test contractor either.
+      const school: Actor = { ...(await person("school_admin", schoolId)), test: false };
+      const testContractor = await person("supplier");
+      await refusal(
+        assignContractor(world.ctx.db, {
+          reportIdOrReference: id,
+          email: testContractor.email,
+          actor: school,
+        }),
+      );
+    } finally {
+      await world.ctx.db
+        .update(schema.institutions)
+        .set({ sample: true })
+        .where(eq(schema.institutions.id, schoolId));
+    }
   });
 });
 

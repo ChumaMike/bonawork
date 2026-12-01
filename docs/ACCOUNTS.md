@@ -55,12 +55,23 @@ three seats (`case_parties`):
 
 The fund, claim and verify routes refuse anyone who does not hold the seat.
 
-## Test accounts
+## The walk-through beside real work
 
-The walk-through's test accounts (addresses ending `.demo`) still exist and
-still share one password. They are for the walk-through only. Before real
-people use a deployment, set `DEMO_ACCOUNT_PASSWORD` to a private value or
-turn the walk-through off with `BONAWORK_DEMO_MODE=off`.
+The walk-through stays on a live site so visitors can try the product. It
+runs at sample schools (`institutions.sample`) with test accounts (addresses
+ending `.demo`), and a wall keeps it apart from real work:
+
+- A test account can hold a seat only on a sample school's repair. A real
+  account can hold a seat only on a real school's repair.
+- A real school cannot name a test contractor, and nobody can be invited into
+  a sample school.
+- A real account's lists never show sample schools' repairs.
+- The test-data reset (`POST /api/demo/reset`) refuses to run once a real
+  account or a real school exists, because it truncates every table.
+
+Before real people use a deployment, set `DEMO_ACCOUNT_PASSWORD` to a private
+value. The test accounts are then reachable only through the walk-through's
+one-click buttons, which is what they are for.
 
 ## Real repairs on each role's page
 

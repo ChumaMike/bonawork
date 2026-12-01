@@ -79,6 +79,11 @@ export const institutions = pgTable(
       .default("invited"),
     participatingSince: text("participating_since"),
     about: text("about").notNull().default(""),
+    /**
+     * A made-up school used by the walk-through. Test accounts work only on
+     * sample schools' repairs and real accounts only on real schools'.
+     */
+    sample: boolean("sample").notNull().default(false),
     createdAt: isoNow(),
   },
   (t) => [uniqueIndex("institutions_slug_idx").on(t.slug)],

@@ -4,7 +4,7 @@
  * seats, the confirmed budget and the transactions already sent), so the list
  * never waits on Solana. The repair's own page reads the chain.
  */
-import { and, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 
 import type {
   CasePartyRole,
@@ -15,7 +15,6 @@ import type {
 } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import type { Actor } from "../reports/common";
-import { DEMO_TEMPLATE } from "../demo/guided";
 
 /** Where a repair stands, in the order it moves. */
 export type RepairStage =
@@ -100,20 +99,29 @@ const SEAT_FOR_ROLE: Partial<Record<Actor["role"], CasePartyRole>> = {
  *   - a contractor: the ones the school named it on;
  *   - a reviewer: the ones it checks, and the ones waiting for a check with no
  *     reviewer yet (never at a school it is attached to).
- * Copies of the walk-through's test repair are left out.
+ * Sample schools' repairs (the walk-through) are left out for real accounts.
  */
 export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
   const seat = SEAT_FOR_ROLE[actor.role];
   const isSchool = actor.role === "school_admin" && actor.institutionId !== null;
   if (!seat && !isSchool) return [];
 
-  const notDemo = ne(schema.reports.title, DEMO_TEMPLATE.title);
+  // Real accounts never see sample schools' repairs, and the other way round.
+  const worlds = await db
+    .select({ id: schema.institutions.id })
+    .from(schema.institutions)
+    .where(eq(schema.institutions.sample, Boolean(actor.test)));
+  if (worlds.length === 0) return [];
+  const sameWorld = inArray(
+    schema.reports.institutionId,
+    worlds.map((w) => w.id),
+  );
   let reports: ReportRow[];
   if (isSchool) {
     reports = await db
       .select()
       .from(schema.reports)
-      .where(and(eq(schema.reports.institutionId, actor.institutionId!), notDemo))
+      .where(and(eq(schema.reports.institutionId, actor.institutionId!), sameWorld))
       .orderBy(desc(schema.reports.createdAt))
       .limit(200);
   } else {
@@ -139,7 +147,7 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
     reports = await db
       .select()
       .from(schema.reports)
-      .where(and(inArray(schema.reports.id, ids), notDemo))
+      .where(and(inArray(schema.reports.id, ids), sameWorld))
       .orderBy(desc(schema.reports.createdAt))
       .limit(200);
   }

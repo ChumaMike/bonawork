@@ -18,7 +18,7 @@ import type { UserRole } from "@/shared";
 import type { CasePartyRole, CasePartyRow, ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
-import { requireReport, type Actor } from "../reports/common";
+import { isTestEmail, requireReport, type Actor } from "../reports/common";
 
 /** The account role each seat needs. */
 export const PARTY_ACCOUNT_ROLE: Record<CasePartyRole, UserRole> = {
@@ -52,6 +52,35 @@ export async function findCaseParty(
     )
     .limit(1);
   return row ?? null;
+}
+
+/** Whether the repair is at one of the walk-through's sample schools. */
+async function isSampleRepair(db: Db, report: ReportRow): Promise<boolean> {
+  const [school] = await db
+    .select({ sample: schema.institutions.sample })
+    .from(schema.institutions)
+    .where(eq(schema.institutions.id, report.institutionId))
+    .limit(1);
+  return school?.sample ?? false;
+}
+
+/**
+ * The wall between the walk-through and real work: a test account acts only
+ * on a sample school's repairs, and a real account only on a real school's.
+ */
+async function requireSameWorld(
+  db: Db,
+  report: ReportRow,
+  person: { test?: boolean },
+): Promise<void> {
+  const sample = await isSampleRepair(db, report);
+  if (sample === Boolean(person.test)) return;
+  throw new HttpError(
+    "forbidden",
+    sample
+      ? "This is a walk-through repair at a sample school. Real accounts cannot act on it."
+      : "Test accounts can only act on the walk-through's repairs.",
+  );
 }
 
 /** A reviewer attached to the repair's school can never hold the reviewer seat. */
@@ -120,6 +149,7 @@ export async function requireCaseParty(
     );
   }
   const report = await requireReport(db, input.reportIdOrReference);
+  await requireSameWorld(db, report, actor);
   refuseOwnSchoolReviewer(role, actor, report);
 
   let row = await findCaseParty(db, report.id, role);
@@ -161,6 +191,7 @@ export async function assignContractor(
   if (!user || user.role !== PARTY_ACCOUNT_ROLE.contractor) {
     throw new HttpError("not_found", "No contractor account uses that email address.");
   }
+  await requireSameWorld(db, report, { test: isTestEmail(user.email) });
 
   const existing = await findCaseParty(db, report.id, "contractor");
   if (!existing) return seat(db, report, "contractor", user.id, actor.id);

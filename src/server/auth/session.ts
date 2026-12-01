@@ -40,6 +40,8 @@ export interface SessionActor {
   publicLabel: string;
   institutionId: string | null;
   operator: boolean;
+  /** One of the walk-through's test accounts. */
+  test: boolean;
 }
 
 export interface AuthenticatedSession extends Session {
@@ -75,6 +77,7 @@ export function sessionFor(user: {
       publicLabel: user.publicLabel,
       institutionId: user.institutionId,
       operator: user.operator ?? false,
+      test: user.email?.endsWith(".demo") ?? false,
     },
   };
 }

@@ -15,6 +15,8 @@ import * as sessionRoute from "@/app/api/auth/session/route";
 
 import { schema } from "../db";
 import { HttpError } from "../http";
+import { addSchool } from "../operator/schools";
+import { resetDatabase } from "../seed";
 import {
   body,
   createTestWorld,
@@ -42,6 +44,7 @@ let world: TestWorld;
 let operator: AccountActor;
 let operatorCookie: Record<string, string>;
 let schoolId: string;
+let sampleSchoolId: string;
 
 const PASSWORD = "a-long-enough-password";
 const tokenOf = (url: string) => url.split("/").pop()!;
@@ -59,8 +62,8 @@ async function userByEmail(email: string) {
 
 beforeAll(async () => {
   world = await createTestWorld();
-  const [school] = await world.ctx.db.select().from(schema.institutions).limit(1);
-  schoolId = school.id;
+  const [sample] = await world.ctx.db.select().from(schema.institutions).limit(1);
+  sampleSchoolId = sample.id;
 
   // The first operator comes from the secret-guarded bootstrap route.
   const made = await bootstrapRoute.POST(
@@ -82,6 +85,18 @@ beforeAll(async () => {
   operatorCookie = cookieOf(accepted);
   const user = await userByEmail("operator@accounts.test");
   operator = sessionFor(user).actor;
+  schoolId = (
+    await addSchool(world.ctx.db, {
+      actor: operator,
+      school: {
+        name: "Accounts Test Primary",
+        town: "Sebokeng",
+        district: "Sedibeng West",
+        province: "gauteng",
+        phase: "primary",
+      },
+    })
+  ).id;
 }, 60_000);
 
 afterAll(async () => {
@@ -205,6 +220,13 @@ describe("invites", () => {
   it("need a school for a school admin", async () => {
     await expect(
       createInvite(world.ctx.db, { actor: operator, invite: { role: "school_admin" } }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    // Never into one of the walk-through's sample schools.
+    await expect(
+      createInvite(world.ctx.db, {
+        actor: operator,
+        invite: { role: "school_admin", institutionId: sampleSchoolId },
+      }),
     ).rejects.toMatchObject({ code: "invalid_input" });
     const { token } = await createInvite(world.ctx.db, {
       actor: operator,
@@ -371,6 +393,13 @@ describe("the operator's account list", () => {
       }),
     );
     expect(fresh.status).toBe(200);
+  });
+});
+
+describe("the test-data reset", () => {
+  it("refuses to run once a real account exists, because it would delete it", async () => {
+    await expect(resetDatabase(world.ctx)).rejects.toMatchObject({ code: "conflict" });
+    expect(await userByEmail("operator@accounts.test")).toBeDefined();
   });
 });
 

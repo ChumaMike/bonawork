@@ -169,5 +169,14 @@ export const migrations: BundledMigration[] = [
       "CREATE UNIQUE INDEX \"account_links_token_idx\" ON \"account_links\" USING btree (\"token_hash\");",
       "CREATE INDEX \"account_links_created_by_idx\" ON \"account_links\" USING btree (\"created_by\");"
     ]
+  },
+  {
+    "tag": "0008_adorable_red_ghost",
+    "when": 1796117491120,
+    "hash": "801c6f86b73cac8d880bce81b35d48657b9c958f5b4864e1dcc01da9263f0eea",
+    "statements": [
+      "ALTER TABLE \"institutions\" ADD COLUMN \"sample\" boolean DEFAULT false NOT NULL;",
+      "UPDATE \"institutions\" SET \"sample\" = true;"
+    ]
   }
 ];

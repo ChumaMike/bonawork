@@ -77,6 +77,7 @@ export async function addSchool(
     participation: "participating",
     participatingSince: at,
     about: "",
+    sample: false,
     createdAt: at,
   };
   await db.insert(schema.institutions).values(row);

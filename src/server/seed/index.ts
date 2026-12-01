@@ -14,6 +14,7 @@ import type { OrderLine, ReceiptLine, ReportCategory, UserRole } from "@/shared"
 import { hashPassword } from "../auth/password";
 import type { ServerContext } from "../context";
 import { schema } from "../db";
+import { HttpError } from "../http";
 import { checkUpload } from "../evidence/validate";
 import { submitInvoice } from "../procurement/invoices";
 import { acknowledgeOrder, approveWorkOrder } from "../procurement/orders";
@@ -834,6 +835,22 @@ function stableCaseId(reference: string): string {
 
 /** Truncate every table and seed again (`POST /api/demo/reset`). */
 export async function resetDatabase(ctx: ServerContext): Promise<void> {
+  // The reset truncates everything. Once a real account or a real school
+  // exists it would delete them, so it refuses instead.
+  const [people] = await ctx.db
+    .select({ count: sql<number>`count(*)` })
+    .from(schema.users)
+    .where(sql`${schema.users.email} NOT LIKE '%.demo'`);
+  const [schools] = await ctx.db
+    .select({ count: sql<number>`count(*)` })
+    .from(schema.institutions)
+    .where(sql`${schema.institutions.sample} = false`);
+  if (Number(people.count) > 0 || Number(schools.count) > 0) {
+    throw new HttpError(
+      "conflict",
+      "Real accounts or schools exist here. The test-data reset would delete them, so it is switched off.",
+    );
+  }
   // The ledger (memory or Solana) keeps the previous cases forever; the
   // re-seeded cases get new report ids in runSeed, so nothing collides.
   await ctx.db.execute(
@@ -852,6 +869,7 @@ export async function runSeed(
     SEED_SCHOOLS.map((s) => ({
       ...s,
       kind: "school",
+      sample: true,
       createdAt: s.participatingSince ?? ago(60),
     })),
   );
