@@ -557,7 +557,13 @@ export type EscrowTxRecord = {
     | "release"
     | "refund"
     | "sweep"
-    | "reassign_reviewer";
+    | "reassign_reviewer"
+    /** The school froze a signed check. */
+    | "dispute"
+    /** A dispute decided: that check went back to the funder. */
+    | "resolve_refund"
+    /** A dispute decided: that check went back to the reviewer. */
+    | "resolve_recheck";
   /** Tranche index for claim / verify / release / refund. */
   index?: 0 | 1;
   signature: string;
@@ -645,6 +651,9 @@ export const repairBudgets = pgTable("repair_budgets", {
   lines: jsonb("lines").notNull().$type<RepairBudgetLine[]>(),
   confirmedBy: uuid("confirmed_by").references(() => users.id),
   confirmedAt: text("confirmed_at").notNull(),
+  /** Days from the money being locked to each check's deadline. Null = the defaults. */
+  check1Days: integer("check1_days"),
+  check2Days: integer("check2_days"),
 });
 
 /* -------------------------------- Paid calls -------------------------------- */
@@ -663,6 +672,88 @@ export const paidCalls = pgTable(
     count: integer("count").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.day, t.bucket] })],
+);
+
+/* ---------------------------- Disputes and exceptions ---------------------------- */
+
+/**
+ * The school's objection to a signed check, and how it was decided. The words
+ * are private to the repair's people; only their SHA-256 goes on chain.
+ */
+export const repairDisputes = pgTable(
+  "repair_disputes",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    /** The check objected to: 0 or 1. */
+    index: integer("index").notNull(),
+    openedBy: uuid("opened_by")
+      .notNull()
+      .references(() => users.id),
+    reason: text("reason").notNull(),
+    reasonHash: text("reason_hash").notNull(),
+    openedAt: text("opened_at").notNull(),
+    openSignature: text("open_signature").notNull(),
+    status: text("status")
+      .notNull()
+      .$type<"open" | "refunded" | "recheck" | "timed_out">(),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    decision: text("decision"),
+    decisionHash: text("decision_hash"),
+    decidedAt: text("decided_at"),
+    decideSignature: text("decide_signature"),
+  },
+  (t) => [index("repair_disputes_report_idx").on(t.reportId)],
+);
+
+/**
+ * The reviewer's "not approved yet" for a check, with what must be put right.
+ * An application record: on chain the reviewer simply has not signed.
+ * `claim_count` is how many times the contractor had asked for this check, so
+ * a later resubmission is recognised.
+ */
+export const checkRejections = pgTable(
+  "check_rejections",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    index: integer("index").notNull(),
+    reviewerId: uuid("reviewer_id")
+      .notNull()
+      .references(() => users.id),
+    reasons: text("reasons").notNull(),
+    claimCount: integer("claim_count").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("check_rejections_report_idx").on(t.reportId)],
+);
+
+/**
+ * An escrow that was started and never funded, kept for the record after it
+ * was cancelled so the repair could be funded again.
+ */
+export const cancelledEscrows = pgTable(
+  "cancelled_escrows",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    escrowAddress: text("escrow_address").notNull(),
+    vaultAddress: text("vault_address").notNull(),
+    funderAddress: text("funder_address").notNull(),
+    /** The account that had started funding, when it was seated. */
+    funderUserId: uuid("funder_user_id").references(() => users.id),
+    transactions: jsonb("transactions").notNull().$type<EscrowTxRecord[]>(),
+    cancelSignature: text("cancel_signature").notNull(),
+    startedAt: text("started_at").notNull(),
+    cancelledAt: text("cancelled_at").notNull(),
+  },
+  (t) => [index("cancelled_escrows_report_idx").on(t.reportId)],
 );
 
 /* ------------------------------- Notifications ------------------------------ */
@@ -774,6 +865,8 @@ export type ReportRow = typeof reports.$inferSelect;
 export type CaseEventRow = typeof caseEvents.$inferSelect;
 export type EvidenceRow = typeof evidenceCommitments.$inferSelect;
 export type NotificationRow = typeof notifications.$inferSelect;
+export type RepairDisputeRow = typeof repairDisputes.$inferSelect;
+export type CheckRejectionRow = typeof checkRejections.$inferSelect;
 export type EndorsementRow = typeof endorsements.$inferSelect;
 export type InterimProtectionRow = typeof interimProtections.$inferSelect;
 export type RepairClaimRow = typeof repairClaims.$inferSelect;

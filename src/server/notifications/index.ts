@@ -24,14 +24,19 @@ import { isSampleInstitution, isTestEmail, requireReport } from "../reports/comm
 export type RepairEvent =
   | { type: "contractor_named" }
   | { type: "money_locked" }
-  | { type: "check_asked"; index: 0 | 1 }
+  /** `nth`: how many times this check has been asked for (2 or more = after a fix). */
+  | { type: "check_asked"; index: 0 | 1; nth?: number }
+  | { type: "check_rejected"; index: 0 | 1; id: string }
+  | { type: "dispute_opened"; index: 0 | 1; id: string }
+  | { type: "dispute_decided"; index: 0 | 1; id: string; outcome: "refund" | "recheck" }
+  | { type: "funding_cancelled"; id: string; funderUserId: string | null }
   /** `waiting`: the check already asked for when the reviewer was assigned, if any. */
   | { type: "reviewer_assigned"; waiting?: 0 | 1 | null }
   | { type: "school_confirmed_finished" }
   | { type: "check_signed"; index: 0 | 1 }
   | { type: "check_released"; index: 0 | 1 };
 
-type Audience = CasePartyRole | "school" | "operators";
+type Audience = CasePartyRole | "school" | "operators" | { userId: string };
 
 type Note = { to: Audience[]; title: string; body: string };
 
@@ -61,7 +66,65 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
           body: "A funder locked the money for this repair. The contractor can start.",
         },
       ];
+    case "check_rejected":
+      return [
+        {
+          to: ["contractor"],
+          title: `${check(event.index)} was not approved yet`,
+          body: "The reviewer wrote what must be put right. Fix it and ask for the check again before its deadline.",
+        },
+        {
+          to: ["school"],
+          title: `${check(event.index)} was not approved yet`,
+          body: "The reviewer told the contractor what must be put right.",
+        },
+      ];
+    case "dispute_opened":
+      return [
+        {
+          to: ["operators"],
+          title: "An objection needs your decision",
+          body: `The school objected to ${check(event.index)}. Its money is frozen until you decide.`,
+        },
+        {
+          to: ["funder", "contractor", "reviewer"],
+          title: `The school objected to ${check(event.index)}`,
+          body: "Its money is frozen until BonaWork decides.",
+        },
+      ];
+    case "dispute_decided":
+      return [
+        {
+          to: ["school", "funder", "contractor", "reviewer"],
+          title: `BonaWork decided the objection to ${check(event.index)}`,
+          body:
+            event.outcome === "refund"
+              ? "Its money went back to the funder."
+              : "It goes back to the reviewer for a fresh look.",
+        },
+      ];
+    case "funding_cancelled":
+      return [
+        {
+          to: event.funderUserId
+            ? ["school", { userId: event.funderUserId }]
+            : ["school"],
+          title: "The funding that was started was cancelled",
+          body: "It was not completed in time. The repair can be funded again.",
+        },
+      ];
     case "check_asked":
+      if ((event.nth ?? 1) > 1) {
+        return hasReviewer
+          ? [
+              {
+                to: ["reviewer"],
+                title: `${check(event.index)} was asked for again`,
+                body: "The contractor says it is put right. It needs your visit.",
+              },
+            ]
+          : [];
+      }
       if (event.index === 1) {
         return [
           {
@@ -149,8 +212,10 @@ async function recipients(
   audiences: Audience[],
 ): Promise<string[]> {
   const ids = new Set<string>();
+  for (const a of audiences) if (typeof a === "object") ids.add(a.userId);
   const seats = audiences.filter(
-    (a): a is CasePartyRole => a !== "school" && a !== "operators",
+    (a): a is CasePartyRole =>
+      typeof a === "string" && a !== "school" && a !== "operators",
   );
   if (seats.length > 0) {
     const rows = await db
@@ -212,7 +277,12 @@ export async function notifyRepair(
       )
       .limit(1);
     const createdAt = new Date(options.now ?? Date.now()).toISOString();
-    const key = `${event.type}${"index" in event ? `:${event.index}` : ""}`;
+    const key = [
+      event.type,
+      "index" in event ? event.index : "",
+      "id" in event ? event.id : "",
+      "nth" in event && event.nth ? event.nth : "",
+    ].join(":");
     for (const note of notesFor(event, Boolean(reviewer))) {
       const userIds = await recipients(db, report, note.to);
       if (userIds.length === 0) continue;

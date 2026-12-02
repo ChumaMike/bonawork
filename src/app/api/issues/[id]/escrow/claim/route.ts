@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requirePermission, requireSession } from "@/server/auth/session";
 import {
   claimCaseTranche,
+  findEscrowCase,
   escrowDeps,
   escrowRoute,
   requireCaseParty,
@@ -9,7 +10,9 @@ import {
 import { TrancheIndexSchema } from "@/server/escrow/http";
 import { ok, parseJson } from "@/server/http";
 import { begin, requireWorld } from "@/server/request";
+import { checkStates } from "@/server/escrow/mine";
 import { notifyRepair } from "@/server/notifications";
+import { requireReport } from "@/server/reports/common";
 
 const Body = z.object({
   index: TrancheIndexSchema,
@@ -39,6 +42,14 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
     index: body.index,
     note: body.note,
   });
-  await notifyRepair(scope.ctx.db, id, { type: "check_asked", index: body.index });
+  const row = await findEscrowCase(
+    scope.ctx.db,
+    (await requireReport(scope.ctx.db, id)).id,
+  );
+  await notifyRepair(scope.ctx.db, id, {
+    type: "check_asked",
+    index: body.index,
+    nth: row ? checkStates(row).checks[body.index].claims : 1,
+  });
   return ok(sent, 201);
 });

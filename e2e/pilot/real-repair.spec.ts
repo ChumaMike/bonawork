@@ -8,17 +8,11 @@
  *
  * Along the way it checks the rules that keep people in their own seat.
  */
-import {
-  expect,
-  request as playwrightRequest,
-  test,
-  type APIRequestContext,
-  type APIResponse,
-} from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+
+import { SECRET, data, makeTeam, status } from "./people";
 
 import { deflateSync } from "node:zlib";
-
-const SECRET = process.env.PILOT_CRON_SECRET;
 
 /** A real, tiny PNG of one colour, so each test photo has its own fingerprint. */
 function pngOf(red: number, green: number, blue: number): Buffer {
@@ -56,99 +50,15 @@ function pngOf(red: number, green: number, blue: number): Buffer {
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
-const PASSWORD = `pilot-${Math.random().toString(36).slice(2)}-${Date.now()}`;
-const RUN = Date.now().toString(36);
-const mail = (who: string) => `${who}-${RUN}@pilot-journey.test`;
-
-type Envelope<T> = { data?: T; error?: { code: string; message: string } };
-
-async function data<T>(response: APIResponse, what: string): Promise<T> {
-  const body = (await response.json().catch(() => ({}))) as Envelope<T>;
-  expect(
-    response.ok(),
-    `${what}: ${response.status()} ${body.error?.message ?? ""}`,
-  ).toBeTruthy();
-  return body.data as T;
-}
-
-const status = async (response: APIResponse) => response.status();
 
 test("a real repair, from the first operator to independently verified", async ({
   baseURL,
   browser,
 }) => {
   test.skip(!SECRET, "Set PILOT_CRON_SECRET to the local server's CRON_SECRET.");
-  const origin = baseURL!;
-  const contexts: APIRequestContext[] = [];
-  const fresh = async () => {
-    const context = await playwrightRequest.newContext({ baseURL: origin });
-    contexts.push(context);
-    return context;
-  };
-  const tokenOf = (url: string) => decodeURIComponent(url.split("/invite/")[1]);
-
-  /** Makes an account from an invite link, in its own signed-in context. */
-  async function accept(url: string, name: string, email: string) {
-    const context = await fresh();
-    await data(
-      await context.post(`/api/invites/${encodeURIComponent(tokenOf(url))}`, {
-        data: { displayName: name, email, password: PASSWORD },
-      }),
-      `accept invite as ${name}`,
-    );
-    return context;
-  }
-
-  // ---- The first operator -------------------------------------------------
-  const anonymous = await fresh();
-  const first = await data<{ url: string }>(
-    await anonymous.post("/api/operator/bootstrap", {
-      headers: { "x-cron-secret": SECRET! },
-      data: { email: mail("operator") },
-    }),
-    "bootstrap",
-  );
-  const operator = await accept(first.url, "Olwethu Operator", mail("operator"));
-
-  // ---- A school and its people --------------------------------------------
-  const school = await data<{ id: string; name: string }>(
-    await operator.post("/api/operator/schools", {
-      data: {
-        name: `Pilot Primary ${RUN}`,
-        town: "Sebokeng",
-        district: "Sedibeng West",
-        province: "gauteng",
-        phase: "primary",
-        externalRef: null,
-      },
-    }),
-    "add school",
-  );
-  const invite = async (role: string, institutionId: string | null = null) =>
-    (
-      await data<{ url: string }>(
-        await operator.post("/api/invites", {
-          data: { role, institutionId, email: "", note: "", operator: false },
-        }),
-        `invite ${role}`,
-      )
-    ).url;
-  const admin = await accept(
-    await invite("school_admin", school.id),
-    "Nomsa Principal",
-    mail("school"),
-  );
-  const funder = await accept(await invite("buyer"), "Fikile Funder", mail("funder"));
-  const contractor = await accept(
-    await invite("supplier"),
-    "Themba Plumber",
-    mail("contractor"),
-  );
-  const reviewer = await accept(
-    await invite("independent_reviewer"),
-    "Sipho Reviewer",
-    mail("reviewer"),
-  );
+  // ---- The operator, a new school and its people --------------------------
+  const team = await makeTeam(baseURL!);
+  const { anonymous, operator, admin, funder, contractor, reviewer, school, mail } = team;
 
   // ---- The school opens the repair, names the contractor, confirms prices --
   const opened = await data<{ reference: string }>(
@@ -304,14 +214,16 @@ test("a real repair, from the first operator to independently verified", async (
 
   type Board = {
     repairs: { id: string; needsReviewer: boolean; reviewerId: string | null }[];
-    reviewers: { id: string; displayName: string }[];
+    reviewers: { id: string; displayName: string; email: string }[];
   };
   const board = await data<Board>(
     await operator.get("/api/operator/repairs"),
     "operator board",
   );
   expect(board.repairs.find((r) => r.id === repair.id)?.needsReviewer).toBe(true);
-  const sipho = board.reviewers.find((r) => r.displayName === "Sipho Reviewer")!;
+  // The operator sees each reviewer with their email, since names can repeat.
+  const sipho = board.reviewers.find((r) => r.id === team.reviewerId)!;
+  expect(sipho).toMatchObject({ displayName: "Sipho Reviewer", email: mail("reviewer") });
   // Only an operator assigns.
   expect(
     await status(
@@ -483,11 +395,17 @@ test("a real repair, from the first operator to independently verified", async (
   expect(issue.status).toBe("independently_verified");
 
   // ---- Notifications: each person heard about their steps, once ------------
-  type Notes = { unread: number; items: { kind: string; title: string }[] };
+  type Notes = {
+    unread: number;
+    items: { kind: string; title: string; repair: { id: string } | null }[];
+  };
   const notes = async (who: APIRequestContext) =>
     data<Notes>(await who.get("/api/notifications"), "notifications");
   const kindsOf = async (who: APIRequestContext) =>
-    (await notes(who)).items.map((n) => n.kind).sort();
+    (await notes(who)).items
+      .filter((n) => n.repair?.id === repair.id)
+      .map((n) => n.kind)
+      .sort();
   expect(await kindsOf(contractor)).toEqual([
     "check_released",
     "check_released",
@@ -572,5 +490,5 @@ test("a real repair, from the first operator to independently verified", async (
     await context.close();
   }
 
-  for (const context of contexts) await context.dispose();
+  await team.dispose();
 });

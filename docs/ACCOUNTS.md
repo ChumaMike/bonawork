@@ -25,6 +25,9 @@ record, and cannot fund, claim or verify.
 
 - **Assign a reviewer** to each real repair, and change the assignment. A
   reviewer attached to the repair's school is refused.
+- **Decide an objection** a school raised against a signed check: send it
+  back to the reviewer or return its money to the funder. See
+  `docs/DISPUTES.md`.
 - **Invite someone:** choose the role (school admin, funder, contractor,
   reviewer, district official, community reporter), the school where it applies,
   and optionally the one email address allowed to use the link. The link is

@@ -24,6 +24,8 @@ export type EscrowTranche = {
   verifiedAt: string;
   challengeUntil: string;
   verificationDeadline: string;
+  /** Unix seconds the school objected, or "0". */
+  disputedAt: string;
   settledAt: string;
 };
 
@@ -38,7 +40,10 @@ export type EscrowTx = {
     | "release"
     | "refund"
     | "sweep"
-    | "reassign_reviewer";
+    | "reassign_reviewer"
+    | "dispute"
+    | "resolve_refund"
+    | "resolve_recheck";
   index?: 0 | 1;
   signature: string;
   at: string;
@@ -64,6 +69,10 @@ export type PublicEscrow = {
   /** Made with an earlier program version; it can no longer be read here. */
   legacy: boolean;
   funded: boolean | null;
+  /** Unix seconds. After it, funding that was never completed can be cancelled. */
+  fundingDeadline: string | null;
+  /** How long an objection may stay undecided before the check is refunded. */
+  disputeSeconds: number | null;
   cancelled: boolean | null;
   tranches: EscrowTranche[] | null;
   transactions: EscrowTx[];
@@ -83,6 +92,45 @@ export type RepairBudget = {
     unitPriceCents: number;
   }[];
   confirmedAt: string;
+  /** Days from the money being locked to each check's deadline. */
+  check1Days: number;
+  check2Days: number;
+  /** The times BonaWork sets for a real repair; null on a walk-through repair. */
+  pilot: { challengeSeconds: number; disputeSeconds: number } | null;
+};
+
+export type ExceptionEntry =
+  | {
+      kind: "rejection";
+      id: string;
+      check: 1 | 2;
+      at: string;
+      by: string;
+      text: string;
+      answered: boolean;
+    }
+  | {
+      kind: "dispute";
+      id: string;
+      check: 1 | 2;
+      at: string;
+      by: string;
+      text: string;
+      status: "open" | "refunded" | "recheck" | "timed_out";
+      decidedAt: string | null;
+      decision: string | null;
+    }
+  | { kind: "cancelled_funding"; id: string; at: string };
+
+export type RepairExceptions = {
+  entries: ExceptionEntry[];
+  can: {
+    reject: 1 | 2 | null;
+    object: 1 | 2 | null;
+    decide: 1 | 2 | null;
+    resubmit: 1 | 2 | null;
+    cancelFunding: boolean;
+  };
 };
 
 export type Finding = { code: string; severity: "error" | "warning"; message: string };
@@ -196,8 +244,21 @@ export const escrowApi = {
   /** The school's confirmed Repair Scout budget, or null. */
   budget: (issueId: string) =>
     call<RepairBudget | null>(`/api/issues/${encodeURIComponent(issueId)}/budget`),
-  confirmBudget: (issueId: string, body: { lines: RepairBudget["lines"] }) =>
-    call<RepairBudget>(`/api/issues/${encodeURIComponent(issueId)}/budget`, body),
+  exceptions: (issueId: string) =>
+    call<RepairExceptions>(`/api/issues/${encodeURIComponent(issueId)}/exceptions`),
+  reject: (issueId: string, body: { index: 0 | 1; reasons: string }) =>
+    call<RepairExceptions>(`${base(issueId)}/reject`, body),
+  dispute: (issueId: string, body: { index: 0 | 1; reason: string }) =>
+    call<SentStep>(`${base(issueId)}/dispute`, body),
+  decide: (
+    issueId: string,
+    body: { index: 0 | 1; outcome: "refund" | "recheck"; decision: string },
+  ) => call<SentStep>(`${base(issueId)}/dispute/decide`, body),
+  cancelFunding: (issueId: string) => call<SentStep>(`${base(issueId)}/cancel`, {}),
+  confirmBudget: (
+    issueId: string,
+    body: { lines: RepairBudget["lines"]; check1Days?: number; check2Days?: number },
+  ) => call<RepairBudget>(`/api/issues/${encodeURIComponent(issueId)}/budget`, body),
   sweep: (issueId: string) =>
     call<{ sent: SentStep | null; escrow: PublicEscrow | null }>(
       `${base(issueId)}/sweep`,
@@ -232,6 +293,15 @@ export function formatWait(seconds: number): string {
   if (h > 0) return `${h} h ${String(m).padStart(2, "0")} min`;
   if (m > 0) return `${m} min ${String(r).padStart(2, "0")} s`;
   return `${r} s`;
+}
+
+/** A set length of time in plain words: "48 hours", "7 days", "1 minute". */
+export function plainWait(seconds: number): string {
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (seconds % 86_400 === 0 && seconds >= 3 * 86_400) return unit(seconds / 86_400, "day");
+  if (seconds % 3_600 === 0 && seconds >= 3_600) return unit(seconds / 3_600, "hour");
+  if (seconds % 60 === 0 && seconds >= 60) return unit(seconds / 60, "minute");
+  return formatWait(seconds);
 }
 
 /** First and last characters of an address or signature. */

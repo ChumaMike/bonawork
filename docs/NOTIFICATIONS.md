@@ -16,6 +16,11 @@ built yet.
 | The school confirms the job is finished | the reviewer, or the operators if none is assigned |
 | The reviewer signs a check              | the school, the funder, the contractor             |
 | A check is released                     | the contractor, the school, the funder             |
+| The reviewer does not approve a check   | the contractor, the school                         |
+| The contractor asks for a check again   | the reviewer                                       |
+| The school objects to a signed check    | the operators, the funder, contractor and reviewer |
+| An operator decides an objection        | the school, the funder, contractor and reviewer    |
+| Unfinished funding is cancelled         | the school, the funder who had started             |
 
 "The school" is every school admin account at the repair's school. "The
 operators" are all operator accounts that are not suspended.
@@ -50,4 +55,3 @@ operators" are all operator accounts that are not suspended.
   consent to be messaged that way.
 - **Preferences.** There is nothing to switch off yet: in-app notes about your
   own repairs are always on.
-- **Events from disputes and rejections.** They come with Phase 2.

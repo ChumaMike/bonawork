@@ -34,6 +34,7 @@ import {
 
 import {
   DEFAULT_PUBKEY,
+  DisputeOutcome,
   TrancheState,
   checkReassignReviewerTransaction,
   checkReleaseTransaction,
@@ -50,11 +51,14 @@ import {
   findVaultAddress,
   formatRand,
   getActivateFundingInstruction,
+  getCancelUnfundedInstruction,
   getClaimTrancheInstruction,
   getCreateEscrowInstruction,
+  getOpenDisputeInstruction,
   getReassignReviewerInstruction,
   getRefundExpiredInstruction,
   getReleaseTrancheInstruction,
+  getResolveDisputeInstruction,
   getSweepSurplusInstruction,
   getVerifyTrancheInstruction,
   toHex,
@@ -75,6 +79,7 @@ import {
   type ServerSigners,
 } from "./keys";
 import { devnetConfig, explorerAddress, explorerTx, type BonaNetwork } from "./network";
+import { checkExceptionTransaction } from "./exception-check";
 import { checkRefundTransaction } from "./refund-check";
 import {
   buildSignSend,
@@ -670,6 +675,163 @@ export function createEscrowService({ rpc, network, signers }: EscrowServiceDeps
     return sent(await sendAndConfirm(rpc, { ...built, transaction }));
   }
 
+  /**
+   * Anyone may call it on chain once the funding deadline has passed; the
+   * keeper pays. Cancels an escrow that was never fully funded and returns
+   * whatever reached the vault to the funder.
+   */
+  async function cancelUnfunded(escrow: Address): Promise<SentStep> {
+    const keeper = signer("keeper");
+    const account = await readEscrow(escrow);
+    const vault = await findVaultAddress(escrow, account.mint);
+    const funderAta = await findAssociatedTokenAddress(account.funder, account.mint);
+    const ix = getCancelUnfundedInstruction({
+      caller: keeper.address,
+      escrow,
+      vault,
+      mint: account.mint,
+      funder: account.funder,
+      funderAta,
+    });
+    const built = await buildTransaction(rpc, keeper.address, [ix]);
+    const guardian = checkExceptionTransaction(
+      getBase64EncodedWireTransaction(built.transaction),
+      {
+        name: "cancel_unfunded",
+        feePayer: keeper.address,
+        signers: [keeper.address],
+        accounts: {
+          caller: keeper.address,
+          escrow,
+          vault,
+          mint: account.mint,
+          funder: account.funder,
+          funderAta,
+        },
+        recipients: ["funder", "funderAta"],
+      },
+    );
+    if (!guardian.ok) throw new GuardianRejectedError(guardian.findings);
+    return sent(await signSimulateSend(built, keeper));
+  }
+
+  /**
+   * The escrow's school freezes a signed check before its waiting time ends.
+   * No money moves. The school key signs; the feepayer pays.
+   */
+  async function openDispute(input: {
+    escrow: Address;
+    index: TrancheIndex;
+    reasonHash: Bytes32;
+    school: KeyPairSigner;
+  }): Promise<SentStep> {
+    const feepayer = signer("feepayer");
+    const account = await readEscrow(input.escrow);
+    if (account.school !== input.school.address) {
+      throw new EscrowStateError("This key is not the escrow's school.");
+    }
+    const tranche = await readTranche(input.escrow, input.index);
+    const ix = getOpenDisputeInstruction(
+      {
+        challenger: input.school.address,
+        escrow: input.escrow,
+        tranche: tranche.address,
+      },
+      { expectedRevision: tranche.account.revision, reasonHash: input.reasonHash },
+    );
+    const built = await buildTransaction(rpc, feepayer.address, [ix]);
+    const guardian = checkExceptionTransaction(
+      getBase64EncodedWireTransaction(built.transaction),
+      {
+        name: "open_dispute",
+        feePayer: feepayer.address,
+        signers: [feepayer.address, input.school.address],
+        accounts: {
+          challenger: input.school.address,
+          escrow: input.escrow,
+          tranche: tranche.address,
+        },
+      },
+    );
+    if (!guardian.ok) throw new GuardianRejectedError(guardian.findings);
+    const transaction = await signWith(built.transaction, [feepayer, input.school]);
+    const sim = await simulate(rpc, transaction);
+    if (!sim.ok) throwSimulationFailure(sim);
+    return sent(await sendAndConfirm(rpc, { ...built, transaction }));
+  }
+
+  /**
+   * The dispute key decides a frozen check: back to the funder, or back to
+   * the reviewer for a fresh look by `newVerificationDeadline`. It can never
+   * release money. The feepayer pays.
+   */
+  async function resolveDispute(input: {
+    escrow: Address;
+    index: TrancheIndex;
+    outcome: "refund" | "recheck";
+    resolutionHash: Bytes32;
+    /** Unix seconds. Needed for `recheck`. */
+    newVerificationDeadline?: bigint;
+  }): Promise<SentStep> {
+    const dispute = signer("dispute");
+    const feepayer = signer("feepayer");
+    const account = await readEscrow(input.escrow);
+    if (account.disputeAuthority !== dispute.address) {
+      throw new EscrowStateError(
+        "This server's dispute key does not decide this escrow.",
+      );
+    }
+    const tranche = await findTranchePda(input.escrow, input.index);
+    const vault = await findVaultAddress(input.escrow, account.mint);
+    const funderAta = await findAssociatedTokenAddress(account.funder, account.mint);
+    const ix = getResolveDisputeInstruction(
+      {
+        disputeAuthority: dispute.address,
+        escrow: input.escrow,
+        tranche,
+        vault,
+        mint: account.mint,
+        funder: account.funder,
+        funderAta,
+      },
+      {
+        outcome:
+          input.outcome === "refund"
+            ? DisputeOutcome.Refund
+            : DisputeOutcome.RequireReverification,
+        resolutionHash: input.resolutionHash,
+        newVerificationDeadline:
+          input.outcome === "refund"
+            ? BigInt(0)
+            : (input.newVerificationDeadline ?? BigInt(0)),
+      },
+    );
+    const built = await buildTransaction(rpc, feepayer.address, [ix]);
+    const guardian = checkExceptionTransaction(
+      getBase64EncodedWireTransaction(built.transaction),
+      {
+        name: "resolve_dispute",
+        feePayer: feepayer.address,
+        signers: [feepayer.address, dispute.address],
+        accounts: {
+          disputeAuthority: dispute.address,
+          escrow: input.escrow,
+          tranche,
+          vault,
+          mint: account.mint,
+          funder: account.funder,
+          funderAta,
+        },
+        recipients: ["funder", "funderAta"],
+      },
+    );
+    if (!guardian.ok) throw new GuardianRejectedError(guardian.findings);
+    const transaction = await signWith(built.transaction, [feepayer, dispute]);
+    const sim = await simulate(rpc, transaction);
+    if (!sim.ok) throwSimulationFailure(sim);
+    return sent(await sendAndConfirm(rpc, { ...built, transaction }));
+  }
+
   async function signSimulateSend(
     built: Awaited<ReturnType<typeof buildTransaction>>,
     keeper: KeyPairSigner,
@@ -721,6 +883,9 @@ export function createEscrowService({ rpc, network, signers }: EscrowServiceDeps
     submitSignedVerify,
     releaseTranche,
     refundExpired,
+    cancelUnfunded,
+    openDispute,
+    resolveDispute,
     sweepSurplus,
     reassignReviewer,
     getCaseOnChain,

@@ -107,6 +107,12 @@ export interface IssueBundle {
   endorserIds: string[];
   /** Public labels of reviewers, by user id. */
   labels: Record<string, string>;
+  /**
+   * True while the school's latest objection to a signed check is open, or
+   * ended with that check's money going back to the funder. The public then
+   * sees "disputed", whatever the stored status says.
+   */
+  disputed: boolean;
 }
 
 /* --------------------------------- Lookups --------------------------------- */
@@ -196,6 +202,16 @@ export async function loadBundles(
         .from(schema.endorsements)
         .where(inArray(schema.endorsements.reportId, ids)),
     ]);
+  const disputes = await db
+    .select({
+      reportId: schema.repairDisputes.reportId,
+      status: schema.repairDisputes.status,
+    })
+    .from(schema.repairDisputes)
+    .where(inArray(schema.repairDisputes.reportId, ids))
+    .orderBy(asc(schema.repairDisputes.openedAt));
+  // The latest objection on each repair decides.
+  const latestDispute = new Map(disputes.map((d) => [d.reportId, d.status]));
   const reviewerIds = [...new Set(reviews.map((r) => r.reviewerId))];
   const reviewers = reviewerIds.length
     ? await db
@@ -232,6 +248,9 @@ export async function loadBundles(
     reviews: g.reviews.get(report.id) ?? [],
     endorserIds: (g.endorsements.get(report.id) ?? []).map((e) => e.userId),
     labels,
+    disputed: ["open", "refunded", "timed_out"].includes(
+      latestDispute.get(report.id) ?? "",
+    ),
   }));
 }
 

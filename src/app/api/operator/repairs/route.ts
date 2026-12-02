@@ -46,7 +46,13 @@ async function board(
     repairs,
     reviewers: people
       .filter((p) => !isTestEmail(p.email))
-      .map((p) => ({ id: p.id, displayName: p.displayName, school: p.school })),
+      // Operators already see account emails; two reviewers can share a name.
+      .map((p) => ({
+        id: p.id,
+        displayName: p.displayName,
+        email: p.email,
+        school: p.school,
+      })),
   };
 }
 

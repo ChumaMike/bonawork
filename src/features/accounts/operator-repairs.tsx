@@ -34,6 +34,7 @@ export function OperatorRepairs() {
   }, []);
 
   const waiting = board?.repairs.filter((r) => r.needsReviewer).length ?? 0;
+  const objections = board?.repairs.filter((r) => r.stage === "disputed").length ?? 0;
 
   return (
     <section aria-labelledby="repairs-title" className="flex flex-col gap-4">
@@ -45,6 +46,9 @@ export function OperatorRepairs() {
         school cannot be chosen.
         {waiting > 0
           ? ` ${waiting} ${waiting === 1 ? "repair needs" : "repairs need"} a reviewer.`
+          : ""}
+        {objections > 0
+          ? ` ${objections} ${objections === 1 ? "objection needs" : "objections need"} your decision.`
           : ""}
       </p>
       {error ? (
@@ -122,7 +126,14 @@ function RepairRow({
           Open repair
         </ButtonLink>
       </div>
-      <p className="text-sm">{stageText(repair, "school")}</p>
+      {repair.stage === "disputed" ? (
+        <p className="text-sm font-semibold text-danger">
+          The school objected to Check {repair.check}. Open the repair to read both sides
+          and decide.
+        </p>
+      ) : (
+        <p className="text-sm">{stageText(repair, "funder")}</p>
+      )}
       <p className="text-sm text-muted">
         Funder: {repair.seats.funder ?? "none yet"}. Contractor:{" "}
         {repair.seats.contractor ?? "not named yet"}. Reviewer:{" "}
@@ -151,7 +162,7 @@ function RepairRow({
               <option value="">Choose a reviewer</option>
               {reviewers.map((reviewer) => (
                 <option key={reviewer.id} value={reviewer.id}>
-                  {reviewer.displayName}
+                  {reviewer.displayName}, {reviewer.email}
                   {reviewer.school ? ` (attached to ${reviewer.school})` : ""}
                 </option>
               ))}

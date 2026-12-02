@@ -25,7 +25,11 @@ export type RepairStage =
   /** The contractor asked for Check 2; the school has not yet said the job is finished. */
   | "needs_school"
   | "needs_check"
+  /** The reviewer did not approve; the contractor has to put it right and ask again. */
+  | "needs_fix"
   | "waiting_release"
+  /** The school objected to a signed check; an operator decides. */
+  | "disputed"
   | "finished"
   | "refunded"
   | "closed";
@@ -48,28 +52,86 @@ export type MyRepair = {
   yourMove: boolean;
 };
 
-const has = (row: EscrowCaseRow, step: string, index?: 0 | 1) =>
-  row.transactions.some(
-    (t) => t.step === step && (index === undefined || t.index === index),
-  );
+/** Where one check stands, from the transactions sent so far, in order. */
+export type CheckState = {
+  state: "pending" | "claimed" | "verified" | "disputed" | "released" | "refunded";
+  /** How many times the contractor has asked for this check. */
+  claims: number;
+};
+
+/**
+ * Replays an escrow's transactions. A decided dispute can send a signed check
+ * back to "claimed", so the latest step decides, not whether a step ever
+ * happened.
+ */
+export function checkStates(escrow: Pick<EscrowCaseRow, "transactions">): {
+  activated: boolean;
+  checks: [CheckState, CheckState];
+} {
+  const checks: [CheckState, CheckState] = [
+    { state: "pending", claims: 0 },
+    { state: "pending", claims: 0 },
+  ];
+  let activated = false;
+  for (const tx of escrow.transactions) {
+    if (tx.step === "activate") activated = true;
+    if (tx.index !== 0 && tx.index !== 1) continue;
+    const check = checks[tx.index];
+    switch (tx.step) {
+      case "claim":
+        check.state = "claimed";
+        check.claims += 1;
+        break;
+      case "verify":
+        check.state = "verified";
+        break;
+      case "dispute":
+        check.state = "disputed";
+        break;
+      case "resolve_recheck":
+        check.state = "claimed";
+        break;
+      case "release":
+        check.state = "released";
+        break;
+      case "refund":
+      case "resolve_refund":
+        check.state = "refunded";
+        break;
+    }
+  }
+  return { activated, checks };
+}
+
+/** A reviewer's "not approved" for a check, as far as the stage needs it. */
+export type RejectionMark = { index: number; claimCount: number };
 
 /** The stage a repair is at, from what has been recorded so far. */
 export function stageOf(
   report: Pick<ReportRow, "status">,
   budget: RepairBudgetRow | null,
   escrow: EscrowCaseRow | null,
+  rejections: RejectionMark[] = [],
 ): { stage: RepairStage; check: 1 | 2 | null } {
   if (report.status === "rejected") return { stage: "closed", check: null };
   if (!escrow) {
     return { stage: budget ? "needs_funder" : "needs_prices", check: null };
   }
-  if (has(escrow, "refund")) return { stage: "refunded", check: null };
-  if (!has(escrow, "activate")) return { stage: "funding", check: null };
+  const { activated, checks } = checkStates(escrow);
+  if (!activated) return { stage: "funding", check: null };
   for (const index of [0, 1] as const) {
     const check = (index + 1) as 1 | 2;
-    if (has(escrow, "release", index)) continue;
-    if (has(escrow, "verify", index)) return { stage: "waiting_release", check };
-    if (has(escrow, "claim", index)) {
+    const { state, claims } = checks[index];
+    if (state === "released") continue;
+    // Check 1 refunded means Check 2 goes back too: the repair is over.
+    if (state === "refunded") return { stage: "refunded", check };
+    if (state === "disputed") return { stage: "disputed", check };
+    if (state === "verified") return { stage: "waiting_release", check };
+    if (state === "claimed") {
+      // Not approved since the contractor last asked: theirs to put right.
+      if (rejections.some((r) => r.index === index && r.claimCount === claims)) {
+        return { stage: "needs_fix", check };
+      }
       // Check 2 is the end of the job: the school says it is finished first,
       // which is what makes the reviewer's sign-off a verification.
       const schoolSaid =
@@ -92,7 +154,10 @@ const MOVER: Record<RepairStage, CasePartyRole | "school" | "anyone" | null> = {
   needs_claim: "contractor",
   needs_school: "school",
   needs_check: "reviewer",
+  needs_fix: "contractor",
   waiting_release: "anyone",
+  // An operator decides; none of the repair's own people can move it.
+  disputed: null,
   finished: null,
   refunded: null,
   closed: null,
@@ -103,6 +168,27 @@ const SEAT_FOR_ROLE: Partial<Record<Actor["role"], CasePartyRole>> = {
   supplier: "contractor",
   independent_reviewer: "reviewer",
 };
+
+/** The reviewers' "not approved" marks for these repairs, by repair. */
+export async function rejectionMarks(
+  db: Db,
+  reportIds: string[],
+): Promise<Map<string, RejectionMark[]>> {
+  const out = new Map<string, RejectionMark[]>();
+  if (reportIds.length === 0) return out;
+  const rows = await db
+    .select({
+      reportId: schema.checkRejections.reportId,
+      index: schema.checkRejections.index,
+      claimCount: schema.checkRejections.claimCount,
+    })
+    .from(schema.checkRejections)
+    .where(inArray(schema.checkRejections.reportId, reportIds));
+  for (const row of rows) {
+    out.set(row.reportId, [...(out.get(row.reportId) ?? []), row]);
+  }
+  return out;
+}
 
 /**
  * The repairs for this account:
@@ -186,6 +272,7 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
   const budgetOf = new Map(budgets.map((b) => [b.reportId, b]));
   const escrowOf = new Map(escrows.map((e) => [e.reportId, e]));
   const schoolOf = new Map(schools.map((s) => [s.id, s.name]));
+  const rejectionsOf = await rejectionMarks(db, ids);
   const partiesOf = new Map<string, { party: CasePartyRow; label: string }[]>();
   for (const row of parties) {
     const list = partiesOf.get(row.party.reportId) ?? [];
@@ -205,6 +292,7 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
       report,
       budgetOf.get(report.id) ?? null,
       escrowOf.get(report.id) ?? null,
+      rejectionsOf.get(report.id) ?? [],
     );
 
     let yours: MyRepair["yours"] = isSchool ? "school" : mine ? seat! : null;
@@ -288,6 +376,7 @@ export async function listRepairsForOperator(
   ]);
   const budgetOf = new Map(budgets.map((b) => [b.reportId, b]));
   const escrowOf = new Map(escrows.map((e) => [e.reportId, e]));
+  const rejectionsOf = await rejectionMarks(db, ids);
   return reports.map((report) => {
     const seats: MyRepair["seats"] = { funder: null, contractor: null, reviewer: null };
     let reviewerId: string | null = null;
@@ -300,6 +389,7 @@ export async function listRepairsForOperator(
       report,
       budgetOf.get(report.id) ?? null,
       escrowOf.get(report.id) ?? null,
+      rejectionsOf.get(report.id) ?? [],
     );
     const live = stage !== "finished" && stage !== "refunded" && stage !== "closed";
     return {

@@ -390,6 +390,9 @@ const TX_LABEL: Record<string, string> = {
   refund: "Money returned to the funder",
   sweep: "Leftover returned",
   reassign_reviewer: "Reviewer changed",
+  dispute: "The school objected",
+  resolve_refund: "Objection decided: money returned to the funder",
+  resolve_recheck: "Objection decided: back to the reviewer",
 };
 
 function Papers({ demo }: { demo: GuidedDemo }) {

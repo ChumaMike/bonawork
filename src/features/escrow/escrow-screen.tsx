@@ -20,6 +20,7 @@ import { useQuery } from "@/data/use-query";
 import { solanaAddressUrl } from "@/lib/solana-explorer";
 import { PollarFund, type PollarFunded } from "@/features/agent/pollar-fund";
 import { CaseEvidence } from "@/features/evidence/case-evidence";
+import { RepairExceptions } from "./exceptions";
 import { RepairScout, type ConfirmedBudget } from "@/features/agent/repair-scout";
 import { ReadAloud } from "@/features/agent/voice";
 import { WhereMoney } from "@/features/agent/where-money";
@@ -28,6 +29,7 @@ import {
   escrowApi,
   formatCents,
   formatWait,
+  plainWait,
   randToCents,
   shortKey,
   type FundTerms,
@@ -54,7 +56,7 @@ const STATE_TEXT: Record<EscrowTranche["state"], string> = {
   Pending: "Waiting for the contractor to claim",
   Claimed: "Claimed. Waiting for the independent reviewer",
   Verified: "Verified. Challenge window open",
-  Disputed: "Disputed",
+  Disputed: "The school objected. Frozen until BonaWork decides",
   Released: "Released to the payee (sandbox payout)",
   Refunded: "Refunded to the funder",
 };
@@ -70,6 +72,9 @@ const STEP_TEXT: Record<EscrowTx["step"], string> = {
   refund: "Refunded to the funder",
   sweep: "Extra money returned to the funder",
   reassign_reviewer: "Reviewer replaced (admin and school)",
+  dispute: "The school objected",
+  resolve_refund: "Objection decided: refunded to the funder",
+  resolve_recheck: "Objection decided: back to the reviewer",
 };
 
 export function SandboxBadge() {
@@ -321,24 +326,32 @@ function FundForm({
                 required
               />
             </Field>
-            <Field
-              id="fund-window"
-              label="Challenge window"
-              hint="Time after a review in which a release can still be stopped."
-            >
-              <Select
+            {budget?.pilot ? (
+              <p className="text-[0.95rem]" data-testid="fund-pilot-times">
+                After the reviewer signs a check, its money waits{" "}
+                {plainWait(budget.pilot.challengeSeconds)} before it can be released. In
+                that time the school can object. BonaWork sets this time for every repair.
+              </p>
+            ) : (
+              <Field
                 id="fund-window"
-                value={window}
-                disabled={pollarStarted}
-                onChange={(e) => setWindow(Number(e.target.value))}
+                label="Challenge window"
+                hint="Time after a review in which a release can still be stopped."
               >
-                {WINDOWS.map((w) => (
-                  <option key={w.seconds} value={w.seconds}>
-                    {w.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+                <Select
+                  id="fund-window"
+                  value={window}
+                  disabled={pollarStarted}
+                  onChange={(e) => setWindow(Number(e.target.value))}
+                >
+                  {WINDOWS.map((w) => (
+                    <option key={w.seconds} value={w.seconds}>
+                      {w.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
           </>
         )}
 
@@ -411,6 +424,8 @@ function SchoolBudget({
 }) {
   const [error, setError] = useState<EscrowApiError | null>(null);
   const [saved, setSaved] = useState(false);
+  const [check1Days, setCheck1Days] = useState(String(budget?.check1Days ?? 14));
+  const [check2Days, setCheck2Days] = useState(String(budget?.check2Days ?? 28));
 
   async function confirm(confirmed: ConfirmedBudget) {
     setError(null);
@@ -427,6 +442,8 @@ function SchoolBudget({
           kind: l.kind,
           unitPriceCents: l.unitPriceCents ?? 0,
         })),
+        check1Days: Number(check1Days),
+        check2Days: Number(check2Days),
       });
       setSaved(true);
       onSaved();
@@ -446,6 +463,31 @@ function SchoolBudget({
           </p>
         </Notice>
       ) : null}
+      <fieldset className="flex flex-col gap-3" data-testid="check-deadlines">
+        <legend className="font-semibold">How long each check may take</legend>
+        <p className="text-[0.95rem] text-muted">
+          Counted in days from when the money is locked. A check that is not signed by its
+          deadline goes back to the funder. Set these before you confirm the job.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="check1-days" label="Check 1 (materials on site), days">
+            <Input
+              id="check1-days"
+              inputMode="numeric"
+              value={check1Days}
+              onChange={(e) => setCheck1Days(e.target.value)}
+            />
+          </Field>
+          <Field id="check2-days" label="Check 2 (work done), days">
+            <Input
+              id="check2-days"
+              inputMode="numeric"
+              value={check2Days}
+              onChange={(e) => setCheck2Days(e.target.value)}
+            />
+          </Field>
+        </div>
+      </fieldset>
       <RepairScout initialReport={issueText} demo onConfirm={confirm} />
       <ErrorText error={error} />
       {saved ? (
@@ -903,6 +945,7 @@ export function EscrowScreen() {
   const budget = useQuery(`budget:${issueId}`, () =>
     escrowApi.budget(issueId).catch(() => null),
   );
+  const now = useLocalClock();
 
   if (escrow.error) return <PageError onRetry={escrow.reload} />;
   if (escrow.data === undefined || budget.data === undefined) return <PageLoading />;
@@ -928,6 +971,12 @@ export function EscrowScreen() {
           budget={budget.data}
           reloadBudget={budget.reload}
           issueText={issue.data ? `${issue.data.title}. ${issue.data.description}` : ""}
+        />
+        <RepairExceptions
+          issueId={issueId}
+          escrow={escrow.data}
+          now={now}
+          onChanged={escrow.reload}
         />
         <CaseEvidence repairId={issueId} />
       </Container>

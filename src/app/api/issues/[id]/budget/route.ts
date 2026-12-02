@@ -34,6 +34,8 @@ export const POST = route<{ id: string }>(async (request, { id }) => {
     reportIdOrReference: id,
     actor: session.actor,
     lines: body.lines,
+    check1Days: body.check1Days,
+    check2Days: body.check2Days,
   });
   // Confirming the job is the school taking the report on: a report still
   // "submitted" becomes "acknowledged", so the later steps can follow.

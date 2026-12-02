@@ -8,7 +8,9 @@ export type RepairStage =
   | "needs_claim"
   | "needs_school"
   | "needs_check"
+  | "needs_fix"
   | "waiting_release"
+  | "disputed"
   | "finished"
   | "refunded"
   | "closed";
@@ -146,12 +148,24 @@ export function stageText(repair: MyRepair, kind: BenchKind): string {
       return repair.seats.reviewer === null
         ? `The contractor asked for ${check}. BonaWork has not assigned a reviewer yet.`
         : `The contractor asked for ${check}. Waiting for the reviewer.`;
+    case "needs_fix":
+      return kind === "contractor"
+        ? `The reviewer did not approve ${check} yet. Read what must be put right, fix it and ask again.`
+        : `The reviewer did not approve ${check} yet. Waiting for the contractor to put it right.`;
     case "waiting_release":
-      return `${check} is signed off. It can be released once the waiting time has passed.`;
+      return kind === "school"
+        ? `${check} is signed off. It can be released once the waiting time has passed. If something is not right, object before then.`
+        : `${check} is signed off. It can be released once the waiting time has passed.`;
+    case "disputed":
+      return kind === "school"
+        ? `You objected to ${check}. Its money is frozen until BonaWork decides.`
+        : `The school objected to ${check}. Its money is frozen until BonaWork decides.`;
     case "finished":
       return "Both checks are released. This repair is done on BonaWork.";
     case "refunded":
-      return "The money went back to the funder.";
+      return repair.check === 2
+        ? "Check 2's money went back to the funder."
+        : "The money went back to the funder.";
     case "closed":
       return "The school declined this report.";
   }
@@ -175,6 +189,8 @@ export function actionText(repair: MyRepair): string {
       return "Open repair";
     case "needs_check":
       return `Do Check ${repair.check}`;
+    case "needs_fix":
+      return `Ask for Check ${repair.check} again`;
     case "waiting_release":
       return `Release Check ${repair.check}`;
     default:

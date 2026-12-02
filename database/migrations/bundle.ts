@@ -208,5 +208,27 @@ export const migrations: BundledMigration[] = [
       "CREATE UNIQUE INDEX \"notifications_user_dedupe_idx\" ON \"notifications\" USING btree (\"user_id\",\"dedupe_key\");",
       "CREATE INDEX \"notifications_user_created_idx\" ON \"notifications\" USING btree (\"user_id\",\"created_at\");"
     ]
+  },
+  {
+    "tag": "0012_melodic_yellow_claw",
+    "when": 1796207306948,
+    "hash": "26798cd8c29fbbdb7a95cade64288ad404876066f12f18a360c14edb35e3a09f",
+    "statements": [
+      "CREATE TABLE \"cancelled_escrows\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"escrow_address\" text NOT NULL,\n\t\"vault_address\" text NOT NULL,\n\t\"funder_address\" text NOT NULL,\n\t\"funder_user_id\" uuid,\n\t\"transactions\" jsonb NOT NULL,\n\t\"cancel_signature\" text NOT NULL,\n\t\"started_at\" text NOT NULL,\n\t\"cancelled_at\" text NOT NULL\n);",
+      "CREATE TABLE \"check_rejections\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"index\" integer NOT NULL,\n\t\"reviewer_id\" uuid NOT NULL,\n\t\"reasons\" text NOT NULL,\n\t\"claim_count\" integer NOT NULL,\n\t\"created_at\" text NOT NULL\n);",
+      "CREATE TABLE \"repair_disputes\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"index\" integer NOT NULL,\n\t\"opened_by\" uuid NOT NULL,\n\t\"reason\" text NOT NULL,\n\t\"reason_hash\" text NOT NULL,\n\t\"opened_at\" text NOT NULL,\n\t\"open_signature\" text NOT NULL,\n\t\"status\" text NOT NULL,\n\t\"decided_by\" uuid,\n\t\"decision\" text,\n\t\"decision_hash\" text,\n\t\"decided_at\" text,\n\t\"decide_signature\" text\n);",
+      "ALTER TABLE \"repair_budgets\" ADD COLUMN \"check1_days\" integer;",
+      "ALTER TABLE \"repair_budgets\" ADD COLUMN \"check2_days\" integer;",
+      "ALTER TABLE \"cancelled_escrows\" ADD CONSTRAINT \"cancelled_escrows_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"cancelled_escrows\" ADD CONSTRAINT \"cancelled_escrows_funder_user_id_users_id_fk\" FOREIGN KEY (\"funder_user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"check_rejections\" ADD CONSTRAINT \"check_rejections_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"check_rejections\" ADD CONSTRAINT \"check_rejections_reviewer_id_users_id_fk\" FOREIGN KEY (\"reviewer_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"repair_disputes\" ADD CONSTRAINT \"repair_disputes_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"repair_disputes\" ADD CONSTRAINT \"repair_disputes_opened_by_users_id_fk\" FOREIGN KEY (\"opened_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"repair_disputes\" ADD CONSTRAINT \"repair_disputes_decided_by_users_id_fk\" FOREIGN KEY (\"decided_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "CREATE INDEX \"cancelled_escrows_report_idx\" ON \"cancelled_escrows\" USING btree (\"report_id\");",
+      "CREATE INDEX \"check_rejections_report_idx\" ON \"check_rejections\" USING btree (\"report_id\");",
+      "CREATE INDEX \"repair_disputes_report_idx\" ON \"repair_disputes\" USING btree (\"report_id\");"
+    ]
   }
 ];

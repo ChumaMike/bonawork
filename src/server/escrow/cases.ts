@@ -25,7 +25,7 @@ import {
   signature as toSignature,
   type Address,
 } from "@solana/kit";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import type { LedgerPort } from "@/shared";
 
@@ -60,7 +60,7 @@ import type {
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
 import type { EvidenceStore } from "../evidence/store";
-import { requireReport, type Actor } from "../reports/common";
+import { isSampleInstitution, requireReport, type Actor } from "../reports/common";
 import { submitVerification } from "../reports/review";
 import { ReviewRecordSchema, type ReviewRecord } from "@/features/agent/contracts";
 import { reviewHash as reviewRecordHash } from "@/features/agent/review-hash";
@@ -70,6 +70,7 @@ import {
   type FundingRpc,
 } from "../agent/pollar-funding";
 import type { ReviewerSigner } from "./reviewer-signer";
+import { DEFAULT_CHECK_DAYS, readPilotTimings } from "./timings";
 
 export type EscrowDeps = {
   db: Db;
@@ -126,7 +127,7 @@ async function requireEscrowCase(db: Db, reportIdOrReference: string) {
   return { report, row };
 }
 
-async function recordTx(
+export async function recordTx(
   db: Db,
   rowId: string,
   step: EscrowTxRecord["step"],
@@ -248,10 +249,28 @@ export async function createCaseEscrow(
     materialsPayee?: MaterialsPayee;
   },
 ): Promise<EscrowCaseRow> {
-  checkTerms(input.terms);
   const report = await requireReport(deps.db, input.reportIdOrReference);
   const existing = await findEscrowCase(deps.db, report.id);
   if (existing) return existing;
+  // A real repair runs on the pilot's times, not on what the browser sent:
+  // the waiting time after a sign-off, how long an objection may stay
+  // undecided, and the deadlines the school set when it confirmed the job.
+  // The walk-through keeps its short test values.
+  const sample = await isSampleInstitution(deps.db, report.institutionId);
+  const pilot = readPilotTimings();
+  const [budget] = await deps.db
+    .select()
+    .from(schema.repairBudgets)
+    .where(eq(schema.repairBudgets.reportId, report.id))
+    .limit(1);
+  const days = {
+    check1Days: budget?.check1Days ?? DEFAULT_CHECK_DAYS.check1Days,
+    check2Days: budget?.check2Days ?? DEFAULT_CHECK_DAYS.check2Days,
+  };
+  input = sample
+    ? input
+    : { ...input, terms: { ...input.terms, challengeSeconds: pilot.challengeSeconds } };
+  checkTerms(input.terms);
 
   const { service } = deps;
   const contractor = (await demoKey("demoContractor")).address;
@@ -273,7 +292,18 @@ export async function createCaseEscrow(
     supplier ?? contractorPayee,
     contractorPayee,
   ];
-  const caseHash = sha(`bonawork:case:${report.id}:${report.commitment}`);
+  // The escrow's address comes from the funder and this fingerprint. After a
+  // cancelled funding the same funder must get a new address, so each further
+  // attempt is part of the fingerprint.
+  const cancelled = await deps.db
+    .select({ id: schema.cancelledEscrows.id })
+    .from(schema.cancelledEscrows)
+    .where(eq(schema.cancelledEscrows.reportId, report.id));
+  const caseHash = sha(
+    `bonawork:case:${report.id}:${report.commitment}${
+      cancelled.length > 0 ? `:attempt:${cancelled.length + 1}` : ""
+    }`,
+  );
   const [materials, completion] = input.terms.amounts;
   const termsHash = sha(
     JSON.stringify({
@@ -298,10 +328,13 @@ export async function createCaseEscrow(
       sha(`milestone:${report.id}:materials on site`),
       sha(`milestone:${report.id}:work finished`),
     ],
-    fundingDeadline: start + BigInt(DAY),
-    verificationDeadlines: [start + BigInt(14 * DAY), start + BigInt(28 * DAY)],
+    fundingDeadline: start + BigInt(pilot.fundingSeconds),
+    verificationDeadlines: [
+      start + BigInt(pilot.fundingSeconds + days.check1Days * DAY),
+      start + BigInt(pilot.fundingSeconds + days.check2Days * DAY),
+    ],
     challengeSeconds: input.terms.challengeSeconds,
-    disputeSeconds: 3 * DAY,
+    disputeSeconds: sample ? 3 * DAY : pilot.disputeSeconds,
     payees: [address(payees[0].address), address(payees[1].address)],
   });
 
@@ -753,6 +786,17 @@ export async function refundCaseTranche(
   const { row } = await requireEscrowCase(deps.db, input.reportIdOrReference);
   const sent = await deps.service.refundExpired(address(row.escrowAddress), input.index);
   await recordTx(deps.db, row.id, "refund", sent, input.index);
+  // An objection nobody decided in time ends here, by the program's own rule.
+  await deps.db
+    .update(schema.repairDisputes)
+    .set({ status: "timed_out", decidedAt: nowIso() })
+    .where(
+      and(
+        eq(schema.repairDisputes.reportId, row.reportId),
+        eq(schema.repairDisputes.index, input.index),
+        eq(schema.repairDisputes.status, "open"),
+      ),
+    );
   return sent;
 }
 
@@ -876,6 +920,8 @@ export type PublicEscrowTranche = {
   verifiedAt: string;
   challengeUntil: string;
   verificationDeadline: string;
+  /** Unix seconds the school objected, or "0". */
+  disputedAt: string;
   settledAt: string;
 };
 
@@ -899,6 +945,10 @@ export type PublicEscrow = {
   /** True for an escrow made before per-tranche payees; this client cannot read it. */
   legacy: boolean;
   funded: boolean | null;
+  /** Unix seconds. After it, funding that was never completed can be cancelled. */
+  fundingDeadline: string | null;
+  /** How long an objection may stay undecided before the check is refunded. */
+  disputeSeconds: number | null;
   cancelled: boolean | null;
   tranches: PublicEscrowTranche[] | null;
   transactions: Array<EscrowTxRecord & { url: string }>;
@@ -960,6 +1010,8 @@ export function publicEscrowView(
     surplusLabel: surplus === null ? null : formatRand(surplus),
     legacy: row.layout < 2,
     funded: onChain ? onChain.account.funded : null,
+    fundingDeadline: onChain ? onChain.account.fundingDeadline.toString() : null,
+    disputeSeconds: onChain ? Number(onChain.account.disputeSeconds) : null,
     cancelled: onChain ? onChain.account.cancelled : null,
     tranches: onChain
       ? onChain.tranches.map((t) => ({
@@ -974,6 +1026,7 @@ export function publicEscrowView(
           verifiedAt: t.account.verifiedAt.toString(),
           challengeUntil: t.account.challengeUntil.toString(),
           verificationDeadline: t.account.verificationDeadline.toString(),
+          disputedAt: t.account.disputedAt.toString(),
           settledAt: t.account.settledAt.toString(),
         }))
       : null,

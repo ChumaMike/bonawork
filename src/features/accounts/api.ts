@@ -71,7 +71,7 @@ export type OperatorRepair = MyRepair & {
 
 export type OperatorBoard = {
   repairs: OperatorRepair[];
-  reviewers: { id: string; displayName: string; school: string | null }[];
+  reviewers: { id: string; displayName: string; email: string; school: string | null }[];
 };
 
 const token = (value: string) => encodeURIComponent(value);

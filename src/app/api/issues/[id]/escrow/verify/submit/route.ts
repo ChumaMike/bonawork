@@ -6,6 +6,7 @@ import {
   escrowRoute,
   getReviewerSigner,
   requireCaseParty,
+  requireNotRejected,
   requireSchoolSaidFinished,
   signAndSubmitCaseVerify,
   syncCaseStatusAfterVerify,
@@ -49,6 +50,7 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
     reportIdOrReference: id,
     index: body.index,
   });
+  await requireNotRejected(scope.ctx.db, { reportIdOrReference: id, index: body.index });
   const escrow = await escrowDeps();
   const sent = await signAndSubmitCaseVerify(escrow, {
     reportIdOrReference: id,

@@ -26,15 +26,21 @@ database tests time out.
 
 ## 2. `pnpm e2e:pilot`
 
-Two journeys against a local production build on an empty database, with the
-Solana devnet test keys. Each takes about three minutes, because each release
-waits out the one-minute challenge window on devnet.
+Three journeys against a local production build on an empty database, with
+the Solana devnet test keys. Each takes three to five minutes, because each
+release waits out a one-minute waiting time on devnet. They share one database
+and one operator account (`e2e/pilot/people.ts`).
 
 - `e2e/pilot/real-repair.spec.ts`: first operator, new school, four invited
   accounts, money locked, reviewer assigned by the operator, both checks signed
   and released, ending "independently verified". It also checks the refusals
   on the way (wrong role, signed out, unassigned reviewer, changed prices,
   Check 2 before the school confirms).
+- `e2e/pilot/exceptions.spec.ts`: funding that is started and never completed
+  is cancelled and another funder steps in; the reviewer does not approve a
+  check and the contractor asks again; the school objects to a signed check in
+  the browser and the operator sends it back; the school objects to Check 2 and
+  the operator, in the browser, returns its money to the funder.
 - `e2e/pilot/walk-through.spec.ts`: the walk-through on a sample school, end
   to end, switching between the test people.
 
@@ -45,6 +51,7 @@ pnpm build
 # In one terminal: a new empty database, the devnet keys, and a CRON_SECRET.
 PGLITE_DATA_DIR=<new empty folder> AUTH_SECRET=<32+ random characters> \
 CRON_SECRET=<any random value> BONAWORK_ADMIN_KEY=... (and the other keys) \
+BONAWORK_PILOT_CHALLENGE_SECONDS=60 BONAWORK_FUNDING_SECONDS=60 \
 npx next start -p 3000
 # In another:
 PILOT_CRON_SECRET=<the same CRON_SECRET> pnpm e2e:pilot
@@ -54,6 +61,8 @@ Rules for this test:
 
 - It refuses any address that is not `localhost`.
 - It needs a new database each time (the first-operator route works once).
+- The server must run with the two short times above. With the pilot's real
+  times (48 hours, one day) a release or a cancellation cannot be waited for.
 - It uses devnet test rand only. Nothing in it is real money.
 - It goes through the application's routes only. It never edits the database
   or clears the ledger queue to get a step to pass.

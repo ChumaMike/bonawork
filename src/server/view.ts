@@ -296,7 +296,10 @@ export function toSummary(bundle: IssueBundle, viewerId: string | null): IssueSu
     category: toIssueCategory(report.category),
     title: report.title,
     location: report.location,
-    status: ISSUE_STATUS_FOR[report.status] as IssueStatus,
+    // An open objection, or one that ended in a refund, shows as disputed.
+    status: (bundle.disputed
+      ? "disputed"
+      : ISSUE_STATUS_FOR[report.status]) as IssueStatus,
     createdAt: report.createdAt,
     updatedAt: report.updatedAt,
     endorsements: report.endorsementCount,

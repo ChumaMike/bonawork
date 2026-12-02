@@ -5,6 +5,8 @@
  */
 export * from "./budget";
 export * from "./cases";
+export * from "./exceptions";
+export * from "./timings";
 export * from "./parties";
 export * from "./reviewer-signer";
 export { escrowDeps, escrowErrorResponse, escrowRoute } from "./http";
