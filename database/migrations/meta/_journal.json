@@ -71,6 +71,13 @@
       "when": 1796199328448,
       "tag": "0009_lean_angel",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796201124057,
+      "tag": "0010_nostalgic_kylun",
+      "breakpoints": true
     }
   ]
 }

@@ -186,5 +186,15 @@ export const migrations: BundledMigration[] = [
     "statements": [
       "CREATE TABLE \"paid_calls\" (\n\t\"day\" text NOT NULL,\n\t\"bucket\" text NOT NULL,\n\t\"count\" integer DEFAULT 0 NOT NULL,\n\tCONSTRAINT \"paid_calls_day_bucket_pk\" PRIMARY KEY(\"day\",\"bucket\")\n);"
     ]
+  },
+  {
+    "tag": "0010_nostalgic_kylun",
+    "when": 1796201124057,
+    "hash": "a926d61074d5595f9d1b90ee167a710c75b93f0860dbd1cf03b8b463f65038ed",
+    "statements": [
+      "ALTER TABLE \"evidence_commitments\" ADD COLUMN \"document\" text;",
+      "ALTER TABLE \"evidence_commitments\" ADD COLUMN \"milestone\" integer;",
+      "ALTER TABLE \"evidence_commitments\" ADD COLUMN \"replaces_id\" uuid;"
+    ]
   }
 ];

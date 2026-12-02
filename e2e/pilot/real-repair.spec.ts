@@ -16,7 +16,46 @@ import {
   type APIResponse,
 } from "@playwright/test";
 
+import { deflateSync } from "node:zlib";
+
 const SECRET = process.env.PILOT_CRON_SECRET;
+
+/** A real, tiny PNG of one colour, so each test photo has its own fingerprint. */
+function pngOf(red: number, green: number, blue: number): Buffer {
+  const table = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (bytes: Buffer) => {
+    let c = 0xffffffff;
+    for (const byte of bytes) c = table[(c ^ byte) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, body: Buffer) => {
+    const head = Buffer.concat([Buffer.from(type, "ascii"), body]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(body.length);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(head));
+    return Buffer.concat([length, head, sum]);
+  };
+  const size = 8;
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([
+    Buffer.from([0]),
+    Buffer.from(Array(size).fill([red, green, blue]).flat()),
+  ]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.concat(Array(size).fill(row)))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
 const PASSWORD = `pilot-${Math.random().toString(36).slice(2)}-${Date.now()}`;
 const RUN = Date.now().toString(36);
 const mail = (who: string) => `${who}-${RUN}@pilot-journey.test`;
@@ -291,6 +330,121 @@ test("a real repair, from the first operator to independently verified", async (
     stage: "needs_check",
     yourMove: true,
   });
+
+  // ---- Evidence, in the browser ---------------------------------------------
+  const shots = process.env.PILOT_SHOTS_DIR;
+  const repairPage = `/issues/${repair.id}/escrow`;
+  // The contractor, on a phone: one photo sent normally, one through a dropped connection.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 360, height: 780 },
+      storageState: await contractor.storageState(),
+    });
+    const page = await context.newPage();
+    await page.goto(repairPage);
+    const section = page.getByRole("region", { name: "Photos and documents" });
+    await expect(section).toBeVisible();
+    await section.getByLabel("What are you adding?").selectOption({
+      label: "Delivery evidence for Check 1",
+    });
+    const picker = section.locator('input[type="file"][multiple]');
+    await picker.setInputFiles({
+      name: "pipe-delivered.png",
+      mimeType: "image/png",
+      buffer: pngOf(180, 120, 60),
+    });
+    await expect(section.getByText("File 1: Delivery evidence")).toBeVisible();
+    await expect(section.getByText(/Added by you on/)).toBeVisible();
+
+    // The connection drops on the first try; the page tries again by itself.
+    let dropped = 0;
+    await page.route("**/case-evidence", async (route) => {
+      if (route.request().method() === "POST" && dropped === 0) {
+        dropped += 1;
+        await route.abort("internetdisconnected");
+      } else {
+        await route.continue();
+      }
+    });
+    await picker.setInputFiles({
+      name: "pipe-stacked.png",
+      mimeType: "image/png",
+      buffer: pngOf(60, 120, 180),
+    });
+    await expect(
+      section.getByText("The connection dropped. Trying again shortly…"),
+    ).toBeVisible();
+    await expect(section.getByText("File 2: Delivery evidence")).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(dropped).toBe(1);
+    // Nothing doubled up.
+    await expect(section.getByText(/^File \d+: Delivery evidence$/)).toHaveCount(2);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      "no sideways scroll on the repair page at 360px",
+    ).toBe(true);
+    if (shots) await section.screenshot({ path: `${shots}/evidence-contractor-360.png` });
+    await context.close();
+  }
+  // The reviewer, on another device: sees the contractor's photos, adds their own.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      storageState: await reviewer.storageState(),
+    });
+    const page = await context.newPage();
+    await page.goto(repairPage);
+    const section = page.getByRole("region", { name: "Photos and documents" });
+    await expect(section.getByText("File 1: Delivery evidence")).toBeVisible();
+    await expect(section.getByText(/Added by Contractor /).first()).toBeVisible();
+    // The private photo itself loads for the reviewer (it is lazy, so bring it into view).
+    const thumb = section.locator("img").first();
+    await thumb.scrollIntoViewIfNeeded();
+    await expect
+      .poll(
+        () =>
+          thumb.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+        {
+          timeout: 20_000,
+        },
+      )
+      .toBe(true);
+    // The reviewer can only add inspection evidence.
+    await expect(section.getByLabel("What are you adding?").locator("option")).toHaveText(
+      ["Inspection evidence for Check 1", "Inspection evidence for Check 2"],
+    );
+    await section.locator('input[type="file"][multiple]').setInputFiles({
+      name: "site-visit.png",
+      mimeType: "image/png",
+      buffer: pngOf(40, 160, 90),
+    });
+    await expect(section.getByText("File 3: Inspection evidence")).toBeVisible();
+    if (shots) await section.screenshot({ path: `${shots}/evidence-reviewer-1280.png` });
+    await context.close();
+  }
+  // Signed out, the page shows no files and the files cannot be fetched.
+  {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(repairPage);
+    await expect(page.getByRole("heading", { name: "Repair money" })).toBeVisible();
+    await expect(page.getByText("Photos and documents")).toHaveCount(0);
+    await context.close();
+    const files = await data<{ items: { id: string }[] }>(
+      await admin.get(at("/case-evidence")),
+      "school reads the files",
+    );
+    expect(files.items).toHaveLength(3);
+    expect(
+      await status(await anonymous.get(`/api/evidence/${files.items[0].id}/file`)),
+    ).toBe(401);
+    expect(
+      await status(await funder.get(`/api/evidence/${files.items[0].id}/file`)),
+    ).toBe(200);
+  }
 
   await signCheck(0);
   await release(0);

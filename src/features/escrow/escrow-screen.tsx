@@ -19,6 +19,7 @@ import { useAudience } from "@/data/audience";
 import { useQuery } from "@/data/use-query";
 import { solanaAddressUrl } from "@/lib/solana-explorer";
 import { PollarFund, type PollarFunded } from "@/features/agent/pollar-fund";
+import { CaseEvidence } from "@/features/evidence/case-evidence";
 import { RepairScout, type ConfirmedBudget } from "@/features/agent/repair-scout";
 import { ReadAloud } from "@/features/agent/voice";
 import { WhereMoney } from "@/features/agent/where-money";
@@ -928,6 +929,7 @@ export function EscrowScreen() {
           reloadBudget={budget.reload}
           issueText={issue.data ? `${issue.data.title}. ${issue.data.description}` : ""}
         />
+        <CaseEvidence repairId={issueId} />
       </Container>
     </>
   );

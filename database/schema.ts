@@ -189,6 +189,18 @@ export const caseEvents = pgTable(
 
 /* --------------------------------- Evidence -------------------------------- */
 
+/** What a file is on a repair. */
+export const EVIDENCE_DOCUMENTS = [
+  "problem",
+  "quotation",
+  "delivery",
+  "progress",
+  "completion",
+  "inspection",
+  "payment_document",
+] as const;
+export type EvidenceDocument = (typeof EVIDENCE_DOCUMENTS)[number];
+
 export const evidenceCommitments = pgTable(
   "evidence_commitments",
   {
@@ -203,6 +215,12 @@ export const evidenceCommitments = pgTable(
     kind: text("kind").notNull().$type<EvidenceKind>(),
     /** Frontend purpose (problem, progress, repair_claim, review). */
     purpose: text("purpose").notNull(),
+    /** What the file is on a repair. Null on files added before repairs had documents. */
+    document: text("document").$type<EvidenceDocument>(),
+    /** The check it belongs to: 0 (materials on site) or 1 (work done). Null = the whole job. */
+    milestone: integer("milestone"),
+    /** The earlier file this one corrects. The earlier file is kept. */
+    replacesId: uuid("replaces_id"),
     sizeBytes: integer("size_bytes").notNull(),
     mediaType: text("media_type").notNull(),
     uploadedBy: uuid("uploaded_by").references(() => users.id),
