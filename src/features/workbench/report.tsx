@@ -211,13 +211,13 @@ function AfterRail() {
                 i === 0 ? "bg-brand" : "border-4 border-line-strong bg-surface",
               )}
             />
-            <span className="text-[0.95rem] leading-snug">
+            <span className="text-sm leading-snug">
               <strong className="font-semibold">{bold}</strong> {rest}
             </span>
           </li>
         ))}
       </ol>
-      <div className="rounded-[14px] bg-accent-soft px-4 py-3.5 text-sm leading-normal text-accent-strong">
+      <div className="rounded-xl bg-accent-soft px-4 py-3.5 text-sm leading-normal text-accent-strong">
         <strong className="font-semibold">Why you don&apos;t name a price.</strong> The
         school reports the problem, not the cost. A price comes from the quote and the
         supplier&apos;s receipt, and is public once a funder locks the money. That way
@@ -239,7 +239,7 @@ function Frame({ school, children }: { school: string; children: ReactNode }) {
           sizes="100vw"
           className="absolute inset-0 h-full w-full"
         />
-        <div className="absolute bottom-4 left-4 rounded-[14px] bg-ink px-4 py-3 text-on-brand sm:left-6">
+        <div className="absolute bottom-4 left-4 rounded-xl bg-ink px-4 py-3 text-on-brand sm:left-6">
           <span className="text-xl font-bold tracking-[-0.03em] sm:text-2xl">
             {school}
           </span>
@@ -350,7 +350,7 @@ function SchoolReport() {
 
   return (
     <Frame school={DEMO_SCHOOL.name}>
-      <h1 className="text-[2rem] font-semibold tracking-[-0.035em] sm:text-[2.1rem]">
+      <h1 className="text-3xl font-semibold tracking-[-0.035em] sm:text-3xl">
         What is broken?
       </h1>
       <div className="flex flex-col gap-2">
@@ -364,7 +364,7 @@ function SchoolReport() {
               sizes="240px"
               className="h-32 w-full rounded-xl sm:h-36"
             />
-            <figcaption className="text-[0.8rem] text-muted">
+            <figcaption className="text-xs text-muted">
               From the parent&apos;s report
               <span className="block text-faint">Example photo</span>
             </figcaption>
@@ -450,7 +450,7 @@ function CommunityReport() {
 
   return (
     <Frame school={school?.name ?? "Report a problem"}>
-      <h1 className="text-[2rem] font-semibold tracking-[-0.035em] sm:text-[2.1rem]">
+      <h1 className="text-3xl font-semibold tracking-[-0.035em] sm:text-3xl">
         What is broken?
       </h1>
       <label className="flex flex-col gap-2 font-semibold">

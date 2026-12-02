@@ -82,3 +82,11 @@ dynamic pages in a loop.
 The older browser suite (fixtures, `pnpm dev`). It was written before the
 28 November redesign and most of it fails for that reason. It is kept until
 each journey in it has been rewritten against the current screens or retired.
+
+## Checking the widths
+
+`e2e/pilot/widths.spec.ts` opens the operator's pages, `/account` and
+`/notifications` at 320, 360, 390, 768, 1024, 1280 and 1440 px and checks three
+things at each: nothing scrolls sideways, exactly one of the rail and the bar
+shows, and no link or button is shorter than 40 px. It runs with the other
+journeys and needs no Solana step.

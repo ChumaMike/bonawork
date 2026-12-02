@@ -62,11 +62,17 @@ test("organisations, approval and signing out everywhere", async ({
       storageState: await operator.storageState(),
     });
     const page = await ctx.newPage();
-    await page.goto("/operator");
-    // A real account has its own links in the header.
-    await expect(
-      page.getByRole("link", { name: "Account", exact: true }).first(),
-    ).toBeVisible();
+    await page.goto("/operator/places");
+    // The operator's four places are in the rail.
+    await expect(page.getByTestId("work-rail").getByRole("link")).toHaveText([
+      /^Repairs/,
+      /^People/,
+      "Schools and organisations",
+      "Activity",
+      /^Notifications/,
+      "Ask Bona AI",
+      "Account",
+    ]);
 
     const orgs = page.getByRole("region", { name: "Organisations" });
     await orgs.getByLabel("Kind").selectOption({ label: "Funder" });
@@ -79,6 +85,13 @@ test("organisations, approval and signing out everywhere", async ({
     await orgs.getByRole("button", { name: "Add organisation" }).click();
     await expect(orgs.getByRole("alert")).toContainText("already has that name");
 
+    if (shots) {
+      await page.screenshot({
+        path: `${shots}/operator-places-1280.png`,
+        fullPage: true,
+      });
+    }
+    await page.goto("/operator/people");
     const invite = page.getByRole("region", { name: "Invite someone" });
     await invite.getByLabel("They will be a").selectOption({ label: "Funder" });
     await invite
@@ -90,8 +103,7 @@ test("organisations, approval and signing out everywhere", async ({
       await invite.getByTestId("one-time-link").locator("p.font-mono").innerText()
     ).trim();
     expect(adminLink).toContain("/invite/");
-    if (shots)
-      await orgs.screenshot({ path: `${shots}/operator-organisations-1280.png` });
+    if (shots) await page.screenshot({ path: `${shots}/operator-people-1280.png` });
     await ctx.close();
   }
   const orgAdmin = await accept(adminLink, "Fikile Admin", team.mail("orgadmin"));
@@ -164,7 +176,11 @@ test("organisations, approval and signing out everywhere", async ({
       storageState: await operator.storageState(),
     });
     const page = await ctx.newPage();
-    await page.goto("/operator");
+    await page.goto("/operator/people");
+    // The rail counts the account that is waiting.
+    await expect(
+      page.getByTestId("work-rail").getByRole("link", { name: /^People/ }),
+    ).toContainText("waiting");
     const row = page
       .getByTestId("account-list")
       .getByRole("listitem")
@@ -174,6 +190,7 @@ test("organisations, approval and signing out everywhere", async ({
     await row.getByRole("button", { name: "Approve" }).click();
     await expect(row).not.toContainText("Waiting for your approval");
     await expect(row.getByRole("button", { name: "Approve" })).toHaveCount(0);
+    await page.goto("/operator/activity");
     const activity = page.getByTestId("activity-list");
     await expect(activity).toContainText("Account approved");
     await expect(activity).toContainText("Organisation added");

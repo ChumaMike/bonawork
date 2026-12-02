@@ -104,10 +104,10 @@ function SchoolBenchView({
         />
         <div className="absolute inset-x-4 bottom-4 flex flex-wrap items-end justify-between gap-3 sm:inset-x-6 sm:bottom-6">
           <div className="flex max-w-xl flex-col gap-1.5 rounded-2xl bg-ink px-5 py-4 text-on-brand">
-            <h1 className="text-[1.75rem] leading-none font-bold tracking-[-0.04em] sm:text-4xl">
+            <h1 className="text-2xl leading-none font-bold tracking-[-0.04em] sm:text-4xl">
               {DEMO_SCHOOL.name}
             </h1>
-            <span className="text-[0.95rem] text-sun">
+            <span className="text-sm text-sun">
               {DEMO_SCHOOL.town}. {DEMO_SCHOOL.learners} learners.
             </span>
           </div>
@@ -200,10 +200,7 @@ function Count({
   return (
     <span className="rounded-xl bg-surface px-3.5 py-2.5 text-sm">
       <strong
-        className={cn(
-          "block text-[1.375rem] tracking-[-0.02em]",
-          green && "text-st-verified",
-        )}
+        className={cn("block text-xl tracking-[-0.02em]", green && "text-st-verified")}
       >
         {n}
       </strong>
@@ -301,7 +298,7 @@ function FunderBenchView({
                   aria-pressed={filter === f.id}
                   onClick={() => setFilter(f.id)}
                   className={cn(
-                    "flex min-h-9 items-center rounded-full px-3 text-[0.8rem]",
+                    "flex min-h-9 items-center rounded-full px-3 text-xs",
                     filter === f.id
                       ? "bg-ink font-semibold text-on-brand"
                       : "border border-line-strong",
@@ -387,7 +384,7 @@ function FunderBenchView({
                 alt="The toilet block at Thandolwethu Primary"
                 shape="free"
                 sizes="(min-width: 1024px) 300px, 100vw"
-                className="h-48 w-full rounded-[14px] sm:w-[300px]"
+                className="h-48 w-full rounded-xl sm:w-[300px]"
               />
               <FunderLock demo={demo} step={step} />
             </>
@@ -407,7 +404,7 @@ function ExampleFund({ repair }: { repair: ExampleRepair }) {
         alt={repair.title}
         shape="free"
         sizes="(min-width: 1024px) 300px, 100vw"
-        className="h-48 w-full rounded-[14px] sm:w-[300px]"
+        className="h-48 w-full rounded-xl sm:w-[300px]"
       />
       <p className="text-sm text-muted">
         {repair.school} · {repair.learners} learners
@@ -418,7 +415,7 @@ function ExampleFund({ repair }: { repair: ExampleRepair }) {
         note={repair.story}
         payees={["the supplier", "the contractor"]}
       />
-      <div className="rounded-[14px] bg-brand-soft px-4 py-4 text-[0.95rem]">
+      <div className="rounded-xl bg-brand-soft px-4 py-4 text-sm">
         This is an example repair for the demo, so it cannot be locked here. Only the
         toilets case runs on Solana devnet.
       </div>

@@ -44,7 +44,7 @@ function GuardianResult({ prepared }: { prepared: PreparedVerify }) {
       {findings.length > 0 ? (
         <ul className="flex flex-col gap-1.5" data-testid="guardian-findings">
           {findings.map((f, i) => (
-            <li key={`${f.code}-${i}`} className="flex items-start gap-2 text-[0.95rem]">
+            <li key={`${f.code}-${i}`} className="flex items-start gap-2 text-sm">
               <Icon
                 name={f.severity === "error" ? "x" : "alert"}
                 className="mt-0.5 size-4 shrink-0"
@@ -65,7 +65,7 @@ function GuardianResult({ prepared }: { prepared: PreparedVerify }) {
         data-testid="guardian-description"
       >
         {prepared.description.map((line, i) => (
-          <li key={i} className="text-[0.95rem]">
+          <li key={i} className="text-sm">
             {line}
           </li>
         ))}

@@ -26,7 +26,7 @@ const POLLAR_ENABLED = Boolean(process.env.NEXT_PUBLIC_POLLAR_API_KEY);
 
 function Shared() {
   return (
-    <p className="text-[0.95rem] text-muted">
+    <p className="text-sm text-muted">
       You are watching a shared sample case, so the buttons are off. It moves as other
       people use it.
     </p>
@@ -139,7 +139,7 @@ function SchoolObjection({
         <div className="flex min-w-44 flex-col gap-1 rounded-2xl bg-accent-soft px-5 py-4">
           <span className="text-sm text-accent-strong">Time to object</span>
           <span
-            className="text-[3.25rem] leading-none font-bold tracking-[-0.04em] tabular-nums"
+            className="text-5xl leading-none font-bold tracking-[-0.04em] tabular-nums"
             data-testid="object-countdown"
           >
             {clock(left)}
@@ -287,12 +287,12 @@ export function FunderLock({ demo, step }: { demo: GuidedDemo; step: StepInfo })
               <FunderPollar demo={demo} total={total} split={[m, l]} />
             ) : null}
             <div className="flex flex-col gap-3 rounded-2xl border border-line p-5">
-              <h3 className="text-[1.1rem] font-semibold">
+              <h3 className="text-lg font-semibold">
                 {POLLAR_ENABLED
                   ? "Or use the funder's test key"
                   : "Lock it with the test key"}
               </h3>
-              <p className="text-[0.95rem] text-muted">
+              <p className="text-sm text-muted">
                 One step: a key held on our server for testing signs the lock.
               </p>
               <Button
@@ -392,8 +392,8 @@ function FunderPollar({
       className="flex flex-col gap-3 rounded-2xl border-2 border-brand bg-surface p-5"
       data-testid="funder-pollar"
     >
-      <h3 className="text-[1.2rem] font-semibold">Pay from your email wallet</h3>
-      <p className="text-[0.95rem] text-muted">
+      <h3 className="text-lg font-semibold">Pay from your email wallet</h3>
+      <p className="text-sm text-muted">
         Sign in with your email. Pollar makes your wallet and pays the network fee. Your
         rand goes in, is held on Solana, and leaves as a payment to the supplier and the
         plumber. You never handle crypto.
@@ -447,7 +447,7 @@ export function LockPanel({
             <br />
             <span className="text-muted">Goes to {payees[0]}</span>
           </span>
-          <strong className="text-[1.375rem]">{rand(split[0])}</strong>
+          <strong className="text-xl">{rand(split[0])}</strong>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b border-line py-4">
           <span className="leading-snug">
@@ -455,11 +455,11 @@ export function LockPanel({
             <br />
             <span className="text-muted">Goes to {payees[1]}</span>
           </span>
-          <strong className="text-[1.375rem]">{rand(split[1])}</strong>
+          <strong className="text-xl">{rand(split[1])}</strong>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 py-4">
           <span className="text-muted">Prices were checked against local shops.</span>
-          <strong className="text-[1.375rem]">{rand(split[0] + split[1])}</strong>
+          <strong className="text-xl">{rand(split[0] + split[1])}</strong>
         </div>
       </div>
     </>
@@ -518,7 +518,7 @@ function Claim({ demo, index }: { demo: GuidedDemo; index: 0 | 1 }) {
         </div>
       </div>
       {first ? (
-        <div className="flex flex-wrap items-center gap-4 rounded-[14px] border border-line bg-surface px-4 py-4">
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-surface px-4 py-4">
           <span className="min-w-0 flex-[1_1_260px] leading-snug">
             <strong className="font-semibold">Materials, as quoted</strong>
             <br />
@@ -537,7 +537,7 @@ function Claim({ demo, index }: { demo: GuidedDemo; index: 0 | 1 }) {
         value={note}
         onChange={(e) => setNote(e.target.value)}
       />
-      <div className="rounded-[14px] bg-brand-soft px-4 py-4 text-[0.95rem] leading-normal">
+      <div className="rounded-xl bg-brand-soft px-4 py-4 text-sm leading-normal">
         {first
           ? `The ${rand(m)} goes to the supplier, not to you. Your ${rand(l)} comes at Check 2, when the toilets work and the school agrees.`
           : `This ${rand(l)} is yours, for the labour. It is released after Sipho signs and a short wait.`}

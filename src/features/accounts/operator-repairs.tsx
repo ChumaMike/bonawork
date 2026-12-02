@@ -17,6 +17,7 @@ const messageOf = (error: unknown) =>
 export function OperatorRepairs() {
   const [board, setBoard] = useState<OperatorBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -36,21 +37,14 @@ export function OperatorRepairs() {
   const waiting = board?.repairs.filter((r) => r.needsReviewer).length ?? 0;
   const objections = board?.repairs.filter((r) => r.stage === "disputed").length ?? 0;
 
+  const needsYou = (r: OperatorRepair) => r.needsReviewer || r.stage === "disputed";
+  const urgent = board?.repairs.filter(needsYou) ?? [];
+  const shown = all ? (board?.repairs ?? []) : urgent;
+  const tab = (on: boolean) =>
+    `min-h-11 border-b-2 px-1 font-semibold ${on ? "border-ink text-ink" : "border-transparent text-muted"}`;
+
   return (
-    <section aria-labelledby="repairs-title" className="flex flex-col gap-4">
-      <h2 id="repairs-title" className="text-[1.5rem] font-semibold tracking-[-0.02em]">
-        Repairs
-      </h2>
-      <p className="max-w-[680px] text-muted">
-        You assign the reviewer for each repair. A reviewer attached to the repair&apos;s
-        school cannot be chosen.
-        {waiting > 0
-          ? ` ${waiting} ${waiting === 1 ? "repair needs" : "repairs need"} a reviewer.`
-          : ""}
-        {objections > 0
-          ? ` ${objections} ${objections === 1 ? "objection needs" : "objections need"} your decision.`
-          : ""}
-      </p>
+    <section aria-label="Repairs" className="flex flex-col gap-4">
       {error ? (
         <p role="alert" className="font-medium text-danger">
           {error}
@@ -62,21 +56,59 @@ export function OperatorRepairs() {
             Loading…
           </p>
         )
-      ) : board.repairs.length === 0 ? (
-        <p className="text-muted">
-          No repairs yet. They appear here once a school opens one.
-        </p>
       ) : (
-        <ul className="border-t border-line" data-testid="operator-repairs">
-          {board.repairs.map((repair) => (
-            <RepairRow
-              key={repair.id}
-              repair={repair}
-              reviewers={board.reviewers}
-              onChange={setBoard}
-            />
-          ))}
-        </ul>
+        <>
+          <div
+            className="flex gap-6 border-b border-line"
+            role="group"
+            aria-label="Which repairs"
+          >
+            <button
+              type="button"
+              aria-pressed={!all}
+              className={tab(!all)}
+              onClick={() => setAll(false)}
+            >
+              Needs you ({urgent.length})
+            </button>
+            <button
+              type="button"
+              aria-pressed={all}
+              className={tab(all)}
+              onClick={() => setAll(true)}
+            >
+              All ({board.repairs.length})
+            </button>
+          </div>
+          {waiting > 0 || objections > 0 ? (
+            <p className="text-muted">
+              {objections > 0
+                ? `${objections} ${objections === 1 ? "objection needs" : "objections need"} your decision. `
+                : ""}
+              {waiting > 0
+                ? `${waiting} ${waiting === 1 ? "repair needs" : "repairs need"} a reviewer.`
+                : ""}
+            </p>
+          ) : null}
+          {shown.length === 0 ? (
+            <p className="text-muted">
+              {board.repairs.length === 0
+                ? "No repairs yet. They appear here once a school opens one."
+                : "Nothing is waiting for you. Every repair has a reviewer and no objection is open."}
+            </p>
+          ) : (
+            <ul className="border-t border-line" data-testid="operator-repairs">
+              {shown.map((repair) => (
+                <RepairRow
+                  key={repair.id}
+                  repair={repair}
+                  reviewers={board.reviewers}
+                  onChange={setBoard}
+                />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   );

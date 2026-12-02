@@ -86,7 +86,7 @@ export function ActionError({
 export function Sending({ label }: { label: string | null }) {
   if (!label) return null;
   return (
-    <p className="flex items-center gap-2 text-[0.95rem] font-medium" role="status">
+    <p className="flex items-center gap-2 text-sm font-medium" role="status">
       <Icon name="loader" className="size-4 animate-spin" />
       {label}
     </p>
@@ -96,7 +96,7 @@ export function Sending({ label }: { label: string | null }) {
 export function SentLine({ sent }: { sent: Sent }) {
   if (!sent) return null;
   return (
-    <p className="flex flex-wrap items-center gap-x-2 text-[0.95rem]" role="status">
+    <p className="flex flex-wrap items-center gap-x-2 text-sm" role="status">
       <Icon name="check" className="size-4 text-st-verified" />
       {sent.label}
       <a
@@ -200,7 +200,7 @@ export function StepAction({
     case "fund":
       return (
         <>
-          <p className="text-[0.95rem]">
+          <p className="text-sm">
             {rand(materials)} is set aside for the materials and goes to the supplier
             after Check 1. {rand(labour)} is for the plumber&apos;s work and goes to the
             contractor after Check 2. Who gets each part is fixed now and cannot be
@@ -367,7 +367,7 @@ export function StepAction({
               <p className="font-medium">
                 Refused by the program on Solana. That is the rule working.
               </p>
-              <p className="text-[0.95rem]">{action.error.message}</p>
+              <p className="text-sm">{action.error.message}</p>
               <p className="font-mono text-xs text-muted">
                 Program said: ChallengeWindowActive
               </p>
@@ -385,7 +385,7 @@ export function StepAction({
       const release = lastTx(demo.escrow, "release", 0);
       return (
         <>
-          <ul className="flex flex-col gap-2 text-[0.95rem]">
+          <ul className="flex flex-col gap-2 text-sm">
             <ProofRow
               tx={lastTx(demo.escrow, "activate")}
               text={`${rand(materials + labour)} held`}
@@ -413,7 +413,7 @@ export function StepAction({
             </ButtonLink>
           ) : null}
           <div className="flex flex-col gap-2 border-t border-line pt-4">
-            <p className="text-[0.95rem]">
+            <p className="text-sm">
               <span className="font-semibold">Check 2 works the same way.</span> The
               contractor asks, the school says the repair is finished, the reviewer checks
               the work, and after 60 seconds the last {rand(labour)} goes to the
@@ -434,7 +434,7 @@ export function StepAction({
     case "done":
       return (
         <>
-          <ul className="flex flex-col gap-2 text-[0.95rem]">
+          <ul className="flex flex-col gap-2 text-sm">
             <ProofRow
               tx={lastTx(demo.escrow, "release", 0)}
               text={`${rand(materials)} released to the supplier`}
@@ -493,7 +493,7 @@ export function ScopeStep({ demo }: { demo: GuidedDemo }) {
 
   return (
     <>
-      <table className="w-full text-left text-[0.95rem]">
+      <table className="w-full text-left text-sm">
         <caption className="sr-only">The job, line by line, with the price check</caption>
         <thead className="text-xs tracking-[0.08em] text-muted uppercase">
           <tr>

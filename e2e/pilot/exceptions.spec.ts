@@ -179,7 +179,9 @@ test("a repair that does not go to plan", async ({ baseURL, browser }) => {
       .getByLabel("What is wrong?")
       .fill("Half of the pipes delivered are cracked.");
     await form.getByRole("button", { name: "Object to Check 1" }).click();
-    const history = page.getByTestId("exception-history");
+    const history = page
+      .getByTestId("exceptions-check-1")
+      .getByTestId("exception-history");
     await expect(history).toContainText("The school objected to Check 1", {
       timeout: 60_000,
     });
@@ -288,19 +290,23 @@ test("a repair that does not go to plan", async ({ baseURL, browser }) => {
     const form = page.getByTestId("decide-form");
     await expect(form).toBeVisible();
     await expect(form).toContainText("You cannot release money from here.");
-    await expect(page.getByTestId("exception-history")).toContainText(
-      "The drain blocked again the next morning.",
+    const said = page.getByTestId("exceptions-check-2").getByTestId("exception-history");
+    await expect(said).toContainText("The drain blocked again the next morning.");
+    // The earlier objection sits with the check it was about.
+    await page.getByTestId("step-check-1").locator("summary").click();
+    await expect(page.getByTestId("exceptions-check-1")).toContainText(
+      "Decided: sent back to the reviewer for a fresh look.",
     );
     if (shots) {
       await page
-        .getByTestId("repair-exceptions")
+        .getByTestId("step-check-2")
         .screenshot({ path: `${shots}/decide-operator-1280.png` });
     }
     await form
       .getByLabel("The reason for your decision")
       .fill("A second visit confirmed the drain is still blocked.");
     await form.getByRole("button", { name: "Refund this check to the funder" }).click();
-    await expect(page.getByTestId("exception-history")).toContainText(
+    await expect(said).toContainText(
       "Decided: this check's money went back to the funder.",
       { timeout: 90_000 },
     );

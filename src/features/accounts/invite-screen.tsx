@@ -81,8 +81,8 @@ export function InviteScreen() {
 function Closed({ title, text }: { title: string; text: string }) {
   return (
     <>
-      <h1 className="text-[2rem] leading-tight font-bold tracking-[-0.04em]">{title}</h1>
-      <p className="text-[1.05rem] leading-relaxed text-muted">{text}</p>
+      <h1 className="text-3xl leading-tight font-bold tracking-[-0.04em]">{title}</h1>
+      <p className="text-base leading-relaxed text-muted">{text}</p>
       <ButtonLink href="/sign-in" variant="secondary" className="self-start">
         Go to sign in
       </ButtonLink>
@@ -133,10 +133,10 @@ function Accept({
   return (
     <>
       <header className="flex flex-col gap-3">
-        <h1 className="text-[2.1rem] leading-none font-bold tracking-[-0.045em] sm:text-[2.6rem]">
+        <h1 className="text-3xl leading-none font-bold tracking-[-0.045em] sm:text-4xl">
           Make your BonaWork account
         </h1>
-        <p className="text-[1.05rem] leading-relaxed text-muted">
+        <p className="text-base leading-relaxed text-muted">
           You were invited as{" "}
           <strong className="font-semibold text-ink">
             {invite.operator ? "an operator" : ROLE_AS[invite.role]}
@@ -157,7 +157,7 @@ function Accept({
       <form
         onSubmit={submit}
         noValidate
-        className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-6"
+        className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6"
       >
         <label className="flex flex-col gap-1.5 font-medium">
           Full name

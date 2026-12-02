@@ -79,7 +79,7 @@ export function RailRow({
       {done ? (
         <span
           aria-hidden="true"
-          className="flex size-14 items-center justify-center rounded-[10px] bg-st-verified-soft text-xl font-bold text-st-verified"
+          className="flex size-14 items-center justify-center rounded-xl bg-st-verified-soft text-xl font-bold text-st-verified"
         >
           ✓
         </span>
@@ -89,14 +89,14 @@ export function RailRow({
           alt=""
           shape="free"
           sizes="56px"
-          className="size-14 rounded-[10px]"
+          className="size-14 rounded-xl"
         />
       ) : (
-        <span aria-hidden="true" className="size-14 rounded-[10px] bg-sunken" />
+        <span aria-hidden="true" className="size-14 rounded-xl bg-sunken" />
       )}
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[0.95rem] leading-snug font-semibold">{title}</span>
-        {sub ? <span className="text-[0.8rem] text-muted">{sub}</span> : null}
+        <span className="text-sm leading-snug font-semibold">{title}</span>
+        {sub ? <span className="text-xs text-muted">{sub}</span> : null}
         {tag ? (
           <span
             className={cn(
@@ -108,13 +108,11 @@ export function RailRow({
           </span>
         ) : null}
         {status ? (
-          <span className={cn("text-[0.8rem]", TONE_TEXT[status.tone])}>
-            {status.text}
-          </span>
+          <span className={cn("text-xs", TONE_TEXT[status.tone])}>{status.text}</span>
         ) : null}
       </span>
       {amount ? (
-        <strong className="text-[0.95rem] whitespace-nowrap">{amount}</strong>
+        <strong className="text-sm whitespace-nowrap">{amount}</strong>
       ) : (
         <span />
       )}
@@ -229,7 +227,7 @@ export function CaseRail({
       />
       <p className="-mt-3 text-xs text-faint">Example photo</p>
       <div>
-        <p className="text-[0.8rem] text-muted">
+        <p className="text-xs text-muted">
           {demo.schoolName} · {demo.reference}
         </p>
         <h1 className="mt-1 text-2xl leading-tight font-semibold tracking-[-0.03em]">
@@ -272,19 +270,19 @@ function MoneySplit({
   return (
     <div className="flex flex-col gap-2.5">
       <SplitBar split={split} lit={lit} />
-      <div className="flex justify-between gap-3 text-[0.95rem]">
+      <div className="flex justify-between gap-3 text-sm">
         <span>
           {key(lit[0])}Check 1, to {me === "contractor" ? SUPPLIER_NAME : "the supplier"}
         </span>
         <strong className="font-semibold">{rand(split[0])}</strong>
       </div>
-      <div className="flex justify-between gap-3 text-[0.95rem]">
+      <div className="flex justify-between gap-3 text-sm">
         <span>
           {key(lit[1])}Check 2, {me === "contractor" ? "to you" : "labour"}
         </span>
         <strong className="font-semibold">{rand(split[1])}</strong>
       </div>
-      <div className="flex justify-between gap-3 border-t border-line pt-2.5 text-[0.95rem]">
+      <div className="flex justify-between gap-3 border-t border-line pt-2.5 text-sm">
         <span>{funded ? "Locked on Solana" : "Not locked yet"}</span>
         <strong className="font-semibold">{rand(split[0] + split[1])}</strong>
       </div>
@@ -319,12 +317,12 @@ export function CaseSummary({
         alt=""
         shape="free"
         sizes="64px"
-        className="size-16 rounded-[10px]"
+        className="size-16 rounded-xl"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="font-semibold">Toilets, {demo.schoolName}</p>
         <SplitBar split={split} lit={lit} size="sm" />
-        <p className="text-[0.8rem] text-muted">
+        <p className="text-xs text-muted">
           {rand(split[0] + split[1])} {funded ? "locked" : "not locked yet"}
           {lit[0]
             ? ` · ${rand(split[0])} on this check`
@@ -401,14 +399,14 @@ function Papers({ demo }: { demo: GuidedDemo }) {
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold tracking-normal">The report</h2>
-        <p className="max-w-prose text-[0.95rem] text-muted">{demo.description}</p>
+        <p className="max-w-prose text-sm text-muted">{demo.description}</p>
       </section>
       {demo.budget ? (
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold tracking-normal">
             The quote, checked against shops
           </h2>
-          <ul className="flex flex-col text-[0.95rem]">
+          <ul className="flex flex-col text-sm">
             {demo.budget.lines.map((l) => (
               <li
                 key={l.description}
@@ -428,9 +426,9 @@ function Papers({ demo }: { demo: GuidedDemo }) {
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold tracking-normal">On Solana devnet</h2>
         {txs.length === 0 ? (
-          <p className="text-[0.95rem] text-muted">Nothing sent yet.</p>
+          <p className="text-sm text-muted">Nothing sent yet.</p>
         ) : (
-          <ul className="flex flex-col text-[0.95rem]">
+          <ul className="flex flex-col text-sm">
             {txs.map((t) => (
               <li
                 key={t.signature}
@@ -478,7 +476,7 @@ export function ProofPhoto({
         sizes="(min-width: 1024px) 240px, 33vw"
         className="h-28 w-full rounded-xl sm:h-36"
       />
-      <figcaption className="text-[0.8rem] text-muted">
+      <figcaption className="text-xs text-muted">
         {caption}
         {example ? <span className="block text-faint">Example photo</span> : null}
       </figcaption>
@@ -497,15 +495,13 @@ export function TaskHeading({
   return (
     <div className="flex flex-col gap-2">
       <h2
-        className="text-[1.75rem] leading-[1.08] font-semibold tracking-[-0.035em] sm:text-[2.1rem]"
+        className="text-2xl leading-[1.08] font-semibold tracking-[-0.035em] sm:text-3xl"
         data-testid="task-title"
       >
         {title}
       </h2>
       {children ? (
-        <div className="max-w-prose text-[1.05rem] leading-normal text-muted">
-          {children}
-        </div>
+        <div className="max-w-prose text-base leading-normal text-muted">{children}</div>
       ) : null}
     </div>
   );
@@ -514,7 +510,7 @@ export function TaskHeading({
 /** A small green panel: what Bona Guardian found. */
 export function GuardianNote({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-[14px] bg-st-verified-soft p-4 text-[0.95rem] leading-normal text-ink">
+    <div className="rounded-xl bg-st-verified-soft p-4 text-sm leading-normal text-ink">
       {children}
     </div>
   );

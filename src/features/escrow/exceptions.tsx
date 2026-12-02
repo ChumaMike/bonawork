@@ -31,29 +31,14 @@ const DISPUTE_STATUS = {
 } as const;
 
 /**
- * What went off plan on a repair, and the actions for it: the reviewer says a
- * check is not approved, the contractor asks again after a fix, the school
- * objects to a signed check, an operator decides the objection, and funding
- * that was never completed is cancelled. Shown only to the repair's people;
- * each sees only the action that is theirs. The server checks every action.
+ * What went off plan on a repair, read once for the page: a check not
+ * approved, an objection and its decision, cancelled funding, and what the
+ * person may do about each. Hidden for anyone who is not one of the repair's
+ * people. `version` changes when the escrow has moved on, so it reads again.
  */
-export function RepairExceptions({
-  issueId,
-  escrow,
-  now,
-  onChanged,
-}: {
-  issueId: string;
-  escrow: PublicEscrow | null;
-  /** Unix seconds, for the countdowns. */
-  now: number;
-  onChanged: () => void;
-}) {
+export function useRepairExceptions(issueId: string, version: number) {
   const [data, setData] = useState<Exceptions | null>(null);
   const [hidden, setHidden] = useState(false);
-  const titleId = useId();
-  // Read again whenever the escrow has moved on.
-  const version = escrow ? escrow.transactions.length : -1;
 
   useEffect(() => {
     let live = true;
@@ -77,98 +62,123 @@ export function RepairExceptions({
     };
   }, [issueId, version]);
 
-  if (hidden || !data) return null;
-  const { can, entries } = data;
-  const anything =
-    entries.length > 0 ||
-    can.reject ||
-    can.object ||
-    can.decide ||
-    can.resubmit ||
-    can.cancelFunding;
-  if (!anything) return null;
-
-  const done = () => {
-    onChanged();
+  const refresh = () =>
     void escrowApi
       .exceptions(issueId)
       .then(setData)
       .catch(() => {});
+  return { data: hidden ? null : data, refresh };
+}
+
+export type RepairExceptionsState = ReturnType<typeof useRepairExceptions>;
+
+/**
+ * The part of that for one check (1 or 2), or for the job as a whole
+ * (`"job"`: funding that was started and never completed). Each person sees
+ * only the action that is theirs; the server checks every action again.
+ */
+export function ExceptionsFor({
+  state,
+  scope,
+  issueId,
+  escrow,
+  now,
+  onChanged,
+}: {
+  state: RepairExceptionsState;
+  scope: 1 | 2 | "job";
+  issueId: string;
+  escrow: PublicEscrow | null;
+  /** Unix seconds, for the countdowns. */
+  now: number;
+  onChanged: () => void;
+}) {
+  const { data, refresh } = state;
+  if (!data) return null;
+  const { can } = data;
+  const mine = (check: 1 | 2 | null) =>
+    scope !== "job" && check === scope ? check : null;
+  const reject = mine(can.reject);
+  const resubmit = mine(can.resubmit);
+  const object = mine(can.object);
+  const decide = mine(can.decide);
+  const cancelFunding = scope === "job" && can.cancelFunding;
+  const entries = data.entries.filter((entry) =>
+    scope === "job"
+      ? entry.kind === "cancelled_funding"
+      : "check" in entry && entry.check === scope,
+  );
+  if (
+    !reject &&
+    !resubmit &&
+    !object &&
+    !decide &&
+    !cancelFunding &&
+    entries.length === 0
+  ) {
+    return null;
+  }
+
+  const done = () => {
+    onChanged();
+    refresh();
   };
-  const tranche = (check: 1 | 2) => escrow?.tranches?.[check - 1] ?? null;
+  const tranche = scope === "job" ? null : (escrow?.tranches?.[scope - 1] ?? null);
+  const index = (scope === "job" ? 0 : scope - 1) as 0 | 1;
   const fundingLeft = escrow?.fundingDeadline
     ? Number(escrow.fundingDeadline) - now
     : null;
 
   return (
-    <section
-      aria-labelledby={titleId}
-      className="mt-10 flex flex-col gap-6"
-      data-testid="repair-exceptions"
+    <div
+      className="flex flex-col gap-4"
+      data-testid={`exceptions-${scope === "job" ? "job" : `check-${scope}`}`}
     >
-      <h2 id={titleId} className="text-[1.5rem] font-semibold tracking-[-0.02em]">
-        When something is not right
-      </h2>
-
-      {can.reject ? (
+      {reject ? (
         <ActionForm
           testId="reject-form"
-          title={`Check ${can.reject} is not right yet`}
+          title="Not right yet?"
           lead="If what you saw on site does not match the job, do not sign. Write what must be put right. The contractor fixes it and asks for the check again."
           label="What must be put right?"
           buttons={[{ text: "Record: not approved yet", value: "reject" }]}
-          onSubmit={(text) =>
-            escrowApi.reject(issueId, {
-              index: (can.reject! - 1) as 0 | 1,
-              reasons: text,
-            })
-          }
+          onSubmit={(text) => escrowApi.reject(issueId, { index, reasons: text })}
           onDone={done}
         />
       ) : null}
 
-      {can.resubmit ? (
+      {resubmit ? (
         <ActionForm
           testId="resubmit-form"
-          title={`Ask for Check ${can.resubmit} again`}
+          title={`Ask for Check ${resubmit} again`}
           lead="The reviewer did not approve it yet. Read what they wrote below, put it right, add new photos if they help, then ask again. It must be signed before this check's deadline."
           label="What did you put right?"
-          buttons={[{ text: `Ask for Check ${can.resubmit} again`, value: "claim" }]}
-          onSubmit={(text) =>
-            escrowApi.claim(issueId, { index: (can.resubmit! - 1) as 0 | 1, note: text })
-          }
+          buttons={[{ text: `Ask for Check ${resubmit} again`, value: "claim" }]}
+          onSubmit={(text) => escrowApi.claim(issueId, { index, note: text })}
           onDone={done}
         />
       ) : null}
 
-      {can.object ? (
+      {object ? (
         <ActionForm
           testId="object-form"
-          title={`Object to Check ${can.object}`}
+          title={`Object to Check ${object}`}
           lead={objectLead(
-            Number(tranche(can.object)?.challengeUntil ?? 0) - now,
+            Number(tranche?.challengeUntil ?? 0) - now,
             escrow?.disputeSeconds ?? null,
           )}
           label="What is wrong?"
-          buttons={[
-            { text: `Object to Check ${can.object}`, value: "object", danger: true },
-          ]}
-          onSubmit={(text) =>
-            escrowApi.dispute(issueId, {
-              index: (can.object! - 1) as 0 | 1,
-              reason: text,
-            })
-          }
+          buttons={[{ text: `Object to Check ${object}`, value: "object", danger: true }]}
+          onSubmit={(text) => escrowApi.dispute(issueId, { index, reason: text })}
           onDone={done}
         />
       ) : null}
 
-      {can.decide ? (
+      {decide ? (
         <ActionForm
           testId="decide-form"
-          title={`Decide the objection to Check ${can.decide}`}
+          title={`Decide the objection to Check ${decide}`}
           lead={decideLead(
-            Number(tranche(can.decide)?.disputedAt ?? 0),
+            Number(tranche?.disputedAt ?? 0),
             escrow?.disputeSeconds ?? null,
             now,
           )}
@@ -179,7 +189,7 @@ export function RepairExceptions({
           ]}
           onSubmit={(text, value) =>
             escrowApi.decide(issueId, {
-              index: (can.decide! - 1) as 0 | 1,
+              index,
               outcome: value as "refund" | "recheck",
               decision: text,
             })
@@ -188,7 +198,7 @@ export function RepairExceptions({
         />
       ) : null}
 
-      {can.cancelFunding ? (
+      {cancelFunding ? (
         <CancelFunding
           left={fundingLeft}
           onCancel={() => escrowApi.cancelFunding(issueId)}
@@ -197,12 +207,16 @@ export function RepairExceptions({
       ) : null}
 
       {entries.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          <h3 className="text-[1.125rem] font-semibold">What has happened</h3>
-          <p className="text-sm text-muted">
-            These words are private to this repair&apos;s school and the people working on
-            it. The public record only says that each step happened.
-          </p>
+        <div className="flex flex-col gap-2">
+          <h4 className="font-semibold">
+            {scope === "job" ? "Earlier funding" : "What was said about this check"}
+          </h4>
+          {scope === "job" ? null : (
+            <p className="text-sm text-muted">
+              Private to this repair&apos;s school and the people working on it. The
+              public record only says that each step happened.
+            </p>
+          )}
           <ul className="border-t border-line" data-testid="exception-history">
             {entries.map((entry) => (
               <li
@@ -211,9 +225,7 @@ export function RepairExceptions({
               >
                 {entry.kind === "rejection" ? (
                   <>
-                    <p className="font-semibold">
-                      Check {entry.check} was not approved yet
-                    </p>
+                    <p className="font-semibold">Not approved yet</p>
                     <p className="text-sm text-muted">
                       {entry.by} on {when(entry.at)}
                     </p>
@@ -235,7 +247,7 @@ export function RepairExceptions({
                     <p className="whitespace-pre-line">{entry.text}</p>
                     <p className="text-sm font-medium">{DISPUTE_STATUS[entry.status]}</p>
                     {entry.decision ? (
-                      <p className="whitespace-pre-line text-sm">
+                      <p className="text-sm whitespace-pre-line">
                         BonaWork&apos;s reason
                         {entry.decidedAt ? `, ${when(entry.decidedAt)}` : ""}:{" "}
                         {entry.decision}
@@ -254,7 +266,7 @@ export function RepairExceptions({
           </ul>
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -338,7 +350,7 @@ function ActionForm({
         void act(buttons[0].value);
       }}
     >
-      <h3 className="text-[1.125rem] font-semibold">{title}</h3>
+      <h3 className="text-lg font-semibold">{title}</h3>
       <p className="max-w-[640px] text-muted">{lead}</p>
       <label htmlFor={id} className="flex flex-col gap-1">
         <span className="font-medium">{label}</span>
@@ -408,7 +420,7 @@ function CancelFunding({
       data-testid="cancel-funding"
       className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 sm:p-5"
     >
-      <h3 className="text-[1.125rem] font-semibold">The money has not arrived</h3>
+      <h3 className="text-lg font-semibold">The money has not arrived</h3>
       <p className="max-w-[640px] text-muted">
         A funder started locking the money and has not finished.{" "}
         {open

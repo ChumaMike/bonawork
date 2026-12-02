@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { ScreenBoundary } from "@/components/ui/screen-boundary";
-import { OperatorScreen } from "@/features/accounts/operator-screen";
+import { OperatorRepairsPage } from "@/features/accounts/operator-pages";
 
 export const metadata: Metadata = {
-  title: "People and accounts",
+  title: "Repairs",
   robots: { index: false },
 };
 
 export default function Page() {
   return (
     <ScreenBoundary>
-      <OperatorScreen />
+      <OperatorRepairsPage />
     </ScreenBoundary>
   );
 }

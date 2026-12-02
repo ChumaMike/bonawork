@@ -90,10 +90,10 @@ export function RealBench({ kind }: { kind: BenchKind }) {
   if (!rightRole) {
     return (
       <div className="page-wrap flex max-w-[640px] flex-col gap-4 py-12">
-        <h1 className="text-[2rem] leading-tight font-bold tracking-[-0.04em]">
+        <h1 className="text-3xl leading-tight font-bold tracking-[-0.04em]">
           This page is for {ROLE_NAME[ROLE_FOR[kind]].toLowerCase()}s
         </h1>
-        <p className="text-[1.05rem] leading-relaxed text-muted">
+        <p className="text-base leading-relaxed text-muted">
           You are signed in as {session.user.displayName}. Your own page has your work.
         </p>
         <ButtonLink href={homeFor(session.user)} className="self-start">
@@ -110,10 +110,10 @@ export function RealBench({ kind }: { kind: BenchKind }) {
   return (
     <div className="page-wrap flex flex-col gap-10 py-10 sm:py-14">
       <header className="flex max-w-[700px] flex-col gap-3">
-        <h1 className="text-[2.25rem] leading-none font-bold tracking-[-0.045em] sm:text-5xl">
+        <h1 className="text-3xl leading-none font-bold tracking-[-0.045em] sm:text-5xl">
           {page.title}
         </h1>
-        <p className="text-[1.1rem] leading-relaxed text-muted">{page.lead}</p>
+        <p className="text-lg leading-relaxed text-muted">{page.lead}</p>
       </header>
       {session?.user.pending ? (
         <div
@@ -140,7 +140,7 @@ export function RealBench({ kind }: { kind: BenchKind }) {
           </p>
         )
       ) : repairs.length === 0 ? (
-        <p className="max-w-[640px] text-[1.05rem] text-muted">{page.empty}</p>
+        <p className="max-w-[640px] text-base text-muted">{page.empty}</p>
       ) : (
         <>
           {yourMove.length > 0 ? (
@@ -188,7 +188,7 @@ function RepairList({
 }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-[1.5rem] font-semibold tracking-[-0.02em]">
+      <h2 id={id} className="text-xl font-semibold tracking-[-0.02em]">
         {title}
       </h2>
       <ul className="border-t border-line" data-testid={id}>
@@ -196,7 +196,7 @@ function RepairList({
           <li key={repair.id} className="border-b border-line px-1 py-5">
             <div className="grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_auto] sm:items-center">
               <span>
-                <span className="block text-[1.1rem] font-semibold">{repair.title}</span>
+                <span className="block text-lg font-semibold">{repair.title}</span>
                 <span className="text-sm text-muted">
                   {kind === "school" ? "" : `${repair.school} · `}
                   {repair.reference} · opened {formatDay(repair.createdAt)}
@@ -414,16 +414,13 @@ function OpenRepair({
 
   return (
     <section aria-labelledby="open-repair-title" className="flex flex-col gap-4">
-      <h2
-        id="open-repair-title"
-        className="text-[1.5rem] font-semibold tracking-[-0.02em]"
-      >
+      <h2 id="open-repair-title" className="text-xl font-semibold tracking-[-0.02em]">
         Open a repair
       </h2>
       <form
         onSubmit={submit}
         noValidate
-        className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-6"
+        className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6"
       >
         <label className="flex flex-col gap-1.5 font-medium">
           What is broken
@@ -515,14 +512,14 @@ function InviteContractor() {
     <section aria-labelledby="invite-contractor-title" className="flex flex-col gap-4">
       <h2
         id="invite-contractor-title"
-        className="text-[1.5rem] font-semibold tracking-[-0.02em]"
+        className="text-xl font-semibold tracking-[-0.02em]"
       >
         Invite a contractor
       </h2>
       <form
         onSubmit={submit}
         noValidate
-        className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-6"
+        className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6"
       >
         <p className="leading-relaxed text-muted">
           A contractor needs a BonaWork account before you can name them on a repair. Make

@@ -8,7 +8,6 @@ import { useAudience, workspaceFor, type Audience } from "@/data/audience";
 import { useSession } from "@/data/session";
 import { CAST } from "@/features/demo/cast";
 import { personForRole } from "@/features/demo/steps";
-import { useUnreadCount } from "@/features/notifications/api";
 import { LandingFooter, LandingHeader } from "@/features/landing/vellure/landing-chrome";
 import { useMessages } from "@/i18n";
 import { cn } from "./ui/cn";
@@ -189,26 +188,22 @@ export function SiteHeader() {
         : null;
   // Real accounts get notes about their repairs; test accounts get none.
   const real = Boolean(session) && !session?.user.test;
-  const unread = useUnreadCount(real);
   const base = bench ? bench.map(({ href, label }) => ({ href, label })) : nav.header;
-  const links = real
-    ? [
-        ...base,
-        {
-          href: "/notifications",
-          label: unread > 0 ? `Notifications (${unread})` : "Notifications",
-        },
-        { href: "/account", label: "Account" },
-      ]
-    : base;
+  // A real account's places are in the rail (wide screens) and the bar
+  // (phones), so its header holds only the logo and the account.
+  const links = real ? [] : base;
   return (
     <LandingHeader
       links={links}
-      showReport={!nav.staff && !bench}
+      showReport={!nav.staff && !bench && !real}
       current={pathname}
       school={school}
-      plain={isPlain(pathname)}
+      plain={
+        isPlain(pathname) ||
+        (real && /^\/(issues\/[^/]+\/escrow|assistant)/.test(pathname))
+      }
       person={person}
+      accountHref={real ? "/account" : "/sign-in"}
     />
   );
 }
@@ -299,6 +294,7 @@ export function PreviewBanner() {
 
 export function SiteFooter() {
   const audience = useAudience();
+  const { session } = useSession();
   // Signed out: the way in for staff. A community reporter does not need it.
   // Staff: only their own workspace.
   const staffLinks = [
@@ -307,6 +303,18 @@ export function SiteFooter() {
     { href: "/jobs", label: "Contractor: my jobs", role: "supplier" },
     { href: "/checks", label: "Reviewer: my checks", role: "independent_reviewer" },
   ].filter((link) => (audience.role === null ? true : link.role === audience.role));
+  // A real account is at work: it gets the honesty lines and nothing to
+  // wander off to. Everyone else gets the site's footer.
+  if (session && !session.user.test) {
+    return (
+      <footer className="no-print border-t border-line px-4 py-6 text-sm text-muted">
+        <p className="page-wrap">
+          A report is not protection. A repair claim is not verification. Test network
+          only: the money here is test rand on Solana devnet, and no real money moves.
+        </p>
+      </footer>
+    );
+  }
   // One footer on every page, with the same way in for staff.
   return <LandingFooter staffLinks={staffLinks} />;
 }

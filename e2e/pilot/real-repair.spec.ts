@@ -254,10 +254,23 @@ test("a real repair, from the first operator to independently verified", async (
     });
     const page = await context.newPage();
     await page.goto(repairPage);
-    const section = page.getByRole("region", { name: "Photos and documents" });
+    // The repair reads as steps, and the live one (Check 1) is open.
+    await expect(page.getByTestId("repair-steps")).toBeVisible();
+    await expect(page.getByTestId("step-money")).toHaveAttribute("data-state", "done");
+    await expect(page.getByTestId("step-check-1")).toHaveAttribute("data-state", "now");
+    await expect(page.getByTestId("step-check-2")).toHaveAttribute("data-state", "later");
+    // A real account has the bar under the thumb, and no floating assistant.
+    await expect(page.getByTestId("work-bar")).toBeVisible();
+    await expect(page.getByTestId("work-bar").getByRole("link")).toHaveText([
+      "My jobs",
+      /Notifications/,
+      "Bona AI",
+      "Account",
+    ]);
+    const section = page.getByTestId("evidence-check-1");
     await expect(section).toBeVisible();
     await section.getByLabel("What are you adding?").selectOption({
-      label: "Delivery evidence for Check 1",
+      label: "Delivery evidence",
     });
     const picker = section.locator('input[type="file"][multiple]');
     await picker.setInputFiles({
@@ -309,7 +322,9 @@ test("a real repair, from the first operator to independently verified", async (
     });
     const page = await context.newPage();
     await page.goto(repairPage);
-    const section = page.getByRole("region", { name: "Photos and documents" });
+    // On a wide screen the same places are in a rail.
+    await expect(page.getByTestId("work-rail")).toBeVisible();
+    const section = page.getByTestId("evidence-check-1");
     await expect(section.getByText("File 1: Delivery evidence")).toBeVisible();
     await expect(section.getByText(/Added by Contractor /).first()).toBeVisible();
     // The private photo itself loads for the reviewer (it is lazy, so bring it into view).
@@ -325,9 +340,11 @@ test("a real repair, from the first operator to independently verified", async (
       )
       .toBe(true);
     // The reviewer can only add inspection evidence.
-    await expect(section.getByLabel("What are you adding?").locator("option")).toHaveText(
-      ["Inspection evidence for Check 1", "Inspection evidence for Check 2"],
-    );
+    // The reviewer can only add inspection evidence, so there is nothing to choose.
+    await expect(section.getByLabel("What are you adding?")).toHaveCount(0);
+    await expect(
+      section.getByRole("button", { name: "Add inspection evidence" }),
+    ).toBeVisible();
     await section.locator('input[type="file"][multiple]').setInputFiles({
       name: "site-visit.png",
       mimeType: "image/png",
@@ -342,8 +359,13 @@ test("a real repair, from the first operator to independently verified", async (
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto(repairPage);
-    await expect(page.getByRole("heading", { name: "Repair money" })).toBeVisible();
-    await expect(page.getByText("Photos and documents")).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "This repair, step by step" }),
+    ).toBeVisible();
+    // The public sees the steps, and none of the private files or words.
+    await expect(page.getByTestId("repair-steps")).toBeVisible();
+    await expect(page.getByText("Photos and documents for this check")).toHaveCount(0);
+    await expect(page.getByTestId("work-bar")).toHaveCount(0);
     await context.close();
     const files = await data<{ items: { id: string }[] }>(
       await admin.get(at("/case-evidence")),
@@ -472,7 +494,15 @@ test("a real repair, from the first operator to independently verified", async (
     });
     const page = await context.newPage();
     await page.goto("/operator");
-    const row = page.getByTestId("operator-repairs").getByRole("listitem").first();
+    // A finished repair needs nothing from the operator, so it is not under
+    // "Needs you". It is under "All".
+    await expect(page.getByRole("button", { name: /^Needs you \(/ })).toBeVisible();
+    await expect(page.getByText(opened.reference)).toHaveCount(0);
+    await page.getByRole("button", { name: /^All \(/ }).click();
+    const row = page
+      .getByTestId("operator-repairs")
+      .getByRole("listitem")
+      .filter({ hasText: opened.reference });
     await expect(row).toContainText("Blocked drain behind the Grade 4 block");
     await expect(row).toContainText("Both checks are released");
     expect(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ApiError } from "@/data/errors";
@@ -20,9 +20,8 @@ import {
   type OrganisationKind,
   type OrganisationSummary,
 } from "./api";
+import { WorkShell } from "@/components/work-shell";
 import { control } from "./form";
-import { OperatorActivity, OperatorOrganisations } from "./operator-organisations";
-import { OperatorRepairs } from "./operator-repairs";
 
 /** The roles an operator invites, in the order a repair needs them. */
 const INVITABLE: SessionRole[] = [
@@ -54,8 +53,11 @@ function roleName(person: { role: SessionRole; operator: boolean }): string {
 const messageOf = (error: unknown) =>
   error instanceof ApiError ? error.message : "Something went wrong. Try again.";
 
-/** `/operator`: assign reviewers, invite people and manage accounts. Operators only. */
-export function OperatorScreen() {
+/**
+ * Wraps each operator page: operators only, inside the rail and the bar.
+ * Anyone else is told what the page is for.
+ */
+export function OperatorGate({ children }: { children: ReactNode }) {
   const { status, session } = useSession();
 
   if (status === "loading") {
@@ -70,10 +72,10 @@ export function OperatorScreen() {
   if (!session?.user.operator) {
     return (
       <div className="page-wrap flex max-w-[620px] flex-col gap-4 py-10 sm:py-14">
-        <h1 className="text-[2rem] leading-tight font-bold tracking-[-0.04em]">
+        <h1 className="text-3xl leading-tight font-bold tracking-[-0.04em]">
           This page is for BonaWork operators
         </h1>
-        <p className="text-[1.05rem] leading-relaxed text-muted">
+        <p className="text-lg leading-relaxed text-muted">
           Operators invite schools, funders, contractors and reviewers, and manage their
           accounts. Sign in with an operator account to use it.
         </p>
@@ -83,114 +85,29 @@ export function OperatorScreen() {
       </div>
     );
   }
-  return <Operator />;
+  return <WorkShell>{children}</WorkShell>;
 }
 
-function Operator() {
-  const [invites, setInvites] = useState<InviteSummary[] | null>(null);
-  const [accounts, setAccounts] = useState<AccountSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [schoolsVersion, setSchoolsVersion] = useState(0);
-  const [organisations, setOrganisations] = useState<OrganisationSummary[] | null>(null);
-  /** Goes up after anything an operator does, so the activity list reads again. */
-  const [activity, setActivity] = useState(0);
-
-  useEffect(() => {
-    accountsApi
-      .organisations()
-      .then(setOrganisations)
-      .catch(() => setOrganisations([]));
-  }, []);
-
-  const load = useCallback(
-    () => Promise.all([accountsApi.invites(), accountsApi.accounts()]),
-    [],
-  );
-
-  /** After an invite is made: read both lists again. */
-  const reload = useCallback(async () => {
-    try {
-      const [nextInvites, nextAccounts] = await load();
-      setInvites(nextInvites);
-      setAccounts(nextAccounts);
-      setError(null);
-    } catch (caught) {
-      setError(messageOf(caught));
-    }
-  }, [load]);
-
-  useEffect(() => {
-    let live = true;
-    load()
-      .then(([nextInvites, nextAccounts]) => {
-        if (!live) return;
-        setInvites(nextInvites);
-        setAccounts(nextAccounts);
-      })
-      .catch((caught: unknown) => {
-        if (live) setError(messageOf(caught));
-      });
-    return () => {
-      live = false;
-    };
-  }, [load]);
-
+/** The heading every operator page opens with. */
+export function OperatorHeading({ title, lead }: { title: string; lead: string }) {
   return (
-    <div className="page-wrap flex flex-col gap-12 py-10 sm:py-14">
-      <header className="flex max-w-[680px] flex-col gap-3">
-        <h1 className="text-[2.25rem] leading-none font-bold tracking-[-0.045em] sm:text-5xl">
-          Repairs, people and accounts
-        </h1>
-        <p className="text-[1.1rem] leading-relaxed text-muted">
-          Nobody signs themselves up. You make an invite link, send it yourself by
-          WhatsApp or email, and the person makes their account from it.
-        </p>
-      </header>
-      {error ? (
-        <p role="alert" className="font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
-      <OperatorRepairs />
-      <AddSchool onAdded={() => setSchoolsVersion((n) => n + 1)} />
-      <OperatorOrganisations
-        organisations={organisations}
-        onChange={(next) => {
-          setOrganisations(next);
-          setActivity((n) => n + 1);
-        }}
-      />
-      <InviteForm
-        onMade={async () => {
-          await reload();
-          setActivity((n) => n + 1);
-        }}
-        schoolsVersion={schoolsVersion}
-        organisations={organisations ?? []}
-      />
-      <Invites invites={invites} onChange={setInvites} />
-      <Accounts
-        accounts={accounts}
-        onChange={(next) => {
-          setAccounts(next);
-          setActivity((n) => n + 1);
-        }}
-      />
-      <OperatorActivity version={activity} />
-    </div>
+    <header className="flex max-w-[680px] flex-col gap-3">
+      <h1 className="text-4xl leading-none font-bold tracking-[-0.045em]">{title}</h1>
+      <p className="text-lg leading-relaxed text-muted">{lead}</p>
+    </header>
   );
 }
 
-function SectionTitle({ id, children }: { id: string; children: string }) {
+export function SectionTitle({ id, children }: { id: string; children: string }) {
   return (
-    <h2 id={id} className="text-[1.5rem] font-semibold tracking-[-0.02em]">
+    <h2 id={id} className="text-xl font-semibold tracking-[-0.02em]">
       {children}
     </h2>
   );
 }
 
 /** A link shown once, with a button to copy it. */
-function OneTimeLink({ link, what }: { link: MadeLink; what: string }) {
+export function OneTimeLink({ link, what }: { link: MadeLink; what: string }) {
   return (
     <div
       className="flex flex-col gap-2 rounded-xl border-2 border-brand bg-brand-soft p-4"
@@ -223,7 +140,7 @@ const PROVINCE_NAME: [string, string][] = [
 ];
 
 /** A school must exist before its administrator can be invited. */
-function AddSchool({ onAdded }: { onAdded: () => void }) {
+export function AddSchool({ onAdded }: { onAdded: () => void }) {
   const [name, setName] = useState("");
   const [town, setTown] = useState("");
   const [district, setDistrict] = useState("");
@@ -270,7 +187,7 @@ function AddSchool({ onAdded }: { onAdded: () => void }) {
       <form
         onSubmit={submit}
         noValidate
-        className="grid max-w-[760px] gap-4 rounded-[18px] border border-line bg-surface p-6 sm:grid-cols-2"
+        className="grid max-w-[760px] gap-4 rounded-2xl border border-line bg-surface p-6 sm:grid-cols-2"
       >
         <label className="flex flex-col gap-1.5 font-medium sm:col-span-2">
           School name
@@ -362,7 +279,7 @@ function AddSchool({ onAdded }: { onAdded: () => void }) {
   );
 }
 
-function InviteForm({
+export function InviteForm({
   onMade,
   schoolsVersion,
   organisations,
@@ -434,7 +351,7 @@ function InviteForm({
       <form
         onSubmit={submit}
         noValidate
-        className="grid max-w-[760px] gap-4 rounded-[18px] border border-line bg-surface p-6 sm:grid-cols-2"
+        className="grid max-w-[760px] gap-4 rounded-2xl border border-line bg-surface p-6 sm:grid-cols-2"
       >
         <label className="flex flex-col gap-1.5 font-medium sm:col-span-2">
           They will be a
@@ -563,7 +480,7 @@ function InviteForm({
   );
 }
 
-function Invites({
+export function Invites({
   invites,
   onChange,
 }: {
@@ -632,7 +549,7 @@ function Invites({
   );
 }
 
-function Accounts({
+export function Accounts({
   accounts,
   onChange,
 }: {
@@ -683,7 +600,10 @@ function Accounts({
   }
 
   const isTest = (a: AccountSummary) => a.email.endsWith(".demo");
-  const shown = accounts?.filter((a) => showTest || !isTest(a)) ?? null;
+  const shown =
+    accounts
+      ?.filter((a) => showTest || !isTest(a))
+      .sort((a, b) => Number(b.pending) - Number(a.pending)) ?? null;
   const testCount = accounts?.filter(isTest).length ?? 0;
 
   return (

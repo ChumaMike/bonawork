@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ScreenBoundary } from "@/components/ui/screen-boundary";
 import { NotificationsScreen } from "@/features/notifications/screen";
+import { WorkShell } from "@/components/work-shell";
 
 export const metadata: Metadata = {
   title: "Notifications",
@@ -10,7 +11,9 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <ScreenBoundary>
-      <NotificationsScreen />
+      <WorkShell>
+        <NotificationsScreen />
+      </WorkShell>
     </ScreenBoundary>
   );
 }

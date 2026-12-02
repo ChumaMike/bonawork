@@ -298,7 +298,8 @@ export function formatWait(seconds: number): string {
 /** A set length of time in plain words: "48 hours", "7 days", "1 minute". */
 export function plainWait(seconds: number): string {
   const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  if (seconds % 86_400 === 0 && seconds >= 3 * 86_400) return unit(seconds / 86_400, "day");
+  if (seconds % 86_400 === 0 && seconds >= 3 * 86_400)
+    return unit(seconds / 86_400, "day");
   if (seconds % 3_600 === 0 && seconds >= 3_600) return unit(seconds / 3_600, "hour");
   if (seconds % 60 === 0 && seconds >= 60) return unit(seconds / 60, "minute");
   return formatWait(seconds);

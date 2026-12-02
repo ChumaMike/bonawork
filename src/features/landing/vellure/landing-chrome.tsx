@@ -31,6 +31,7 @@ export function LandingHeader({
   school = null,
   plain = false,
   person = null,
+  accountHref = "/sign-in",
 }: {
   links: readonly LandingLink[];
   /** The community reports; staff do not, so they get no report button. */
@@ -43,7 +44,10 @@ export function LandingHeader({
   plain?: boolean;
   /** Who is signed in, when the role label alone would mislead (a contractor signs in with the supplier role). */
   person?: { name: string; role: string } | null;
+  /** Where the account's name leads: the account page for a real account, sign-in to switch a test one. */
+  accountHref?: string;
 }) {
+  const ownAccount = accountHref !== "/sign-in";
   const m = useMessages();
   const l = m.landingPage.nav;
   const { status, session } = useSession();
@@ -75,9 +79,9 @@ export function LandingHeader({
     status === "loading" ? null : session ? (
       <div data-testid="account-area" className="vl-account-area">
         <Link
-          href="/sign-in"
-          aria-label={`${m.nav.account}: ${name}, ${role}. Switch account`}
-          title="Switch account"
+          href={accountHref}
+          aria-label={`${m.nav.account}: ${name}, ${role}.${ownAccount ? "" : " Switch account"}`}
+          title={ownAccount ? "Your account" : "Switch account"}
           className="vl-account vl-link"
           data-testid="role-switch"
         >
@@ -145,16 +149,19 @@ export function LandingHeader({
           ) : null}
         </div>
 
-        <button
-          type="button"
-          className="vl-menu-button"
-          aria-expanded={open}
-          aria-controls={sheetId}
-          onClick={() => setOpen((now) => !now)}
-        >
-          <Icon name={open ? "x" : "menu"} className="size-5" />
-          {open ? l.close : l.menu}
-        </button>
+        {/* With nothing to list there is no menu: a real account uses the bar below. */}
+        {links.length === 0 && !showReport && session ? null : (
+          <button
+            type="button"
+            className="vl-menu-button"
+            aria-expanded={open}
+            aria-controls={sheetId}
+            onClick={() => setOpen((now) => !now)}
+          >
+            <Icon name={open ? "x" : "menu"} className="size-5" />
+            {open ? l.close : l.menu}
+          </button>
+        )}
       </div>
 
       {open ? (

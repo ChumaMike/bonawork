@@ -126,7 +126,7 @@ export function TrackScreen() {
 
         <Card className="flex flex-col gap-4">
           <h2 className="text-xl">{t.howTitle}</h2>
-          <ul className="flex flex-col gap-3 text-[0.95rem]">
+          <ul className="flex flex-col gap-3 text-sm">
             {t.how.map((line) => (
               <li key={line} className="flex items-start gap-2.5">
                 <Icon name="check" className="mt-1 size-4 shrink-0 text-brand" />

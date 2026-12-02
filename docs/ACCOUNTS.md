@@ -21,7 +21,12 @@ operators invite each other from the operator page.
 An operator has the district official role: they read every repair and its
 record, and cannot fund, claim or verify.
 
-## What an operator does at `/operator`
+## What an operator does
+
+The operator's work is in four places, in the rail on a wide screen and the
+bar on a phone: **Repairs** (`/operator`), **People** (`/operator/people`),
+**Schools and organisations** (`/operator/places`) and **Activity**
+(`/operator/activity`). Repairs and People show a count of what is waiting.
 
 - **Assign a reviewer** to each real repair, and change the assignment. A
   reviewer attached to the repair's school is refused.

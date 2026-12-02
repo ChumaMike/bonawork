@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist_Mono, Inter_Tight } from "next/font/google";
 import { Suspense } from "react";
 import { BonaBuddy } from "@/components/buddy/bona-buddy";
+import { WithoutWorkShell, WorkBar } from "@/components/work-shell";
 import { PreviewBanner, SiteFooter, SiteHeader } from "@/components/chrome";
 import { ToastRegion } from "@/components/ui/toast";
 import { GuideStrip } from "@/features/demo/guide-strip";
@@ -101,7 +102,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Suspense>
         {/* Bona buddy: floating help on every page. It reads the path, so it has its own boundary. */}
         <Suspense fallback={null}>
-          <BonaBuddy />
+          <WithoutWorkShell>
+            <BonaBuddy />
+          </WithoutWorkShell>
+        </Suspense>
+        {/* The phone bar for real accounts. It reads the path and the session. */}
+        <Suspense fallback={null}>
+          <WorkBar />
         </Suspense>
         <ToastRegion />
       </body>

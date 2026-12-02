@@ -74,7 +74,7 @@ export function Tabs<T extends string>({
             onClick={() => onChange(tab.id)}
             onKeyDown={onKeyDown}
             className={cn(
-              "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-1.5 text-[0.95rem] font-medium whitespace-nowrap transition-colors",
+              "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-1.5 text-sm font-medium whitespace-nowrap transition-colors",
               selected
                 ? "bg-surface text-ink shadow-[0_1px_2px_rgb(4_4_9/0.1),0_0_0_1px_var(--color-line)]"
                 : "text-muted hover:text-ink",

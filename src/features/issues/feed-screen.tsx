@@ -58,7 +58,7 @@ export function FeedScreen() {
   }
 
   const chip =
-    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[0.95rem] font-medium transition-colors";
+    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors";
 
   return (
     <PageShell

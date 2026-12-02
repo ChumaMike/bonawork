@@ -126,7 +126,7 @@ export function AssistantScreen() {
           ).map((column) => (
             <div key={column.title}>
               <p className="font-semibold">{column.title}</p>
-              <ul className="mt-2 flex flex-col gap-1.5 text-[0.95rem] text-white/90">
+              <ul className="mt-2 flex flex-col gap-1.5 text-sm text-white/90">
                 {column.lines.map((line) => (
                   <li key={line} className="flex items-start gap-2">
                     <Icon
@@ -277,7 +277,7 @@ export function AssistantScreen() {
                   type="button"
                   onClick={() => ask(suggestion)}
                   className={cn(
-                    "min-h-11 rounded-full border border-line bg-surface px-4 py-2 text-left text-[0.95rem] font-medium text-ink shadow-card transition-colors hover:border-brand hover:text-brand-strong",
+                    "min-h-11 rounded-full border border-line bg-surface px-4 py-2 text-left text-sm font-medium text-ink shadow-card transition-colors hover:border-brand hover:text-brand-strong",
                     focusRing,
                   )}
                 >

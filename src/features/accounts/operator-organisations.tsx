@@ -56,10 +56,7 @@ export function OperatorOrganisations({
 
   return (
     <section aria-labelledby="organisations-title" className="flex flex-col gap-4">
-      <h2
-        id="organisations-title"
-        className="text-[1.5rem] font-semibold tracking-[-0.02em]"
-      >
+      <h2 id="organisations-title" className="text-xl font-semibold tracking-[-0.02em]">
         Organisations
       </h2>
       <p className="max-w-[680px] text-muted">
@@ -71,7 +68,7 @@ export function OperatorOrganisations({
       <form
         onSubmit={submit}
         noValidate
-        className="grid max-w-[760px] gap-4 rounded-[18px] border border-line bg-surface p-6 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)_auto] sm:items-end"
+        className="grid max-w-[760px] gap-4 rounded-2xl border border-line bg-surface p-6 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)_auto] sm:items-end"
       >
         <label className="flex flex-col gap-1.5 font-medium">
           Kind
@@ -175,7 +172,7 @@ export function OperatorActivity({ version }: { version: number }) {
 
   return (
     <section aria-labelledby="activity-title" className="flex flex-col gap-4">
-      <h2 id="activity-title" className="text-[1.5rem] font-semibold tracking-[-0.02em]">
+      <h2 id="activity-title" className="text-xl font-semibold tracking-[-0.02em]">
         Activity
       </h2>
       <p className="max-w-[680px] text-muted">

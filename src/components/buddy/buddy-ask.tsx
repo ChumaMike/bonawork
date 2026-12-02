@@ -153,7 +153,7 @@ export function BuddyChat({
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         ref={log}
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-canvas px-4 py-4 text-[0.9375rem]"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-canvas px-4 py-4 text-sm"
         aria-live="polite"
         data-testid="buddy-ask-result"
         data-status={status}
@@ -276,7 +276,7 @@ export function BuddyChat({
               autoComplete="off"
               enterKeyHint="send"
               maxLength={MAX_QUESTION}
-              className="h-11 w-full rounded-full border border-line-strong bg-surface px-4 text-[0.9375rem] text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
+              className="h-11 w-full rounded-full border border-line-strong bg-surface px-4 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
             />
           </label>
           <button

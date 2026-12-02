@@ -69,7 +69,7 @@ export function NotificationsScreen() {
   if (!session) {
     return (
       <div className="page-wrap flex max-w-[620px] flex-col gap-4 py-10 sm:py-14">
-        <h1 className="text-[2rem] leading-tight font-bold tracking-[-0.04em]">
+        <h1 className="text-3xl leading-tight font-bold tracking-[-0.04em]">
           Sign in to see your notifications
         </h1>
         <ButtonLink href="/sign-in" variant="secondary" className="self-start">
@@ -83,7 +83,7 @@ export function NotificationsScreen() {
     <div className="page-wrap flex max-w-[760px] flex-col gap-6 py-10 sm:py-14">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-[2.25rem] leading-none font-bold tracking-[-0.045em]">
+          <h1 className="text-3xl leading-none font-bold tracking-[-0.045em]">
             Notifications
           </h1>
           <p className="text-muted">

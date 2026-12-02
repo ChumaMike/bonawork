@@ -59,7 +59,7 @@ function TrailPlace({ role }: { role: ProcurementRole }) {
             <li
               key={key}
               aria-current={mine ? "step" : undefined}
-              className="flex items-center gap-3 py-1.5 text-[0.95rem]"
+              className="flex items-center gap-3 py-1.5 text-sm"
             >
               <span
                 aria-hidden="true"

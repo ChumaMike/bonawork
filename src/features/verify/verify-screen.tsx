@@ -283,7 +283,7 @@ export function VerifyScreen() {
       <div className="no-print flex flex-col gap-4">
         <Card>
           <h2 className="text-xl">{v.howTitle}</h2>
-          <ol className="mt-4 flex flex-col gap-3 text-[0.95rem]">
+          <ol className="mt-4 flex flex-col gap-3 text-sm">
             {v.how.map((line, index) => (
               <li key={line} className="flex gap-3">
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-medium text-brand-strong">
@@ -302,7 +302,7 @@ export function VerifyScreen() {
               {v.receiptTitle}
             </summary>
             <div className="pb-4">
-              <p className="text-[0.95rem] text-muted">{v.receiptBody}</p>
+              <p className="text-sm text-muted">{v.receiptBody}</p>
               <a
                 href={VERIFY_URL}
                 target="_blank"

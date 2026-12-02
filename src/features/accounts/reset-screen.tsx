@@ -61,7 +61,7 @@ export function ResetScreen() {
 
   return (
     <div className="page-wrap flex max-w-[560px] flex-col gap-6 py-10 sm:py-14">
-      <h1 className="text-[2.1rem] leading-none font-bold tracking-[-0.045em] sm:text-[2.6rem]">
+      <h1 className="text-3xl leading-none font-bold tracking-[-0.045em] sm:text-4xl">
         Choose a new password
       </h1>
       {state === "loading" ? (
@@ -70,7 +70,7 @@ export function ResetScreen() {
         </p>
       ) : state !== "open" ? (
         <>
-          <p className="text-[1.05rem] leading-relaxed text-muted">{CLOSED[state]}</p>
+          <p className="text-base leading-relaxed text-muted">{CLOSED[state]}</p>
           <ButtonLink href="/sign-in" variant="secondary" className="self-start">
             Go to sign in
           </ButtonLink>
@@ -79,7 +79,7 @@ export function ResetScreen() {
         <form
           onSubmit={submit}
           noValidate
-          className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-6"
+          className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6"
         >
           <label className="flex flex-col gap-1.5 font-medium">
             New password

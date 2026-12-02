@@ -1,29 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
-import {
-  Container,
-  Notice,
-  PageError,
-  PageHero,
-  PageLoading,
-} from "@/components/ui/page";
-import { getApi } from "@/data/api";
-import { useAudience } from "@/data/audience";
-import { useQuery } from "@/data/use-query";
+import { Notice } from "@/components/ui/page";
 import { solanaAddressUrl } from "@/lib/solana-explorer";
 import { PollarFund, type PollarFunded } from "@/features/agent/pollar-fund";
-import { CaseEvidence } from "@/features/evidence/case-evidence";
-import { RepairExceptions } from "./exceptions";
 import { RepairScout, type ConfirmedBudget } from "@/features/agent/repair-scout";
-import { ReadAloud } from "@/features/agent/voice";
-import { WhereMoney } from "@/features/agent/where-money";
 import {
   EscrowApiError,
   escrowApi,
@@ -43,7 +28,7 @@ import {
  * Unix seconds on this device, ticking once a second. Only for countdowns:
  * the chain's clock decides when a release is allowed.
  */
-function useLocalClock() {
+export function useLocalClock() {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {
     const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
@@ -53,9 +38,9 @@ function useLocalClock() {
 }
 
 const STATE_TEXT: Record<EscrowTranche["state"], string> = {
-  Pending: "Waiting for the contractor to claim",
-  Claimed: "Claimed. Waiting for the independent reviewer",
-  Verified: "Verified. Challenge window open",
+  Pending: "Waiting for the contractor to ask for it",
+  Claimed: "Asked for. Waiting for the reviewer",
+  Verified: "Signed by the reviewer. Waiting time running",
   Disputed: "The school objected. Frozen until BonaWork decides",
   Released: "Released to the payee (sandbox payout)",
   Refunded: "Refunded to the funder",
@@ -66,8 +51,8 @@ const STEP_TEXT: Record<EscrowTx["step"], string> = {
   cash_in: "Sandbox cash-in",
   fund: "Test rand moved into the vault",
   activate: "Escrow marked funded",
-  claim: "Contractor claimed",
-  verify: "Reviewer verified",
+  claim: "Contractor asked for a check",
+  verify: "Reviewer signed a check",
   release: "Released (sandbox payout)",
   refund: "Refunded to the funder",
   sweep: "Extra money returned to the funder",
@@ -135,7 +120,7 @@ const centsToRand = (cents: number) => (cents / 100).toFixed(2);
 
 type FundMethod = "pollar" | "demo";
 
-function FundForm({
+export function FundForm({
   issueId,
   onDone,
   existing,
@@ -268,7 +253,7 @@ function FundForm({
     <Card data-testid="fund-escrow" className="flex flex-col gap-4">
       <h2 className="text-xl">Fund this repair</h2>
       <SandboxBadge />
-      <p className="text-[0.95rem] text-muted">
+      <p className="text-sm text-muted">
         The money waits in an escrow on Solana devnet. The independent reviewer makes two
         checks. Each check releases its part: materials are paid on verified delivery, the
         rest when the work is done.
@@ -327,7 +312,7 @@ function FundForm({
               />
             </Field>
             {budget?.pilot ? (
-              <p className="text-[0.95rem]" data-testid="fund-pilot-times">
+              <p className="text-sm" data-testid="fund-pilot-times">
                 After the reviewer signs a check, its money waits{" "}
                 {plainWait(budget.pilot.challengeSeconds)} before it can be released. In
                 that time the school can object. BonaWork sets this time for every repair.
@@ -335,7 +320,7 @@ function FundForm({
             ) : (
               <Field
                 id="fund-window"
-                label="Challenge window"
+                label="Waiting time"
                 hint="Time after a review in which a release can still be stopped."
               >
                 <Select
@@ -411,7 +396,7 @@ function FundForm({
  * The school confirms what the repair needs with Repair Scout. The confirmed
  * budget prefills the funder's amounts; it does not create or fund anything.
  */
-function SchoolBudget({
+export function SchoolBudget({
   issueId,
   issueText,
   budget,
@@ -465,7 +450,7 @@ function SchoolBudget({
       ) : null}
       <fieldset className="flex flex-col gap-3" data-testid="check-deadlines">
         <legend className="font-semibold">How long each check may take</legend>
-        <p className="text-[0.95rem] text-muted">
+        <p className="text-sm text-muted">
           Counted in days from when the money is locked. A check that is not signed by its
           deadline goes back to the funder. Set these before you confirm the job.
         </p>
@@ -558,13 +543,14 @@ function ClaimForm({
 
 // ---------------------------------------------------------------- tranche
 
-function TrancheCard({
+export function TrancheCard({
   issueId,
   tranche,
   escrow,
   now,
   role,
   onChanged,
+  plain = false,
 }: {
   issueId: string;
   tranche: EscrowTranche;
@@ -572,10 +558,13 @@ function TrancheCard({
   now: number;
   role: string | null;
   onChanged: () => void;
+  /** Inside a step that already names the check: no card and no heading. */
+  plain?: boolean;
 }) {
   const [busy, setBusy] = useState<"release" | "refund" | null>(null);
   const [error, setError] = useState<EscrowApiError | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const Wrap = plain ? "div" : Card;
   const challengeLeft = Number(tranche.challengeUntil) - now;
   const expired =
     (tranche.state === "Pending" || tranche.state === "Claimed") &&
@@ -599,21 +588,31 @@ function TrancheCard({
   }
 
   return (
-    <Card
-      className="flex flex-col gap-3"
+    <Wrap
+      className={plain ? "flex flex-col gap-3" : "flex flex-col gap-3"}
       data-testid={`tranche-${tranche.index}`}
       data-state={tranche.state}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-lg">{tranche.label}</h3>
-        <p className="font-mono text-lg font-medium">{tranche.amountLabel}</p>
-      </div>
-      <p className="font-medium" data-testid={`tranche-${tranche.index}-state`}>
+      {plain ? null : (
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-lg">{tranche.label}</h3>
+          <p className="font-mono text-lg font-medium">{tranche.amountLabel}</p>
+        </div>
+      )}
+      <p
+        className={plain ? "sr-only" : "font-medium"}
+        data-testid={`tranche-${tranche.index}-state`}
+      >
         {STATE_TEXT[tranche.state]}
       </p>
       <p className="text-sm text-muted">{tranche.detail}</p>
       <p className="text-sm" data-testid={`tranche-${tranche.index}-payee`}>
-        Released to: the {tranche.payee.role}
+        {tranche.state === "Released"
+          ? "Released to"
+          : tranche.state === "Refunded"
+            ? "Was to go to"
+            : "Goes to"}
+        : the {tranche.payee.role}
         {tranche.payee.demo ? " (test key, devnet)" : ""}{" "}
         <a
           href={solanaAddressUrl(tranche.payee.address)}
@@ -627,13 +626,10 @@ function TrancheCard({
 
       {tranche.state === "Verified" ? (
         <div className="flex flex-col gap-2">
-          <p
-            data-testid={`tranche-${tranche.index}-countdown`}
-            className="text-[0.95rem]"
-          >
+          <p data-testid={`tranche-${tranche.index}-countdown`} className="text-sm">
             {challengeLeft > 0
-              ? `Challenge window ends in about ${formatWait(challengeLeft)}. The chain decides the exact moment.`
-              : "The challenge window has ended. Anyone can release this part now."}
+              ? `The waiting time ends in about ${formatWait(challengeLeft)}. Solana decides the exact moment.`
+              : "The waiting time has ended. Anyone can release this part now."}
           </p>
           <Button
             onClick={() => act("release")}
@@ -675,14 +671,14 @@ function TrancheCard({
           </a>
         </p>
       ) : null}
-    </Card>
+    </Wrap>
   );
 }
 
 // ------------------------------------------------------------------ sweep
 
 /** Shown when the vault holds more than the open checks are owed. */
-function SweepCard({
+export function SweepCard({
   issueId,
   escrow,
   onDone,
@@ -734,7 +730,7 @@ function SweepCard({
 // ----------------------------------------------------------------- screen
 
 /** One plain paragraph for read-aloud: where the money is, check by check. */
-function spokenSummary(escrow: PublicEscrow): string {
+export function spokenSummary(escrow: PublicEscrow): string {
   const parts = [
     `This repair has ${escrow.totalLabel} of test rand in escrow on Solana devnet.`,
     `The vault holds ${escrow.vault.label ?? "an unknown amount"} now.`,
@@ -747,127 +743,12 @@ function spokenSummary(escrow: PublicEscrow): string {
   return parts.join(" ");
 }
 
-export function EscrowView({
-  issueId,
-  escrow,
-  role,
-  reload,
-  setEscrow,
-  budget = null,
-  reloadBudget = () => {},
-  issueText = "",
-}: {
-  issueId: string;
-  escrow: PublicEscrow | null;
-  role: string | null;
-  reload: () => void;
-  setEscrow: (e: PublicEscrow) => void;
-  /** The school's confirmed Repair Scout budget, if any. */
-  budget?: RepairBudget | null;
-  reloadBudget?: () => void;
-  /** The case's own words, the starting point for Repair Scout. */
-  issueText?: string;
-}) {
-  const now = useLocalClock();
-
-  if (!escrow) {
-    if (role === "buyer") {
-      return (
-        <FundForm
-          key={budget?.confirmedAt ?? "no-budget"}
-          issueId={issueId}
-          onDone={setEscrow}
-          existing={null}
-          budget={budget}
-        />
-      );
-    }
-    if (role === "school_admin") {
-      return (
-        <SchoolBudget
-          issueId={issueId}
-          issueText={issueText}
-          budget={budget}
-          onSaved={reloadBudget}
-        />
-      );
-    }
-    return (
-      <Notice icon="info" title="No escrow yet">
-        <p>No one has funded this repair yet.</p>
-        {role === null ? (
-          <p className="mt-1 text-sm text-muted">
-            Funders{" "}
-            <Link href={`/sign-in?next=/issues/${issueId}/escrow`} className="underline">
-              sign in
-            </Link>{" "}
-            to fund it.
-          </p>
-        ) : null}
-      </Notice>
-    );
-  }
-
+/** Every Solana transaction sent for this repair, and where it lives on devnet. */
+export function ChainRecord({ escrow }: { escrow: PublicEscrow }) {
   return (
-    <div className="flex flex-col gap-5">
-      <SandboxBadge />
-      {escrow.chainError ? (
-        <Notice tone="warning" icon="alert" title="Could not read the chain">
-          <p>{escrow.chainError}</p>
-        </Notice>
-      ) : null}
-      {escrow.tranches ? <ReadAloud text={spokenSummary(escrow)} /> : null}
-
-      <dl className="grid grid-cols-2 gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card">
-        <div>
-          <dt className="text-sm text-muted">Total</dt>
-          <dd className="font-mono font-medium">{escrow.totalLabel}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted">In the vault now</dt>
-          <dd className="font-mono font-medium">{escrow.vault.label ?? "unknown"}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted">Funded</dt>
-          <dd className="font-medium" data-testid="escrow-funded">
-            {escrow.funded === null ? "unknown" : escrow.funded ? "Yes" : "Not yet"}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted">Challenge window</dt>
-          <dd className="font-medium">{formatWait(escrow.challengeSeconds)}</dd>
-        </div>
-      </dl>
-
-      {escrow.funded === false && role === "buyer" ? (
-        <FundForm issueId={issueId} onDone={setEscrow} existing={escrow} budget={null} />
-      ) : null}
-
-      {escrow.surplus !== null && escrow.surplus !== "0" ? (
-        <SweepCard issueId={issueId} escrow={escrow} onDone={reload} />
-      ) : null}
-
-      {escrow.tranches?.map((t) => (
-        <TrancheCard
-          key={t.index}
-          issueId={issueId}
-          tranche={t}
-          escrow={escrow}
-          now={now}
-          role={role}
-          onChanged={reload}
-        />
-      ))}
-
-      <Button variant="quiet" onClick={reload} className="self-start">
-        <Icon name="clock" className="size-4" />
-        Read the chain again
-      </Button>
-
-      {!escrow.legacy ? <WhereMoney escrow={escrow.escrow.address} /> : null}
-
+    <>
       <Card className="flex flex-col gap-3">
-        <h2 className="text-lg">Transactions</h2>
+        <h3 className="text-lg">Transactions</h3>
         {escrow.transactions.length === 0 ? (
           <p className="text-muted">None yet.</p>
         ) : (
@@ -892,7 +773,7 @@ export function EscrowView({
       </Card>
 
       <Card className="flex flex-col gap-2 text-sm">
-        <h2 className="text-lg">On Solana devnet</h2>
+        <h3 className="text-lg">Addresses</h3>
         <p>
           Escrow{" "}
           <a
@@ -931,55 +812,6 @@ export function EscrowView({
             : shortKey(escrow.reviewer.address)}
         </p>
       </Card>
-    </div>
-  );
-}
-
-/** The public escrow page of a case: `/issues/:id/escrow`. */
-export function EscrowScreen() {
-  const { issueId } = useParams<{ issueId: string }>();
-  const audience = useAudience();
-  const role = audience.status === "ready" ? audience.role : null;
-  const issue = useQuery(`issue:${issueId}`, () => getApi().getIssue(issueId));
-  const escrow = useQuery(`escrow:${issueId}`, () => escrowApi.get(issueId));
-  const budget = useQuery(`budget:${issueId}`, () =>
-    escrowApi.budget(issueId).catch(() => null),
-  );
-  const now = useLocalClock();
-
-  if (escrow.error) return <PageError onRetry={escrow.reload} />;
-  if (escrow.data === undefined || budget.data === undefined) return <PageLoading />;
-
-  return (
-    <>
-      <PageHero
-        back={{
-          href: `/issues/${issueId}`,
-          label: issue.data?.title ?? "Back to the case",
-        }}
-        eyebrow="Escrow on Solana devnet"
-        title="Repair money"
-        intro="Test rand held for this repair. The reviewer makes two checks; each one releases its part."
-      />
-      <Container size="narrow">
-        <EscrowView
-          issueId={issueId}
-          escrow={escrow.data}
-          role={role}
-          reload={escrow.reload}
-          setEscrow={escrow.setData}
-          budget={budget.data}
-          reloadBudget={budget.reload}
-          issueText={issue.data ? `${issue.data.title}. ${issue.data.description}` : ""}
-        />
-        <RepairExceptions
-          issueId={issueId}
-          escrow={escrow.data}
-          now={now}
-          onChanged={escrow.reload}
-        />
-        <CaseEvidence repairId={issueId} />
-      </Container>
     </>
   );
 }

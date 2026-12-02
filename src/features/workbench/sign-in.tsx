@@ -54,10 +54,10 @@ export function DemoSignIn() {
   return (
     <div className="page-wrap flex flex-col gap-8 py-10 sm:py-14">
       <header className="flex max-w-[640px] flex-col gap-3">
-        <h1 className="text-[2.25rem] leading-none font-bold tracking-[-0.045em] sm:text-5xl">
+        <h1 className="text-3xl leading-none font-bold tracking-[-0.045em] sm:text-5xl">
           Sign in to BonaWork
         </h1>
-        <p className="text-[1.1rem] leading-relaxed text-muted">
+        <p className="text-lg leading-relaxed text-muted">
           Schools, funders, contractors and reviewers each see their own work on a repair.
         </p>
       </header>
@@ -69,7 +69,7 @@ export function DemoSignIn() {
         >
           <h2
             id="test-accounts-title"
-            className="text-[1.375rem] font-semibold tracking-[-0.02em]"
+            className="text-xl font-semibold tracking-[-0.02em]"
           >
             Or use a test account
           </h2>
@@ -92,9 +92,7 @@ export function DemoSignIn() {
                   )}
                 >
                   <span>
-                    <span className="block text-[1.15rem] font-semibold">
-                      {CAST[p].name}
-                    </span>
+                    <span className="block text-lg font-semibold">{CAST[p].name}</span>
                     <span className="text-sm text-muted">
                       {DOES[p].who}
                       {p === current ? " · you now" : ""}
@@ -178,15 +176,12 @@ function EmailSignIn() {
   return (
     <section
       aria-labelledby="email-sign-in-title"
-      className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-6"
+      className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5 rounded-2xl border border-line bg-surface p-6"
     >
-      <h2
-        id="email-sign-in-title"
-        className="text-[1.375rem] font-semibold tracking-[-0.02em]"
-      >
+      <h2 id="email-sign-in-title" className="text-xl font-semibold tracking-[-0.02em]">
         Sign in with email
       </h2>
-      <p className="text-[0.95rem] leading-normal text-muted">
+      <p className="text-sm leading-normal text-muted">
         Funders can also lock money from an email wallet (Pollar), so they never handle
         crypto.
       </p>

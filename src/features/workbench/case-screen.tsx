@@ -44,7 +44,7 @@ function CaseLayout({
           <Link href="/schools" className="text-sm text-muted">
             {school}
           </Link>
-          <h1 className="text-[1.7rem] leading-[1.06] font-bold tracking-[-0.04em] sm:text-[2.75rem]">
+          <h1 className="text-2xl leading-[1.06] font-bold tracking-[-0.04em] sm:text-4xl">
             {title}
           </h1>
         </div>
@@ -55,7 +55,7 @@ function CaseLayout({
             priority
             shape="free"
             sizes="(min-width: 640px) 260px, 100vw"
-            className="-mx-4 h-44 w-[calc(100%+2rem)] sm:mx-0 sm:h-[170px] sm:w-[260px] sm:rounded-[14px]"
+            className="-mx-4 h-44 w-[calc(100%+2rem)] sm:mx-0 sm:h-[170px] sm:w-[260px] sm:rounded-xl"
           />
           <figcaption className="text-xs text-faint">Example photo</figcaption>
         </figure>
@@ -178,7 +178,7 @@ function LiveBand({
           <p className="text-sm text-muted">{step.why}</p>
         </div>
         {demo.shared ? (
-          <p className="text-[0.95rem]">
+          <p className="text-sm">
             You are watching a shared sample case, so the buttons are off.
           </p>
         ) : (

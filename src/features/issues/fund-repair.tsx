@@ -59,7 +59,7 @@ export function FundRepair({
   return (
     <Card data-testid="fund-repair" className="flex flex-col gap-3">
       <h2 className="text-xl">{f.title}</h2>
-      <p className="text-[0.95rem] text-muted">{f.body}</p>
+      <p className="text-sm text-muted">{f.body}</p>
       <ButtonLink href={fundRepairHref(issue.id, audience)} className="w-full">
         {f.action}
         <Icon name="arrowRight" className="size-5" />

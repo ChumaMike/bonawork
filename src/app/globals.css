@@ -88,10 +88,12 @@
   --text-6xl: clamp(3.25rem, 2.4rem + 3.6vw, 4.75rem);
 
   /* Radius, shadow, focus */
+  /* Three corner sizes: 12px for fields, rows and small panels (md, lg, xl),
+     20px for panels (2xl), and full round for pills and main buttons. */
   --radius-sm: 0.375rem;
-  --radius-md: 0.625rem;
-  --radius-lg: 0.875rem;
-  --radius-xl: 1.125rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.75rem;
   --radius-2xl: 1.25rem;
   --radius-3xl: 1.75rem;
 

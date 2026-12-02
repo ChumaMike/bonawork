@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ApiError } from "@/data/errors";
-import { setSessionFromServer, useSession } from "@/data/session";
+import { setSessionFromServer, signOut, useSession } from "@/data/session";
 import {
   ORGANISATION_KIND_NAME,
   ROLE_DOES,
@@ -63,7 +63,7 @@ export function AccountScreen() {
   if (!session) {
     return (
       <div className="page-wrap flex max-w-[620px] flex-col gap-4 py-10 sm:py-14">
-        <h1 className="text-[2rem] leading-tight font-bold tracking-[-0.04em]">
+        <h1 className="text-3xl leading-tight font-bold tracking-[-0.04em]">
           Sign in to see your account
         </h1>
         <ButtonLink href="/sign-in" variant="secondary" className="self-start">
@@ -91,10 +91,10 @@ export function AccountScreen() {
   return (
     <div className="page-wrap flex max-w-[760px] flex-col gap-10 py-10 sm:py-14">
       <header className="flex flex-col gap-3">
-        <h1 className="text-[2.25rem] leading-none font-bold tracking-[-0.045em]">
+        <h1 className="text-3xl leading-none font-bold tracking-[-0.045em]">
           Your account
         </h1>
-        <p className="text-[1.1rem] text-muted">
+        <p className="text-lg text-muted">
           {user.displayName},{" "}
           {user.operator ? "operator" : ROLE_NAME[user.role].toLowerCase()}
           {organisation ? ` at ${organisation.name}` : ""}.
@@ -122,8 +122,8 @@ export function AccountScreen() {
       ) : null}
 
       <section aria-labelledby="devices-title" className="flex flex-col gap-3">
-        <h2 id="devices-title" className="text-[1.5rem] font-semibold tracking-[-0.02em]">
-          Signed in on other devices
+        <h2 id="devices-title" className="text-xl font-semibold tracking-[-0.02em]">
+          Signing out
         </h2>
         <p className="max-w-[640px] text-muted">
           If you lost a phone or used someone else&apos;s computer, sign out everywhere.
@@ -134,7 +134,14 @@ export function AccountScreen() {
             {error}
           </p>
         ) : null}
-        <div>
+        <div className="flex flex-wrap gap-3">
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => void signOut().then(() => router.push("/sign-in"))}
+          >
+            Sign out of this device
+          </Button>
           <Button
             variant="secondary"
             loading={busy}
@@ -189,10 +196,7 @@ function Organisation({
 
   return (
     <section aria-labelledby="organisation-title" className="flex flex-col gap-4">
-      <h2
-        id="organisation-title"
-        className="text-[1.5rem] font-semibold tracking-[-0.02em]"
-      >
+      <h2 id="organisation-title" className="text-xl font-semibold tracking-[-0.02em]">
         {organisation.name}
       </h2>
       <p className="max-w-[640px] text-muted">
@@ -226,7 +230,7 @@ function Organisation({
       </ul>
       {organisation.admin ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
-          <h3 className="text-[1.125rem] font-semibold">Invite a colleague</h3>
+          <h3 className="text-lg font-semibold">Invite a colleague</h3>
           <p className="text-muted">
             They get the same role as you. BonaWork approves the account before they can
             work on a repair.

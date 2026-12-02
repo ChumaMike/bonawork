@@ -294,7 +294,7 @@ export function Notice({
       <div className="min-w-0 flex-1 self-center">
         {title ? <p className="font-semibold">{title}</p> : null}
         {children ? (
-          <div className={cn(title && "mt-1", "text-[0.95rem]")}>{children}</div>
+          <div className={cn(title && "mt-1", "text-sm")}>{children}</div>
         ) : null}
       </div>
     </div>

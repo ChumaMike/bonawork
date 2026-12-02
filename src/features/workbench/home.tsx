@@ -39,7 +39,7 @@ export function LiveRepairs() {
       className="flex flex-col gap-1 border-t border-line pt-7"
       data-testid="live-repairs"
     >
-      <h2 id="live-title" className="mb-3 text-[1.375rem] font-semibold tracking-[-0.02em]">
+      <h2 id="live-title" className="mb-3 text-xl font-semibold tracking-[-0.02em]">
         Repairs on the line now
       </h2>
       <Row
@@ -90,7 +90,7 @@ function Row({
       className="grid items-center gap-3 border-b border-line py-4 text-ink sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6"
     >
       <span>
-        <span className="block text-[1.05rem] font-semibold">{title}</span>
+        <span className="block text-base font-semibold">{title}</span>
         <span className="text-sm text-muted">{sub}</span>
       </span>
       <MiniLine fill={fill} stopped={stopped} />

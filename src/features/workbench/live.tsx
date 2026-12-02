@@ -138,12 +138,12 @@ export function DoneCard({ step, person }: { step: StepInfo; person: DemoPerson 
     >
       <span
         aria-hidden
-        className="grid size-11 shrink-0 place-items-center rounded-full bg-st-verified text-[1.4rem] font-bold text-white"
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-st-verified text-xl font-bold text-white"
       >
         ✓
       </span>
       <span className="flex flex-col gap-1">
-        <span className="text-[1.2rem] font-semibold">{done.title}</span>
+        <span className="text-lg font-semibold">{done.title}</span>
         <span className="text-muted">{done.line}</span>
       </span>
     </div>
@@ -157,10 +157,10 @@ export function NotYourTurn({ step, person }: { step: StepInfo; person: DemoPers
   return (
     <div className="flex flex-col gap-4" data-testid="not-your-turn">
       <DoneCard step={step} person={person} />
-      <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.035em] sm:text-[2.1rem]">
+      <h2 className="text-2xl leading-tight font-semibold tracking-[-0.035em] sm:text-3xl">
         Nothing for you right now
       </h2>
-      <p className="max-w-prose text-[1.05rem] text-muted">
+      <p className="max-w-prose text-base text-muted">
         Next, {next === "public" ? "anyone" : CAST[next].name}: {step.title}.{" "}
         {person === next ? "" : step.why}
       </p>
@@ -207,7 +207,7 @@ export function StartHere({ person }: { person: DemoPerson }) {
   const { become, busy, error } = useBecome();
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.035em]">
+      <h2 className="text-2xl leading-tight font-semibold tracking-[-0.035em]">
         No repair open yet
       </h2>
       <p className="max-w-prose text-muted">

@@ -78,7 +78,10 @@ export function MoneyLine({
   return (
     <section aria-label={label} className="relative" data-testid="money-line">
       {/* The track and the blue reach, across: wide screens only. */}
-      <div aria-hidden="true" className="absolute inset-x-0 top-[11px] hidden h-1 bg-line lg:block" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 top-[11px] hidden h-1 bg-line lg:block"
+      />
       <div
         aria-hidden="true"
         className="absolute left-0 top-[11px] hidden h-1 bg-brand lg:block"
@@ -147,13 +150,18 @@ function StationItem({
           <p
             className={cn(
               "leading-none font-bold tracking-[-0.04em] tabular-nums",
-              size === "lg" ? "text-[2.5rem] sm:text-[3.25rem]" : "text-[1.6rem] sm:text-[2.1rem]",
+              size === "lg" ? "text-4xl sm:text-5xl" : "text-2xl sm:text-3xl",
               amountTone,
             )}
           >
             {station.amount}
           </p>
-          <p className={cn("mt-1.5 font-semibold", size === "lg" ? "text-[1.05rem]" : "text-[0.95rem]")}>
+          <p
+            className={cn(
+              "mt-1.5 font-semibold",
+              size === "lg" ? "text-base" : "text-sm",
+            )}
+          >
             {station.label}
             <span className="sr-only">, {STATE_WORD[station.state]}</span>
           </p>
@@ -161,7 +169,7 @@ function StationItem({
         {events ? (
           station.events.map((e, i) => <EventLine key={i} event={e} onAmber={amber} />)
         ) : (
-          <p className="text-[0.95rem] leading-normal text-muted">
+          <p className="text-sm leading-normal text-muted">
             {station.events.map((e) => e.text).join(" ")}
           </p>
         )}
@@ -176,11 +184,20 @@ export function MiniLine({ fill, stopped = false }: { fill: number; stopped?: bo
   return (
     <span aria-hidden="true" className="relative block h-3.5 w-full">
       <span className="absolute inset-x-0 top-[5px] h-1 rounded-full bg-line" />
-      <span className="absolute left-0 top-[5px] h-1 rounded-full bg-brand" style={{ width: pct }} />
+      <span
+        className="absolute left-0 top-[5px] h-1 rounded-full bg-brand"
+        style={{ width: pct }}
+      />
       <span
         className={cn(
           "absolute top-0 size-3.5 -translate-x-1/2 rounded-full border-[3px] bg-surface",
-          stopped ? "border-danger" : fill >= 1 ? "border-brand bg-brand" : fill > 0 ? "border-accent" : "border-line-strong",
+          stopped
+            ? "border-danger"
+            : fill >= 1
+              ? "border-brand bg-brand"
+              : fill > 0
+                ? "border-accent"
+                : "border-line-strong",
         )}
         style={{ left: fill <= 0 ? "7px" : fill >= 1 ? "calc(100% - 7px)" : pct }}
       />
@@ -202,10 +219,19 @@ export function SplitBar({
   return (
     <div
       aria-hidden="true"
-      className={cn("flex gap-[3px] overflow-hidden rounded-md", size === "sm" ? "h-2" : "h-3")}
+      className={cn(
+        "flex gap-[3px] overflow-hidden rounded-md",
+        size === "sm" ? "h-2" : "h-3",
+      )}
     >
-      <span style={{ flex: `${split[0]} 1 0` }} className={lit[0] ? "bg-accent" : "bg-sun"} />
-      <span style={{ flex: `${split[1]} 1 0` }} className={lit[1] ? "bg-accent" : "bg-sun"} />
+      <span
+        style={{ flex: `${split[0]} 1 0` }}
+        className={lit[0] ? "bg-accent" : "bg-sun"}
+      />
+      <span
+        style={{ flex: `${split[1]} 1 0` }}
+        className={lit[1] ? "bg-accent" : "bg-sun"}
+      />
     </div>
   );
 }
