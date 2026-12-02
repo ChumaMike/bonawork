@@ -1,3 +1,4 @@
+import { recordAdmin } from "@/server/auth/audit";
 import { requireSession } from "@/server/auth/session";
 import { cancelUnfundedCase, escrowDeps, escrowRoute } from "@/server/escrow";
 import { findCaseParty } from "@/server/escrow/parties";
@@ -24,6 +25,15 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
     reportIdOrReference: id,
     actor: session.actor,
   });
+  if (session.actor.operator) {
+    await recordAdmin(scope.ctx.db, {
+      actorId: session.actor.id,
+      action: "funding_cancelled",
+      subjectType: "repair",
+      subjectId: report.id,
+      summary: "Cancelled funding that was started and not completed.",
+    });
+  }
   await notifyRepair(scope.ctx.db, id, {
     type: "funding_cancelled",
     id: sent.signature,

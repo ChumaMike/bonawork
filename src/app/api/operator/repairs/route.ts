@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { recordAdmin } from "@/server/auth/audit";
 import { requireOperator, requireSession } from "@/server/auth/session";
 import { schema } from "@/server/db";
 import { listRepairsForOperator } from "@/server/escrow/mine";
@@ -79,6 +80,13 @@ export const POST = route(async (request) => {
     reportIdOrReference: body.repairId,
     reviewerId: body.reviewerId,
     actor: session.actor,
+  });
+  await recordAdmin(scope.ctx.db, {
+    actorId: session.actor.id,
+    action: "reviewer_assigned",
+    subjectType: "repair",
+    subjectId: body.repairId,
+    summary: "Assigned a reviewer to a repair.",
   });
   const after = await board(scope, session.actor);
   const repair = after.repairs.find(

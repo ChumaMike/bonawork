@@ -12,6 +12,7 @@ import type { InstitutionRow } from "../../../database/schema";
 import type { AccountActor } from "../auth/accounts";
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
+import { recordAdmin } from "../auth/audit";
 
 export type NewSchool = {
   name: string;
@@ -81,5 +82,13 @@ export async function addSchool(
     createdAt: at,
   };
   await db.insert(schema.institutions).values(row);
+  await recordAdmin(db, {
+    actorId: input.actor.id,
+    action: "school_added",
+    subjectType: "school",
+    subjectId: row.id,
+    summary: `Added the school "${row.name}".`,
+    now: input.now,
+  });
   return row;
 }

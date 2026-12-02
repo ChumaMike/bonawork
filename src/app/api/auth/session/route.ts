@@ -85,7 +85,7 @@ export const POST = route(async (request) => {
     throw new HttpError("forbidden", "This account is suspended. Contact BonaWork.");
   }
   await recordSignIn(ctx.db, user);
-  const token = createSessionToken(user.id, ctx.secret);
+  const token = createSessionToken(user.id, ctx.secret, Date.now(), user.sessionVersion);
   return ok(toSession(sessionFor(user)), 200, {
     "set-cookie": sessionCookie(token, ctx.env.NODE_ENV === "production"),
   });

@@ -11,6 +11,9 @@ const Create = z.object({
   email: z.string().trim().toLowerCase().email().max(254).nullish().or(z.literal("")),
   note: z.string().trim().max(200).nullish(),
   operator: z.boolean().optional(),
+  /** The funder, contractor or reviewer organisation the person joins. */
+  organisationId: z.uuid().nullish(),
+  orgAdmin: z.boolean().optional(),
 });
 
 const Revoke = z.object({ id: z.uuid() });
@@ -28,8 +31,10 @@ export const GET = route(async (request) => {
 });
 
 /**
- * `POST /api/invites` — an operator (any role), or a school for its own
- * contractors. Returns the one-time link to send to the person. The link is
+ * `POST /api/invites` — an operator (any role), a school for its own
+ * contractors, or an organisation's administrator for colleagues in that
+ * organisation. An account made from anyone's invite but an operator's waits
+ * for an operator's approval. Returns the one-time link to send to the person. The link is
  * not stored and cannot be shown again; make a new invite if it is lost.
  */
 export const POST = route(async (request) => {
@@ -44,6 +49,8 @@ export const POST = route(async (request) => {
       email: body.email || null,
       note: body.note ?? null,
       operator: body.operator ?? false,
+      organisationId: body.organisationId ?? null,
+      orgAdmin: body.orgAdmin ?? false,
     },
   });
   return ok(

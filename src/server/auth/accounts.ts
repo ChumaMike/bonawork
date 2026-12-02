@@ -16,6 +16,8 @@ import type { AccountLinkRow, UserRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
 import type { Actor } from "../reports/common";
+import { recordAdmin } from "./audit";
+import { ORGANISATION_ROLE, findOrganisation } from "./organisations";
 import { hashPassword } from "./password";
 
 export const MIN_PASSWORD_LENGTH = 10;
@@ -43,6 +45,18 @@ const PUBLIC_LABEL: Record<UserRole, (code: string) => string> = {
   payment_approver: () => "Payment approver",
 };
 
+/** Each role in plain words, with its article, for the activity record. */
+const ROLE_WORDS: Record<UserRole, string> = {
+  reporter: "a community reporter",
+  school_admin: "a school admin",
+  district_official: "a district official",
+  independent_reviewer: "a reviewer",
+  buyer: "a funder",
+  supplier: "a contractor",
+  receiving_officer: "a receiving officer",
+  payment_approver: "a payment approver",
+};
+
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
 const isoIn = (ms: number, now: number) => new Date(now + ms).toISOString();
@@ -68,9 +82,19 @@ export type NewInvite = {
   email?: string | null;
   note?: string | null;
   operator?: boolean;
+  /** The organisation the new account joins, and whether as its administrator. */
+  organisationId?: string | null;
+  orgAdmin?: boolean;
 };
 
-function requireMayInvite(actor: AccountActor | null, invite: NewInvite): void {
+/** What the inviter's own account adds to the question of whether they may invite. */
+type Inviter = { approved: boolean; organisationId: string | null; orgAdmin: boolean };
+
+function requireMayInvite(
+  actor: AccountActor | null,
+  invite: NewInvite,
+  inviter: Inviter | null,
+): void {
   // `null` is the command line making the first operator's invite.
   if (actor === null) return;
   // The walk-through's accounts are open to anyone, so they invite nobody.
@@ -78,9 +102,35 @@ function requireMayInvite(actor: AccountActor | null, invite: NewInvite): void {
     throw new HttpError("forbidden", "Test accounts cannot invite people.");
   }
   if (actor.operator) return;
+  if (!inviter?.approved) {
+    throw new HttpError(
+      "forbidden",
+      "BonaWork has not approved your account yet, so you cannot invite people.",
+    );
+  }
+  if (invite.operator)
+    throw new HttpError("forbidden", "Only an operator can invite an operator.");
+  if (invite.orgAdmin) {
+    throw new HttpError(
+      "forbidden",
+      "Only an operator can make someone an organisation's administrator.",
+    );
+  }
+  // A school invites the contractors it works with.
   if (actor.role === "school_admin" && SCHOOL_MAY_INVITE.includes(invite.role)) {
-    if (invite.operator)
-      throw new HttpError("forbidden", "Only an operator can invite an operator.");
+    if (invite.organisationId) {
+      throw new HttpError("forbidden", "A school cannot add people to an organisation.");
+    }
+    return;
+  }
+  // An organisation's administrator invites colleagues into their own
+  // organisation, with the role that organisation holds.
+  if (
+    inviter.orgAdmin &&
+    inviter.organisationId &&
+    invite.organisationId === inviter.organisationId &&
+    invite.role === actor.role
+  ) {
     return;
   }
   throw new HttpError("forbidden", "You cannot invite people with that role.");
@@ -98,8 +148,39 @@ export async function createInvite(
   },
 ): Promise<{ link: AccountLinkRow; token: string }> {
   const { actor, invite } = input;
-  requireMayInvite(actor, invite);
+  let inviter: Inviter | null = null;
+  if (actor) {
+    const [row] = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.id, actor.id))
+      .limit(1);
+    inviter = row
+      ? {
+          approved: row.approvedAt !== null || Boolean(actor.test),
+          organisationId: row.organisationId,
+          orgAdmin: row.orgAdmin,
+        }
+      : null;
+  }
+  requireMayInvite(actor, invite, inviter);
   const now = input.now ?? Date.now();
+
+  const organisationId = invite.organisationId ?? null;
+  if (organisationId) {
+    const organisation = await findOrganisation(db, organisationId);
+    if (!organisation) {
+      throw new HttpError("not_found", "That organisation is not on BonaWork.");
+    }
+    if (ORGANISATION_ROLE[organisation.kind] !== invite.role) {
+      throw new HttpError(
+        "invalid_input",
+        `A ${organisation.kind} organisation takes ${organisation.kind}s only.`,
+      );
+    }
+  } else if (invite.orgAdmin) {
+    throw new HttpError("invalid_input", "Choose the organisation they will administer.");
+  }
 
   let institutionId = invite.institutionId ?? null;
   if (NEEDS_SCHOOL.includes(invite.role)) {
@@ -144,6 +225,8 @@ export async function createInvite(
     institutionId,
     email,
     operator: invite.operator ?? false,
+    organisationId,
+    orgAdmin: invite.orgAdmin ?? false,
     userId: null,
     note: invite.note?.trim() || null,
     createdBy: actor?.id ?? null,
@@ -154,6 +237,16 @@ export async function createInvite(
     revokedAt: null,
   };
   await db.insert(schema.accountLinks).values(link);
+  await recordAdmin(db, {
+    actorId: actor?.id ?? null,
+    action: "invite_made",
+    subjectType: "invite",
+    subjectId: link.id,
+    summary: `Made an invite for ${ROLE_WORDS[invite.role]}${
+      invite.operator ? " who is also an operator" : ""
+    }${organisationId ? (invite.orgAdmin ? ", as an organisation's administrator" : ", into an organisation") : ""}.`,
+    now,
+  });
   return { link, token };
 }
 
@@ -299,6 +392,17 @@ export async function acceptInvite(
         "An account already uses that email address. Sign in instead.",
       );
     }
+    // An operator's invite is the approval. Anyone else's invite makes an
+    // account that waits for an operator.
+    let approved = link.createdBy === null;
+    if (link.createdBy) {
+      const [creator] = await tx
+        .select({ operator: schema.users.operator })
+        .from(schema.users)
+        .where(eq(schema.users.id, link.createdBy))
+        .limit(1);
+      approved = creator?.operator ?? false;
+    }
     const id = randomUUID();
     const code = id.replace(/-/g, "").slice(0, 4).toUpperCase();
     await tx.insert(schema.users).values({
@@ -310,6 +414,9 @@ export async function acceptInvite(
       displayName,
       publicLabel: PUBLIC_LABEL[link.role](code),
       operator: link.operator,
+      organisationId: link.organisationId,
+      orgAdmin: link.orgAdmin,
+      approvedAt: approved ? new Date(now).toISOString() : null,
       createdAt: new Date(now).toISOString(),
     });
     if (!(await useLink(tx, link, id, now))) {
@@ -348,6 +455,8 @@ export async function createResetLink(
     institutionId: null,
     email: null,
     operator: false,
+    organisationId: null,
+    orgAdmin: false,
     userId: user.id,
     note: null,
     createdBy: input.actor.id,
@@ -358,6 +467,14 @@ export async function createResetLink(
     revokedAt: null,
   };
   await db.insert(schema.accountLinks).values(link);
+  await recordAdmin(db, {
+    actorId: input.actor.id,
+    action: "reset_link_made",
+    subjectType: "account",
+    subjectId: input.userId,
+    summary: "Made a password reset link for an account.",
+    now,
+  });
   return { link, token };
 }
 
@@ -386,7 +503,13 @@ export async function resetPassword(
     }
     await tx
       .update(schema.users)
-      .set({ passwordHash, failedSignIns: 0, lockedUntil: null })
+      .set({
+        passwordHash,
+        failedSignIns: 0,
+        lockedUntil: null,
+        // Whoever held an old session, with the old password or without, is out.
+        sessionVersion: sql`${schema.users.sessionVersion} + 1`,
+      })
       .where(eq(schema.users.id, link.userId));
     const [user] = await tx
       .select()
@@ -471,6 +594,14 @@ export async function revokeInvite(
     .update(schema.accountLinks)
     .set({ revokedAt: new Date(input.now ?? Date.now()).toISOString() })
     .where(eq(schema.accountLinks.id, link.id));
+  await recordAdmin(db, {
+    actorId: input.actor.id,
+    action: "invite_cancelled",
+    subjectType: "invite",
+    subjectId: link.id,
+    summary: "Cancelled an invite that had not been used.",
+    now: input.now,
+  });
 }
 
 export type AccountSummary = {
@@ -481,6 +612,10 @@ export type AccountSummary = {
   school: string | null;
   operator: boolean;
   suspended: boolean;
+  /** Waiting for an operator's approval. */
+  pending: boolean;
+  organisation: string | null;
+  orgAdmin: boolean;
   createdAt: string;
 };
 
@@ -491,12 +626,20 @@ export async function listAccounts(
 ): Promise<AccountSummary[]> {
   requireOperator(actor);
   const rows = await db
-    .select({ user: schema.users, school: schema.institutions.name })
+    .select({
+      user: schema.users,
+      school: schema.institutions.name,
+      organisation: schema.organisations.name,
+    })
     .from(schema.users)
     .leftJoin(schema.institutions, eq(schema.institutions.id, schema.users.institutionId))
+    .leftJoin(
+      schema.organisations,
+      eq(schema.organisations.id, schema.users.organisationId),
+    )
     .orderBy(desc(schema.users.createdAt))
     .limit(500);
-  return rows.map(({ user, school }) => ({
+  return rows.map(({ user, school, organisation }) => ({
     id: user.id,
     displayName: user.displayName,
     email: user.email,
@@ -504,6 +647,9 @@ export async function listAccounts(
     school,
     operator: user.operator,
     suspended: user.suspendedAt !== null,
+    pending: user.approvedAt === null && !user.email.endsWith(".demo"),
+    organisation,
+    orgAdmin: user.orgAdmin,
     createdAt: user.createdAt,
   }));
 }
@@ -523,10 +669,97 @@ export async function setSuspended(
       suspendedAt: input.suspended
         ? new Date(input.now ?? Date.now()).toISOString()
         : null,
+      // A suspension also ends every session; a restored account signs in again.
+      ...(input.suspended
+        ? { sessionVersion: sql`${schema.users.sessionVersion} + 1` }
+        : {}),
     })
     .where(eq(schema.users.id, input.userId))
-    .returning({ id: schema.users.id });
+    .returning({ id: schema.users.id, label: schema.users.publicLabel });
   if (done.length === 0) throw new HttpError("not_found", "That account does not exist.");
+  await recordAdmin(db, {
+    actorId: input.actor.id,
+    action: input.suspended ? "account_suspended" : "account_restored",
+    subjectType: "account",
+    subjectId: input.userId,
+    summary: `${input.suspended ? "Suspended" : "Restored"} the account of ${done[0].label}.`,
+    now: input.now,
+  });
+}
+
+/**
+ * An operator approves an account that someone else invited, so it can work
+ * on repairs. Approving twice changes nothing.
+ */
+export async function approveAccount(
+  db: Db,
+  input: { actor: AccountActor; userId: string; now?: number },
+): Promise<void> {
+  requireOperator(input.actor);
+  const [user] = await db
+    .select()
+    .from(schema.users)
+    .where(eq(schema.users.id, input.userId))
+    .limit(1);
+  if (!user) throw new HttpError("not_found", "That account does not exist.");
+  if (user.approvedAt) return;
+  await db
+    .update(schema.users)
+    .set({ approvedAt: new Date(input.now ?? Date.now()).toISOString() })
+    .where(eq(schema.users.id, user.id));
+  await recordAdmin(db, {
+    actorId: input.actor.id,
+    action: "account_approved",
+    subjectType: "account",
+    subjectId: user.id,
+    summary: `Approved the account of ${user.publicLabel}.`,
+    now: input.now,
+  });
+}
+
+/**
+ * Signs an account out everywhere. A person does it for themselves; an
+ * operator does it for anyone, for example after a lost phone.
+ */
+export async function revokeSessions(
+  db: Db,
+  input: { actor: AccountActor; userId: string; now?: number },
+): Promise<number> {
+  const self = input.actor.id === input.userId;
+  if (!self) requireOperator(input.actor);
+  const done = await db
+    .update(schema.users)
+    .set({ sessionVersion: sql`${schema.users.sessionVersion} + 1` })
+    .where(eq(schema.users.id, input.userId))
+    .returning({ version: schema.users.sessionVersion, label: schema.users.publicLabel });
+  if (done.length === 0) throw new HttpError("not_found", "That account does not exist.");
+  await recordAdmin(db, {
+    actorId: input.actor.id,
+    action: "sessions_revoked",
+    subjectType: "account",
+    subjectId: input.userId,
+    summary: self
+      ? "Signed themselves out everywhere."
+      : `Signed ${done[0].label} out everywhere.`,
+    now: input.now,
+  });
+  return done[0].version;
+}
+
+/** Whether this account may work on repairs: approved, or one of the walk-through's. */
+export async function requireApproved(db: Db, userId: string): Promise<void> {
+  const [user] = await db
+    .select({ approvedAt: schema.users.approvedAt, email: schema.users.email })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId))
+    .limit(1);
+  if (!user) throw new HttpError("forbidden", "That account does not exist.");
+  if (user.approvedAt === null && !user.email.endsWith(".demo")) {
+    throw new HttpError(
+      "forbidden",
+      "BonaWork has not approved this account yet. It can work on a repair once it is approved.",
+    );
+  }
 }
 
 // ------------------------------------------------------------- sign-in lock

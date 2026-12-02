@@ -57,7 +57,10 @@ export async function GET(request: Request): Promise<Response> {
     const user = await accountForGoogle(ctx.db, { profile, invite: remembered.invite });
     headers.append(
       "set-cookie",
-      sessionCookie(createSessionToken(user.id, ctx.secret), secure),
+      sessionCookie(
+        createSessionToken(user.id, ctx.secret, Date.now(), user.sessionVersion),
+        secure,
+      ),
     );
     headers.set("location", `${url.origin}/sign-in?go=1`);
     return new Response(null, { status: 302, headers });

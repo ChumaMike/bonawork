@@ -92,6 +92,28 @@ export const institutions = pgTable(
 
 /* ---------------------------------- Users ---------------------------------- */
 
+/* ------------------------------- Organisations ------------------------------ */
+
+export const ORGANISATION_KINDS = ["funder", "contractor", "reviewer"] as const;
+export type OrganisationKind = (typeof ORGANISATION_KINDS)[number];
+
+/**
+ * A funder, contractor or reviewer organisation. Schools are institutions.
+ * Membership is recorded on the user; it grants no access to a repair by
+ * itself (that is the seat on the repair).
+ */
+export const organisations = pgTable(
+  "organisations",
+  {
+    id: uuid("id").primaryKey(),
+    kind: text("kind").notNull().$type<OrganisationKind>(),
+    name: text("name").notNull(),
+    createdBy: uuid("created_by"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("organisations_kind_name_idx").on(t.kind, t.name)],
+);
+
 export const users = pgTable(
   "users",
   {
@@ -122,6 +144,21 @@ export const users = pgTable(
     /** Wrong passwords in a row. Five lock the account for 15 minutes. */
     failedSignIns: integer("failed_sign_ins").notNull().default(0),
     lockedUntil: text("locked_until"),
+    /**
+     * Part of every session cookie. Raising it signs the account out
+     * everywhere: after a password reset, a suspension, or on request.
+     */
+    sessionVersion: integer("session_version").notNull().default(0),
+    /**
+     * When an operator approved the account. An account invited by an operator
+     * is approved as it is made; one invited by a school or an organisation's
+     * admin waits (null) and cannot work on a repair until an operator approves.
+     */
+    approvedAt: text("approved_at"),
+    /** The funder, contractor or reviewer organisation the person belongs to. */
+    organisationId: uuid("organisation_id").references(() => organisations.id),
+    /** May invite colleagues into their own organisation and see its members. */
+    orgAdmin: boolean("org_admin").notNull().default(false),
     createdAt: isoNow(),
   },
   (t) => [
@@ -756,6 +793,27 @@ export const cancelledEscrows = pgTable(
   (t) => [index("cancelled_escrows_report_idx").on(t.reportId)],
 );
 
+/* ---------------------------------- Audit ---------------------------------- */
+
+/**
+ * What operators and administrators did to accounts, organisations and
+ * repairs. Append-only. The summary names accounts by id and public label,
+ * and never holds a password, a token or a link.
+ */
+export const adminAudit = pgTable(
+  "admin_audit",
+  {
+    id: uuid("id").primaryKey(),
+    actorId: uuid("actor_id").references(() => users.id),
+    action: text("action").notNull(),
+    subjectType: text("subject_type").notNull(),
+    subjectId: text("subject_id"),
+    summary: text("summary").notNull(),
+    at: text("at").notNull(),
+  },
+  (t) => [index("admin_audit_at_idx").on(t.at)],
+);
+
 /* ------------------------------- Notifications ------------------------------ */
 
 /**
@@ -805,6 +863,9 @@ export const accountLinks = pgTable(
     email: text("email"),
     /** Invites: the new account is a platform operator. */
     operator: boolean("operator").notNull().default(false),
+    /** Invites: the organisation the new account joins, and whether as its admin. */
+    organisationId: uuid("organisation_id").references(() => organisations.id),
+    orgAdmin: boolean("org_admin").notNull().default(false),
     /** Resets: whose password it sets. */
     userId: uuid("user_id").references(() => users.id),
     /** A private note for the person who made it, e.g. "Mr Dube, plumber". */
@@ -865,6 +926,8 @@ export type ReportRow = typeof reports.$inferSelect;
 export type CaseEventRow = typeof caseEvents.$inferSelect;
 export type EvidenceRow = typeof evidenceCommitments.$inferSelect;
 export type NotificationRow = typeof notifications.$inferSelect;
+export type OrganisationRow = typeof organisations.$inferSelect;
+export type AdminAuditRow = typeof adminAudit.$inferSelect;
 export type RepairDisputeRow = typeof repairDisputes.$inferSelect;
 export type CheckRejectionRow = typeof checkRejections.$inferSelect;
 export type EndorsementRow = typeof endorsements.$inferSelect;

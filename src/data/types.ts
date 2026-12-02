@@ -340,6 +340,11 @@ export interface Session {
     operator?: boolean;
     /** One of the walk-through's test accounts, not a real person. */
     test?: boolean;
+    /** Waiting for an operator's approval: signed in, but cannot work on a repair. */
+    pending?: boolean;
+    /** The funder, contractor or reviewer organisation the person belongs to. */
+    organisationId?: string | null;
+    orgAdmin?: boolean;
   };
   permissions: string[];
 }

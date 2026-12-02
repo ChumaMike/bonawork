@@ -325,7 +325,10 @@ export async function signInAsPerson(
   const user = await userByEmail(ctx, DEMO_PERSON_EMAIL[person]);
   return {
     session: toSession(sessionFor(user)),
-    cookie: sessionCookie(createSessionToken(user.id, ctx.secret), secure),
+    cookie: sessionCookie(
+      createSessionToken(user.id, ctx.secret, Date.now(), user.sessionVersion),
+      secure,
+    ),
   };
 }
 

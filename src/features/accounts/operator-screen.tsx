@@ -13,10 +13,15 @@ import {
   formatDay,
   type AccountSummary,
   type InviteSummary,
+  ORGANISATION_KIND_NAME,
+  ORGANISATION_ROLE,
   type LinkState,
   type MadeLink,
+  type OrganisationKind,
+  type OrganisationSummary,
 } from "./api";
 import { control } from "./form";
+import { OperatorActivity, OperatorOrganisations } from "./operator-organisations";
 import { OperatorRepairs } from "./operator-repairs";
 
 /** The roles an operator invites, in the order a repair needs them. */
@@ -86,6 +91,16 @@ function Operator() {
   const [accounts, setAccounts] = useState<AccountSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [schoolsVersion, setSchoolsVersion] = useState(0);
+  const [organisations, setOrganisations] = useState<OrganisationSummary[] | null>(null);
+  /** Goes up after anything an operator does, so the activity list reads again. */
+  const [activity, setActivity] = useState(0);
+
+  useEffect(() => {
+    accountsApi
+      .organisations()
+      .then(setOrganisations)
+      .catch(() => setOrganisations([]));
+  }, []);
 
   const load = useCallback(
     () => Promise.all([accountsApi.invites(), accountsApi.accounts()]),
@@ -138,9 +153,30 @@ function Operator() {
       ) : null}
       <OperatorRepairs />
       <AddSchool onAdded={() => setSchoolsVersion((n) => n + 1)} />
-      <InviteForm onMade={reload} schoolsVersion={schoolsVersion} />
+      <OperatorOrganisations
+        organisations={organisations}
+        onChange={(next) => {
+          setOrganisations(next);
+          setActivity((n) => n + 1);
+        }}
+      />
+      <InviteForm
+        onMade={async () => {
+          await reload();
+          setActivity((n) => n + 1);
+        }}
+        schoolsVersion={schoolsVersion}
+        organisations={organisations ?? []}
+      />
       <Invites invites={invites} onChange={setInvites} />
-      <Accounts accounts={accounts} onChange={setAccounts} />
+      <Accounts
+        accounts={accounts}
+        onChange={(next) => {
+          setAccounts(next);
+          setActivity((n) => n + 1);
+        }}
+      />
+      <OperatorActivity version={activity} />
     </div>
   );
 }
@@ -329,16 +365,20 @@ function AddSchool({ onAdded }: { onAdded: () => void }) {
 function InviteForm({
   onMade,
   schoolsVersion,
+  organisations,
 }: {
   onMade: () => Promise<void>;
   /** Changes when a school is added, so the list is read again. */
   schoolsVersion: number;
+  organisations: OrganisationSummary[];
 }) {
   const [role, setRole] = useState<SessionRole>("school_admin");
   const [institutionId, setInstitutionId] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [operator, setOperator] = useState(false);
+  const [organisationId, setOrganisationId] = useState("");
+  const [orgAdmin, setOrgAdmin] = useState(false);
   const [schools, setSchools] = useState<{ id: string; name: string; town: string }[]>(
     [],
   );
@@ -354,6 +394,9 @@ function InviteForm({
   }, [schoolsVersion]);
 
   const showSchool = MAY_HAVE_SCHOOL.includes(role);
+  // The organisations this role can belong to.
+  const fitting = organisations.filter((o) => ORGANISATION_ROLE[o.kind] === role);
+  const chosen = fitting.find((o) => o.id === organisationId) ?? null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -369,8 +412,11 @@ function InviteForm({
         email,
         note,
         operator,
+        organisationId: chosen?.id ?? null,
+        orgAdmin: chosen ? orgAdmin : false,
       });
       setMade(link);
+      setOrgAdmin(false);
       setEmail("");
       setNote("");
       setOperator(false);
@@ -430,6 +476,36 @@ function InviteForm({
               </span>
             ) : null}
           </label>
+        ) : null}
+        {fitting.length > 0 ? (
+          <div className="flex flex-col gap-3 sm:col-span-2">
+            <label className="flex flex-col gap-1.5 font-medium">
+              Organisation, if they work for one
+              <select
+                className={control}
+                value={chosen?.id ?? ""}
+                onChange={(e) => setOrganisationId(e.target.value)}
+              >
+                <option value="">None: they work for themselves</option>
+                {fitting.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name} ({ORGANISATION_KIND_NAME[o.kind as OrganisationKind]})
+                  </option>
+                ))}
+              </select>
+            </label>
+            {chosen ? (
+              <label className="flex items-center gap-3 font-medium">
+                <input
+                  type="checkbox"
+                  checked={orgAdmin}
+                  onChange={(e) => setOrgAdmin(e.target.checked)}
+                  className="size-5"
+                />
+                Make them {chosen.name}&apos;s administrator
+              </label>
+            ) : null}
+          </div>
         ) : null}
         <label className="flex flex-col gap-1.5 font-medium">
           Their email (optional)
@@ -581,6 +657,19 @@ function Accounts({
     }
   }
 
+  /** Approve, or sign out everywhere: both return the list again. */
+  async function act(account: AccountSummary, run: () => Promise<AccountSummary[]>) {
+    setBusy(account.id);
+    setError(null);
+    try {
+      onChange(await run());
+    } catch (caught) {
+      setError(messageOf(caught));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function resetLink(account: AccountSummary) {
     setBusy(account.id);
     setError(null);
@@ -632,6 +721,14 @@ function Accounts({
                     <span className="text-sm text-muted">
                       {roleName(account)}
                       {account.school ? `, ${account.school}` : ""}
+                      {account.organisation
+                        ? `, ${account.organisation}${account.orgAdmin ? " (administrator)" : ""}`
+                        : ""}
+                      {account.pending ? (
+                        <strong className="block font-semibold text-ink">
+                          Waiting for your approval
+                        </strong>
+                      ) : null}
                       {account.suspended ? (
                         <strong className="block font-semibold text-danger">
                           Suspended
@@ -639,6 +736,17 @@ function Accounts({
                       ) : null}
                     </span>
                     <span className="flex flex-wrap gap-2">
+                      {account.pending ? (
+                        <Button
+                          size="sm"
+                          disabled={busy !== null}
+                          onClick={() =>
+                            void act(account, () => accountsApi.approve(account.id))
+                          }
+                        >
+                          Approve
+                        </Button>
+                      ) : null}
                       <Button
                         variant="secondary"
                         size="sm"
@@ -647,6 +755,18 @@ function Accounts({
                       >
                         Reset link
                       </Button>
+                      {account.id === session?.user.id ? null : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busy !== null}
+                          onClick={() =>
+                            void act(account, () => accountsApi.signOut(account.id))
+                          }
+                        >
+                          Sign out everywhere
+                        </Button>
+                      )}
                       {account.id === session?.user.id ? null : (
                         <Button
                           variant={account.suspended ? "secondary" : "danger"}

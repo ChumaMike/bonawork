@@ -75,7 +75,7 @@ export const POST = route(async (request) => {
     .limit(1);
   if (!user)
     throw new HttpError("unauthenticated", "That demo account is not seeded yet.");
-  const token = createSessionToken(user.id, ctx.secret);
+  const token = createSessionToken(user.id, ctx.secret, Date.now(), user.sessionVersion);
   return ok(toSession(sessionFor(user)), 200, {
     "set-cookie": sessionCookie(token, ctx.env.NODE_ENV === "production"),
   });

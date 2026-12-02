@@ -310,6 +310,58 @@ export async function notifyRepair(
   }
 }
 
+/**
+ * Tells people about an account, not a repair: an account is waiting for
+ * approval (to the operators), or was approved (to its owner). No names.
+ */
+export async function notifyAccount(
+  db: Db,
+  input:
+    | { type: "account_pending"; accountId: string }
+    | { type: "account_approved"; accountId: string },
+): Promise<void> {
+  try {
+    let userIds: string[];
+    let title: string;
+    let body: string;
+    if (input.type === "account_pending") {
+      const rows = await db
+        .select({ id: schema.users.id, email: schema.users.email })
+        .from(schema.users)
+        .where(and(eq(schema.users.operator, true), isNull(schema.users.suspendedAt)));
+      userIds = rows.filter((r) => !isTestEmail(r.email)).map((r) => r.id);
+      title = "An account is waiting for your approval";
+      body =
+        "Someone a school or an organisation invited has made their account. They cannot work on a repair until you approve it.";
+    } else {
+      userIds = [input.accountId];
+      title = "BonaWork approved your account";
+      body = "You can now work on repairs.";
+    }
+    if (userIds.length === 0) return;
+    await db
+      .insert(schema.notifications)
+      .values(
+        userIds.map((userId) => ({
+          id: crypto.randomUUID(),
+          userId,
+          reportId: null,
+          kind: input.type,
+          title,
+          body,
+          dedupeKey: `${input.type}:${input.accountId}`,
+          createdAt: new Date().toISOString(),
+          readAt: null,
+        })),
+      )
+      .onConflictDoNothing({
+        target: [schema.notifications.userId, schema.notifications.dedupeKey],
+      });
+  } catch (error) {
+    console.error("[notifications] could not record an account note:", error);
+  }
+}
+
 export type PublicNotification = {
   id: string;
   kind: string;
@@ -334,7 +386,11 @@ const view = (
   repair: report
     ? { id: report.id, reference: report.reference, title: report.title }
     : null,
-  href: report ? `/issues/${report.id}/escrow` : "/",
+  href: report
+    ? `/issues/${report.id}/escrow`
+    : row.kind === "account_pending"
+      ? "/operator"
+      : "/account",
   createdAt: row.createdAt,
   read: row.readAt !== null,
 });

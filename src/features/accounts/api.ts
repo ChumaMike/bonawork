@@ -59,7 +59,58 @@ export type AccountSummary = {
   school: string | null;
   operator: boolean;
   suspended: boolean;
+  /** Waiting for an operator's approval. */
+  pending: boolean;
+  organisation: string | null;
+  orgAdmin: boolean;
   createdAt: string;
+};
+
+export type OrganisationKind = "funder" | "contractor" | "reviewer";
+
+export const ORGANISATION_KIND_NAME: Record<OrganisationKind, string> = {
+  funder: "Funder",
+  contractor: "Contractor",
+  reviewer: "Reviewer",
+};
+
+/** The account role each kind of organisation holds. */
+export const ORGANISATION_ROLE: Record<OrganisationKind, SessionRole> = {
+  funder: "buyer",
+  contractor: "supplier",
+  reviewer: "independent_reviewer",
+};
+
+export type OrganisationSummary = {
+  id: string;
+  kind: OrganisationKind;
+  name: string;
+  members: number;
+  admins: number;
+};
+
+export type MyOrganisation = {
+  id: string;
+  kind: OrganisationKind;
+  name: string;
+  admin: boolean;
+  members: {
+    id: string;
+    displayName: string;
+    email: string | null;
+    admin: boolean;
+    pending: boolean;
+    suspended: boolean;
+    you: boolean;
+  }[];
+};
+
+export type AuditEntry = {
+  id: string;
+  at: string;
+  action: string;
+  by: string;
+  summary: string;
 };
 
 export type MadeLink = { url: string; expiresAt: string };
@@ -93,6 +144,8 @@ export const accountsApi = {
     email: string;
     note: string;
     operator: boolean;
+    organisationId?: string | null;
+    orgAdmin?: boolean;
   }) => request<MadeLink & { id: string }>("/api/invites", "POST", body),
   cancelInvite: (id: string) =>
     request<InviteSummary[]>("/api/invites", "DELETE", { id }),
@@ -102,6 +155,23 @@ export const accountsApi = {
       action: suspended ? "suspend" : "restore",
       userId,
     }),
+  approve: (userId: string) =>
+    request<AccountSummary[]>("/api/operator/accounts", "POST", {
+      action: "approve",
+      userId,
+    }),
+  signOut: (userId: string) =>
+    request<AccountSummary[]>("/api/operator/accounts", "POST", {
+      action: "sign_out",
+      userId,
+    }),
+  signOutEverywhere: () =>
+    request<{ signedOut: boolean }>("/api/auth/session/revoke", "POST", {}),
+  organisations: () => request<OrganisationSummary[]>("/api/operator/organisations"),
+  addOrganisation: (body: { kind: OrganisationKind; name: string }) =>
+    request<OrganisationSummary[]>("/api/operator/organisations", "POST", body),
+  myOrganisation: () => request<MyOrganisation | null>("/api/organisation"),
+  audit: () => request<AuditEntry[]>("/api/operator/audit"),
   resetLink: (userId: string) =>
     request<MadeLink>("/api/operator/accounts", "POST", { action: "reset_link", userId }),
   repairs: () => request<OperatorBoard>("/api/operator/repairs"),

@@ -230,5 +230,26 @@ export const migrations: BundledMigration[] = [
       "CREATE INDEX \"check_rejections_report_idx\" ON \"check_rejections\" USING btree (\"report_id\");",
       "CREATE INDEX \"repair_disputes_report_idx\" ON \"repair_disputes\" USING btree (\"report_id\");"
     ]
+  },
+  {
+    "tag": "0013_luxuriant_forgotten_one",
+    "when": 1796222707687,
+    "hash": "c3470152b7c9faeb90986b890f47e9299813fc96635b0a43c19396396c3d9489",
+    "statements": [
+      "CREATE TABLE \"admin_audit\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"actor_id\" uuid,\n\t\"action\" text NOT NULL,\n\t\"subject_type\" text NOT NULL,\n\t\"subject_id\" text,\n\t\"summary\" text NOT NULL,\n\t\"at\" text NOT NULL\n);",
+      "CREATE TABLE \"organisations\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"created_by\" uuid,\n\t\"created_at\" text NOT NULL\n);",
+      "ALTER TABLE \"account_links\" ADD COLUMN \"organisation_id\" uuid;",
+      "ALTER TABLE \"account_links\" ADD COLUMN \"org_admin\" boolean DEFAULT false NOT NULL;",
+      "ALTER TABLE \"users\" ADD COLUMN \"session_version\" integer DEFAULT 0 NOT NULL;",
+      "ALTER TABLE \"users\" ADD COLUMN \"approved_at\" text;",
+      "ALTER TABLE \"users\" ADD COLUMN \"organisation_id\" uuid;",
+      "ALTER TABLE \"users\" ADD COLUMN \"org_admin\" boolean DEFAULT false NOT NULL;",
+      "ALTER TABLE \"admin_audit\" ADD CONSTRAINT \"admin_audit_actor_id_users_id_fk\" FOREIGN KEY (\"actor_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "CREATE INDEX \"admin_audit_at_idx\" ON \"admin_audit\" USING btree (\"at\");",
+      "CREATE UNIQUE INDEX \"organisations_kind_name_idx\" ON \"organisations\" USING btree (\"kind\",\"name\");",
+      "ALTER TABLE \"account_links\" ADD CONSTRAINT \"account_links_organisation_id_organisations_id_fk\" FOREIGN KEY (\"organisation_id\") REFERENCES \"public\".\"organisations\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"users\" ADD CONSTRAINT \"users_organisation_id_organisations_id_fk\" FOREIGN KEY (\"organisation_id\") REFERENCES \"public\".\"organisations\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "-- Every account that existed before approvals was made under the old rule and counts as approved.\nUPDATE \"users\" SET \"approved_at\" = \"created_at\";"
+    ]
   }
 ];

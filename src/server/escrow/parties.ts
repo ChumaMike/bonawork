@@ -18,6 +18,7 @@ import { and, eq } from "drizzle-orm";
 import type { UserRole } from "@/shared";
 
 import type { CasePartyRole, CasePartyRow, ReportRow } from "../../../database/schema";
+import { requireApproved } from "../auth/accounts";
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
 import {
@@ -143,6 +144,8 @@ export async function requireCaseParty(
       `Only a ${SEAT_NAME[role]} account can do this on a repair.`,
     );
   }
+  // An account an operator has not approved yet cannot work on a repair.
+  await requireApproved(db, actor.id);
   const report = await requireReport(db, input.reportIdOrReference);
   await requireSameWorld(db, report, actor);
   refuseOwnSchoolReviewer(role, actor, report);
@@ -213,6 +216,7 @@ export async function assignReviewer(
   if (user.suspendedAt) {
     throw new HttpError("conflict", "That reviewer's account is suspended.");
   }
+  await requireApproved(db, user.id);
   await requireSameWorld(db, report, { test: isTestEmail(user.email) });
   refuseOwnSchoolReviewer("reviewer", user, report);
 
@@ -254,6 +258,12 @@ export async function assignContractor(
     .limit(1);
   if (!user || user.role !== PARTY_ACCOUNT_ROLE.contractor) {
     throw new HttpError("not_found", "No contractor account uses that email address.");
+  }
+  if (user.approvedAt === null && !isTestEmail(user.email)) {
+    throw new HttpError(
+      "conflict",
+      "BonaWork has not approved that contractor's account yet. You can name them once it is approved.",
+    );
   }
   await requireSameWorld(db, report, { test: isTestEmail(user.email) });
 

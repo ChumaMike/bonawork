@@ -153,6 +153,7 @@ const PLAIN_PAGES = [
   "/reset",
   "/operator",
   "/notifications",
+  "/account",
 ];
 
 function isPlain(pathname: string): boolean {
@@ -197,6 +198,7 @@ export function SiteHeader() {
           href: "/notifications",
           label: unread > 0 ? `Notifications (${unread})` : "Notifications",
         },
+        { href: "/account", label: "Account" },
       ]
     : base;
   return (

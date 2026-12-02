@@ -29,6 +29,11 @@ export interface Session {
     operator: boolean;
     /** One of the walk-through's test accounts, not a real person. */
     test: boolean;
+    /** Waiting for an operator's approval: signed in, but cannot work on a repair. */
+    pending: boolean;
+    /** The funder, contractor or reviewer organisation the person belongs to. */
+    organisationId: string | null;
+    orgAdmin: boolean;
   };
   permissions: Permission[];
 }
@@ -60,7 +65,11 @@ export function sessionFor(user: {
   publicLabel: string;
   operator?: boolean;
   email?: string;
+  approvedAt?: string | null;
+  organisationId?: string | null;
+  orgAdmin?: boolean;
 }): AuthenticatedSession {
+  const test = user.email?.endsWith(".demo") ?? false;
   return {
     user: {
       id: user.id,
@@ -68,7 +77,11 @@ export function sessionFor(user: {
       role: user.role,
       institutionId: user.institutionId,
       operator: user.operator ?? false,
-      test: user.email?.endsWith(".demo") ?? false,
+      test,
+      // The walk-through's accounts are never part of approval.
+      pending: !test && user.approvedAt === null,
+      organisationId: user.organisationId ?? null,
+      orgAdmin: user.orgAdmin ?? false,
     },
     permissions: [...ROLE_PERMISSIONS[user.role]],
     actor: {
@@ -77,7 +90,7 @@ export function sessionFor(user: {
       publicLabel: user.publicLabel,
       institutionId: user.institutionId,
       operator: user.operator ?? false,
-      test: user.email?.endsWith(".demo") ?? false,
+      test,
     },
   };
 }
@@ -98,15 +111,32 @@ export function sessionSecret(env: { AUTH_SECRET?: string; NODE_ENV: string }): 
 const sign = (payload: string, secret: string) =>
   createHmac("sha256", secret).update(payload).digest("base64url");
 
+/**
+ * `version` is the account's `session_version` when the cookie is made. When
+ * the account's number is raised, every cookie made before stops working.
+ */
 export function createSessionToken(
   userId: string,
   secret: string,
   now = Date.now(),
+  version = 0,
 ): string {
   const payload = Buffer.from(
-    JSON.stringify({ sub: userId, exp: now + SESSION_TTL_MS }),
+    JSON.stringify({ sub: userId, exp: now + SESSION_TTL_MS, v: version }),
   ).toString("base64url");
   return `${payload}.${sign(payload, secret)}`;
+}
+
+/** The session version a valid token carries (0 for one made before versions). */
+export function sessionVersionOf(token: string): number {
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(token.split(".")[0] ?? "", "base64url").toString(),
+    ) as { v?: unknown };
+    return typeof parsed.v === "number" ? parsed.v : 0;
+  } catch {
+    return 0;
+  }
 }
 
 /** The user id a token names, or null if it is forged, malformed or expired. */
@@ -163,8 +193,11 @@ export async function readSession(
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .limit(1);
-  // A suspended account is signed out everywhere on its next request.
-  return user && !user.suspendedAt ? sessionFor(user) : null;
+  // A suspended account is signed out everywhere on its next request, and
+  // so is every cookie made before the account's sessions were revoked.
+  if (!user || user.suspendedAt) return null;
+  if (sessionVersionOf(token) !== user.sessionVersion) return null;
+  return sessionFor(user);
 }
 
 /** The platform operator. A role alone is never enough for account management. */

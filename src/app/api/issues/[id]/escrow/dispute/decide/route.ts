@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordAdmin } from "@/server/auth/audit";
 import { requireOperator, requireSession } from "@/server/auth/session";
 import { decideCaseDispute, escrowDeps, escrowRoute } from "@/server/escrow";
 import { TrancheIndexSchema } from "@/server/escrow/http";
@@ -32,6 +33,15 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
     actor: session.actor,
     outcome: body.outcome,
     decision: body.decision,
+  });
+  await recordAdmin(scope.ctx.db, {
+    actorId: session.actor.id,
+    action: "objection_decided",
+    subjectType: "repair",
+    subjectId: id,
+    summary: `Decided the objection to Check ${body.index + 1}: ${
+      body.outcome === "refund" ? "back to the funder" : "back to the reviewer"
+    }.`,
   });
   await notifyRepair(scope.ctx.db, id, {
     type: "dispute_decided",

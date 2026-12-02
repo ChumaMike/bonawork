@@ -39,7 +39,8 @@ record, and cannot fund, claim or verify.
   password.
 
 A real school admin can also invite contractors for their own repairs from
-the school page. A test account can never make an invite.
+the school page; that account then waits for an operator's approval. A test
+account can never make an invite.
 
 ## Sign-in rules
 
@@ -139,3 +140,77 @@ walk-through keeps its own order.
 
 This was run end to end on Solana devnet on 1 Dec 2026 with real accounts
 (school admin, funder, contractor, reviewer) on a production build.
+
+## Approval
+
+An invite from an operator is the approval: the account can work as soon as it
+is made. An invite from anyone else (a school inviting a contractor, an
+organisation's administrator inviting a colleague) makes an account that
+**waits**. It can sign in and read its notifications. It cannot be named on a
+repair, take a seat, add evidence or invite anyone until an operator approves
+it on `/operator`. The operators get a notification when an account is
+waiting, and the person gets one when it is approved.
+
+Every account that existed before approvals were added counts as approved.
+The walk-through's test accounts are not part of approval.
+
+## Organisations
+
+A funder, a contracting firm or a reviewing body with more than one person is
+an organisation (`organisations`; a school is an institution). An operator
+adds it and invites its first administrator. The administrator:
+
+- sees everyone in their own organisation, with email addresses;
+- invites colleagues into it, in the role the organisation holds;
+- cannot invite into another organisation, in another role, or make another
+  administrator or an operator.
+
+A member who is not the administrator sees themselves and who the
+administrators are.
+
+Belonging to an organisation gives **no** access to any repair. A person works
+on a repair only through their own seat on it, so a colleague cannot open a
+repair another colleague funds, builds or reviews. There is a test for this.
+
+Because organisations have a kind, a reviewer and a contractor cannot be in the
+same one. Whether a reviewing body is truly independent of a contractor is
+still the operator's judgement when assigning a reviewer.
+
+## Sessions
+
+- A session lasts 7 days and is a signed cookie. It carries the account's
+  session number (`users.session_version`).
+- Raising that number signs the account out everywhere. It is raised by a
+  password reset, by a suspension, by "Sign out everywhere" on `/account`, and
+  by an operator's "Sign out everywhere" for an account.
+- Restoring a suspended account does not bring an old session back.
+- Recovery is by a reset link an operator makes (24 hours, works once). There
+  is no self-service reset, because the platform sends no email yet.
+
+## The activity record
+
+`admin_audit` holds what operators and administrators did: invites made and
+cancelled, accounts approved, suspended, restored and signed out, reset links
+made, schools and organisations added, reviewers assigned, objections decided
+and funding cancelled. Operators read it at the bottom of `/operator`
+(`GET /api/operator/audit`). There is no route that changes or deletes an
+entry. An entry names an account by its public label and never holds a
+password, a token or a link.
+
+## What each person gives BonaWork
+
+| Who                          | What is asked for                                | Why                                                                                 |
+| ---------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Everyone with an account     | Full name, email address, a password             | To sign in, and so the operator and the person's own organisation know who they are |
+| School admin                 | Their school                                     | They act only for that school                                                       |
+| Reviewer                     | A school they are attached to, if any            | So they are never given that school's repairs                                       |
+| Funder, contractor, reviewer | Their organisation, if any                       | So the operator knows who they work for                                             |
+| Community reporter           | Nothing: a report can be made without an account |                                                                                     |
+
+Not asked for, and not to be added without an approved purpose and policy: ID
+numbers or documents, home addresses, phone numbers, bank details, company
+registration documents, photographs of people.
+
+Other people on a repair see a public label ("Contractor C-7FE7"), not the
+name. The operator and the person's own organisation administrator see the
+name and email address.

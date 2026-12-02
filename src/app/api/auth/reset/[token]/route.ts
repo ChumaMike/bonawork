@@ -32,7 +32,7 @@ export const POST = route<{ token: string }>(async (request, { token }) => {
   }
   return ok(toSession(sessionFor(user)), 200, {
     "set-cookie": sessionCookie(
-      createSessionToken(user.id, ctx.secret),
+      createSessionToken(user.id, ctx.secret, Date.now(), user.sessionVersion),
       ctx.env.NODE_ENV === "production",
     ),
   });

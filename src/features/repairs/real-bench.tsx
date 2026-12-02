@@ -115,6 +115,19 @@ export function RealBench({ kind }: { kind: BenchKind }) {
         </h1>
         <p className="text-[1.1rem] leading-relaxed text-muted">{page.lead}</p>
       </header>
+      {session?.user.pending ? (
+        <div
+          role="status"
+          data-testid="pending-notice"
+          className="flex max-w-[700px] flex-col gap-2 rounded-2xl border-2 border-line-strong bg-surface p-5"
+        >
+          <p className="font-semibold">BonaWork has not approved your account yet</p>
+          <p className="text-muted">
+            You can sign in, but you cannot work on a repair until a BonaWork operator
+            approves the account. You will get a notification when that happens.
+          </p>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="font-medium text-danger">
           {error}

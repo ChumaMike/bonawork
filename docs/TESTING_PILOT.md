@@ -26,11 +26,16 @@ database tests time out.
 
 ## 2. `pnpm e2e:pilot`
 
-Three journeys against a local production build on an empty database, with
-the Solana devnet test keys. Each takes three to five minutes, because each
-release waits out a one-minute waiting time on devnet. They share one database
+Four journeys against a local production build on an empty database, with
+the Solana devnet test keys. Three of them take three to five minutes each,
+because each release waits out a one-minute waiting time on devnet. They share one database
 and one operator account (`e2e/pilot/people.ts`).
 
+- `e2e/pilot/accounts.spec.ts`: in the browser, the operator adds an
+  organisation and invites its administrator; the administrator invites a
+  colleague, whose account waits and cannot fund a repair; the operator
+  approves it; the colleague signs out everywhere. No Solana step, so it takes
+  seconds.
 - `e2e/pilot/real-repair.spec.ts`: first operator, new school, four invited
   accounts, money locked, reviewer assigned by the operator, both checks signed
   and released, ending "independently verified". It also checks the refusals
