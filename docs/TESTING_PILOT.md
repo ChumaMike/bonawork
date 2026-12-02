@@ -1,0 +1,70 @@
+# Testing the pilot build
+
+Three layers, cheapest first.
+
+## 1. `pnpm check`
+
+Lint, types and the unit tests. Runs with no network and no keys. The rules
+that keep people in their own seat are in `src/server/security/doors.test.ts`,
+one test for each door that was once open:
+
+- the wall between the walk-through and real work, on every per-repair route,
+  the evidence file route and the older verify-or-dispute route;
+- no invites from test accounts;
+- paid routes (Bona AI, voice, price lookups) need sign-in and stop at a daily
+  limit;
+- test accounts have no password on a production build;
+- sign-in gives one reply whether or not the account exists or is locked;
+- the first operator's invite is tied to an email address for one hour;
+- a funder is seated only once the money is locked, a reviewer only when an
+  operator assigns them;
+- prices cannot change after money is locked;
+- start-up migrations apply once when several instances start together.
+
+Do not run it while a local server is using the same machine heavily: the
+database tests time out.
+
+## 2. `pnpm e2e:pilot`
+
+Two journeys against a local production build on an empty database, with the
+Solana devnet test keys. Each takes about three minutes, because each release
+waits out the one-minute challenge window on devnet.
+
+- `e2e/pilot/real-repair.spec.ts`: first operator, new school, four invited
+  accounts, money locked, reviewer assigned by the operator, both checks signed
+  and released, ending "independently verified". It also checks the refusals
+  on the way (wrong role, signed out, unassigned reviewer, changed prices,
+  Check 2 before the school confirms).
+- `e2e/pilot/walk-through.spec.ts`: the walk-through on a sample school, end
+  to end, switching between the test people.
+
+How to run it:
+
+```bash
+pnpm build
+# In one terminal: a new empty database, the devnet keys, and a CRON_SECRET.
+PGLITE_DATA_DIR=<new empty folder> AUTH_SECRET=<32+ random characters> \
+CRON_SECRET=<any random value> BONAWORK_ADMIN_KEY=... (and the other keys) \
+npx next start -p 3000
+# In another:
+PILOT_CRON_SECRET=<the same CRON_SECRET> pnpm e2e:pilot
+```
+
+Rules for this test:
+
+- It refuses any address that is not `localhost`.
+- It needs a new database each time (the first-operator route works once).
+- It uses devnet test rand only. Nothing in it is real money.
+- It goes through the application's routes only. It never edits the database
+  or clears the ledger queue to get a step to pass.
+- Set `PILOT_SHOTS_DIR` to save screenshots of the operator page at 360 and
+  1280 px.
+
+`pnpm dev` is not used: on some machines the development server reloads
+dynamic pages in a loop.
+
+## 3. `pnpm e2e`
+
+The older browser suite (fixtures, `pnpm dev`). It was written before the
+28 November redesign and most of it fails for that reason. It is kept until
+each journey in it has been rewritten against the current screens or retired.

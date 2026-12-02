@@ -4,8 +4,9 @@ const port = Number(process.env.PORT ?? 3000);
 
 export default defineConfig({
   testDir: "e2e",
-  // e2e/live runs against a deployment via playwright.live.config.ts.
-  testIgnore: ["**/live/**"],
+  // e2e/live runs against a deployment (playwright.live.config.ts); e2e/pilot
+  // runs the real repair journey on a local production build (playwright.pilot.config.ts).
+  testIgnore: ["**/live/**", "**/pilot/**"],
   reporter: "list",
   use: {
     baseURL: `http://localhost:${port}`,

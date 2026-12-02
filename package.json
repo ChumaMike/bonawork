@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit && pnpm --filter bona-verify typecheck",
     "test": "vitest run && pnpm --filter bona-verify test",
     "e2e": "playwright test",
+    "e2e:pilot": "playwright test -c playwright.pilot.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm lint && pnpm typecheck && pnpm test",

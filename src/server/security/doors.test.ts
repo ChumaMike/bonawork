@@ -180,10 +180,18 @@ describe("the wall between the walk-through and real work", () => {
     const [sample] = await world.ctx.db
       .select({ id: schema.evidenceCommitments.id })
       .from(schema.evidenceCommitments)
-      .innerJoin(schema.reports, eq(schema.reports.id, schema.evidenceCommitments.reportId))
+      .innerJoin(
+        schema.reports,
+        eq(schema.reports.id, schema.evidenceCommitments.reportId),
+      )
       .where(eq(schema.reports.reference, DEMO_CASE_REFERENCE));
     const response = await evidenceFile.GET(
-      jsonRequest("GET", `/api/evidence/${sample.id}/file`, undefined, cookieFor(operator)),
+      jsonRequest(
+        "GET",
+        `/api/evidence/${sample.id}/file`,
+        undefined,
+        cookieFor(operator),
+      ),
       params({ id: sample.id }),
     );
     expect(response.status).toBe(403);
@@ -197,8 +205,18 @@ describe("the wall between the walk-through and real work", () => {
         `/api/issues/${repairId}/budget`,
         {
           lines: [
-            { description: "Drain pipe", quantity: 1, unitPriceCents: 300_000, kind: "material" },
-            { description: "Labour", quantity: 1, unitPriceCents: 200_000, kind: "service" },
+            {
+              description: "Drain pipe",
+              quantity: 1,
+              unitPriceCents: 300_000,
+              kind: "material",
+            },
+            {
+              description: "Labour",
+              quantity: 1,
+              unitPriceCents: 200_000,
+              kind: "service",
+            },
           ],
         },
         cookieFor(school),
@@ -304,7 +322,12 @@ describe("invites", () => {
       );
       expect(noEmail.status).toBe(422);
       const made = await bootstrapRoute.POST(
-        jsonRequest("POST", "/api/operator/bootstrap", { email: "Owner@Doors.test" }, secret),
+        jsonRequest(
+          "POST",
+          "/api/operator/bootstrap",
+          { email: "Owner@Doors.test" },
+          secret,
+        ),
       );
       expect(made.status).toBe(201);
       const link = await body<{ url: string; expiresAt: string }>(made);
@@ -335,7 +358,10 @@ describe("invites", () => {
 describe("paid routes: Bona AI, voice and price lookups", () => {
   const signedOut: [string, () => Promise<Response>][] = [
     ["scout", () => scoutRoute.POST(jsonRequest("POST", "/api/agent/scout", {}))],
-    ["checklist", () => checklistRoute.POST(jsonRequest("POST", "/api/agent/checklist", {}))],
+    [
+      "checklist",
+      () => checklistRoute.POST(jsonRequest("POST", "/api/agent/checklist", {})),
+    ],
     ["mandate", () => mandateRoute.POST(jsonRequest("POST", "/api/agent/mandate", {}))],
     ["money", () => moneyRoute.POST(jsonRequest("POST", "/api/agent/money", {}))],
     ["tts", () => ttsRoute.POST(jsonRequest("POST", "/api/voice/tts", {}))],
@@ -374,7 +400,12 @@ describe("paid routes: Bona AI, voice and price lookups", () => {
     expect(response.status).toBe(422);
     // A forged cookie is not a walk-through.
     const forged = await scoutRoute.POST(
-      jsonRequest("POST", "/api/agent/scout", {}, { cookie: `${DEMO_COOKIE}=${cookie}x` }),
+      jsonRequest(
+        "POST",
+        "/api/agent/scout",
+        {},
+        { cookie: `${DEMO_COOKIE}=${cookie}x` },
+      ),
     );
     expect(forged.status).toBe(401);
   });
@@ -405,11 +436,7 @@ describe("paid routes: Bona AI, voice and price lookups", () => {
     const limits = { perAccountDay: 50, perIpDay: 1, perDay: 1000 };
     const now = Date.UTC(2031, 1, 5, 9);
     const call = (ip: string) =>
-      countPaidCall(
-        world.ctx,
-        { session: null, ip, walkThrough: true },
-        { limits, now },
-      );
+      countPaidCall(world.ctx, { session: null, ip, walkThrough: true }, { limits, now });
     await call("203.0.113.7");
     await expect(call("203.0.113.7")).rejects.toMatchObject({ code: "rate_limited" });
     await call("203.0.113.8");
@@ -435,7 +462,11 @@ describe("paid routes: Bona AI, voice and price lookups", () => {
   });
 
   it("answer 429 past the limit, and read limits from the environment", async () => {
-    expect(readPaidLimits({})).toEqual({ perAccountDay: 100, perIpDay: 150, perDay: 2000 });
+    expect(readPaidLimits({})).toEqual({
+      perAccountDay: 100,
+      perIpDay: 150,
+      perDay: 2000,
+    });
     expect(
       readPaidLimits({
         BONAWORK_PAID_CALLS_PER_ACCOUNT_DAY: "5",
@@ -490,7 +521,10 @@ describe("signing in", () => {
     expect(testAccountPassword({ NODE_ENV: "development" })).toBe(LOCAL_TEST_PASSWORD);
     expect(testAccountPassword({ NODE_ENV: "production" })).toBeNull();
     expect(
-      testAccountPassword({ NODE_ENV: "production", DEMO_ACCOUNT_PASSWORD: "set-by-owner" }),
+      testAccountPassword({
+        NODE_ENV: "production",
+        DEMO_ACCOUNT_PASSWORD: "set-by-owner",
+      }),
     ).toBe("set-by-owner");
 
     // Locally the test accounts take the local password.
@@ -502,10 +536,14 @@ describe("signing in", () => {
       // database was seeded with it.
       env.NODE_ENV = "production";
       delete env.DEMO_ACCOUNT_PASSWORD;
-      expect((await signIn("buyer@vaalridge.demo", LOCAL_TEST_PASSWORD)).status).toBe(401);
+      expect((await signIn("buyer@vaalridge.demo", LOCAL_TEST_PASSWORD)).status).toBe(
+        401,
+      );
       // Production, set by the owner: only that value works.
       env.DEMO_ACCOUNT_PASSWORD = "set-by-the-owner";
-      expect((await signIn("buyer@vaalridge.demo", LOCAL_TEST_PASSWORD)).status).toBe(401);
+      expect((await signIn("buyer@vaalridge.demo", LOCAL_TEST_PASSWORD)).status).toBe(
+        401,
+      );
       expect((await signIn("buyer@vaalridge.demo", "set-by-the-owner")).status).toBe(200);
     } finally {
       env.NODE_ENV = before.NODE_ENV;
@@ -542,7 +580,11 @@ describe("seats and prices", () => {
       }),
     ).rejects.toMatchObject({ code: "forbidden" });
     await expect(
-      takeSeat(world.ctx.db, { reportIdOrReference: repairId, role: "funder", actor: funder }),
+      takeSeat(world.ctx.db, {
+        reportIdOrReference: repairId,
+        role: "funder",
+        actor: funder,
+      }),
     ).rejects.toMatchObject({ code: "forbidden" });
   });
 
@@ -554,7 +596,12 @@ describe("seats and prices", () => {
         unitPriceCents: 400_000,
         kind: "material" as const,
       },
-      { description: "Labour", quantity: 1, unitPriceCents: 200_000, kind: "service" as const },
+      {
+        description: "Labour",
+        quantity: 1,
+        unitPriceCents: 200_000,
+        kind: "service" as const,
+      },
     ];
     // Before any escrow the school may still change them.
     await confirmRepairBudget(world.ctx.db, {
