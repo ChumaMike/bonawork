@@ -8,6 +8,7 @@ export const API_ERROR_STATUS = {
   invalid_transition: 409,
   conflict: 409,
   invalid_input: 422,
+  rate_limited: 429,
   ledger_unavailable: 503,
 } as const;
 export type ApiErrorCode = keyof typeof API_ERROR_STATUS;

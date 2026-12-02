@@ -1,7 +1,7 @@
 import { requirePermission, requireSession } from "@/server/auth/session";
 import { ok, route } from "@/server/http";
 import { loadMoneyTrail } from "@/server/procurement/view";
-import { begin } from "@/server/request";
+import { begin, requireWorld } from "@/server/request";
 
 /**
  * `GET /api/issues/:id/procurement` — the procurement trail of one case
@@ -13,6 +13,7 @@ import { begin } from "@/server/request";
  */
 export const GET = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requirePermission(requireSession(scope.session), "procurement:read");
   return ok(await loadMoneyTrail(scope.ctx, id, session.actor));
 });

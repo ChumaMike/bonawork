@@ -2,6 +2,7 @@ import { SttLanguageSchema } from "@/features/agent/contracts";
 import { HttpError, ok, responseFor, route } from "@/server/http";
 import { voiceConfig } from "@/server/voice/config";
 import { transcribe, voiceErrorResponse } from "@/server/voice/elevenlabs";
+import { requirePaidAccess } from "@/server/usage/paid";
 
 /**
  * `POST /api/voice/stt` — "Speak to report". Multipart `audio` (the recording)
@@ -9,6 +10,7 @@ import { transcribe, voiceErrorResponse } from "@/server/voice/elevenlabs";
  * for the person to read and edit. Nothing is submitted from here.
  */
 export const POST = route(async (request) => {
+  await requirePaidAccess(request);
   let form: FormData;
   try {
     form = await request.formData();
@@ -16,7 +18,8 @@ export const POST = route(async (request) => {
     throw new HttpError("invalid_input", "Expected a recording.");
   }
   const audio = form.get("audio");
-  if (!(audio instanceof Blob)) throw new HttpError("invalid_input", "Expected a recording.");
+  if (!(audio instanceof Blob))
+    throw new HttpError("invalid_input", "Expected a recording.");
   const rawLanguage = form.get("language");
   const language =
     typeof rawLanguage === "string" && rawLanguage

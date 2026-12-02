@@ -67,7 +67,7 @@ beforeAll(async () => {
   const id = randomUUID();
   await world.ctx.db.insert(schema.users).values({
     id,
-    email: "supplier@draft-route.test",
+    email: "supplier@draft-route.demo",
     passwordHash: "not-a-login",
     role: "supplier",
     institutionId: null,

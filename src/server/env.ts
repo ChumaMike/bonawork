@@ -49,8 +49,12 @@ const EnvSchema = z
       .min(1)
       .default(process.env.VERCEL ? "/tmp/bona-evidence" : ".evidence"),
     BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
-    /** Password of every seeded demo account (docs/demo/DEMO_SCENARIO.md). */
-    DEMO_ACCOUNT_PASSWORD: z.string().min(8).default("bona-demo-2026"),
+    /**
+     * Password of every seeded test account. Unset: local development and
+     * tests use `LOCAL_TEST_PASSWORD`; in production the test accounts have no
+     * password at all and are reached through the walk-through only.
+     */
+    DEMO_ACCOUNT_PASSWORD: z.string().min(8).optional(),
     /** Shared secret for `POST /api/ledger/retry` (Vercel cron sends it as a bearer token). */
     CRON_SECRET: z.string().min(1).optional(),
     /** Set by Vercel at runtime; the file system there is read-only. */
@@ -155,6 +159,20 @@ const EnvSchema = z
   );
 
 export type Env = z.infer<typeof EnvSchema>;
+
+/** The seeded test accounts' password on a developer's machine. Never used in production. */
+export const LOCAL_TEST_PASSWORD = "bona-demo-2026";
+
+/**
+ * The password that signs in to a test account, or null when test accounts
+ * have none: production with `DEMO_ACCOUNT_PASSWORD` unset.
+ */
+export function testAccountPassword(
+  env: Pick<Env, "NODE_ENV" | "DEMO_ACCOUNT_PASSWORD">,
+): string | null {
+  if (env.DEMO_ACCOUNT_PASSWORD) return env.DEMO_ACCOUNT_PASSWORD;
+  return env.NODE_ENV === "production" ? null : LOCAL_TEST_PASSWORD;
+}
 
 /** Parse and validate environment variables. Throws with a readable list of problems. */
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {

@@ -996,14 +996,20 @@ describe("evidence privacy and verification documents", () => {
     expect(none.status).toBe(404);
   });
 
-  it("answers the assistant from records only", async () => {
+  it("answers the assistant from records only, for a signed-in person", async () => {
+    const ask = (headers?: Record<string, string>) =>
+      assistant.POST(
+        jsonRequest(
+          "POST",
+          "/api/assistant",
+          { history: [], question: "The girls toilets at Thandolwethu are broken" },
+          headers,
+        ),
+      );
+    // Bona AI costs money per call: nobody uses it signed out.
+    expect((await ask()).status).toBe(401);
     const reply = await body<{ text: string; issues?: IssueSummary[] }>(
-      await assistant.POST(
-        jsonRequest("POST", "/api/assistant", {
-          history: [],
-          question: "The girls toilets at Thandolwethu are broken",
-        }),
-      ),
+      await ask(world.as(PALESA)),
     );
     expect(reply.text).toContain("keyword match");
     expect(reply.issues?.[0].reference).toBe(DEMO_CASE_REFERENCE);

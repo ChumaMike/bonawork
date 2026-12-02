@@ -237,9 +237,12 @@ BONAWORK_KEYS_DIR=/path/outside/the/repo/keys   # local dev only: keypair files
 CRON_SECRET=<random>
 ```
 
-Sign in from `/sign-in`: one click on a test account, or email and password
-(`bona-demo-2026` for the seeded accounts): `buyer@vaalridge.demo` funds,
-`supplier@emseni-supplies.demo` claims, `reviewer@vaalridge.demo` verifies.
+Sign in from `/sign-in`: one click on a test account. `buyer@vaalridge.demo`
+funds, `supplier@emseni-supplies.demo` claims, `reviewer@vaalridge.demo`
+verifies. On your own machine the test accounts also take the local test
+password (see `LOCAL_TEST_PASSWORD` in `src/server/env.ts`). On a production
+build they have no password unless `DEMO_ACCOUNT_PASSWORD` is set; they are
+reached through the walk-through only.
 
 | Command            | What it does                                         |
 | ------------------ | ---------------------------------------------------- |

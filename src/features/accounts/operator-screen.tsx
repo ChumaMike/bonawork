@@ -17,6 +17,7 @@ import {
   type MadeLink,
 } from "./api";
 import { control } from "./form";
+import { OperatorRepairs } from "./operator-repairs";
 
 /** The roles an operator invites, in the order a repair needs them. */
 const INVITABLE: SessionRole[] = [
@@ -48,7 +49,7 @@ function roleName(person: { role: SessionRole; operator: boolean }): string {
 const messageOf = (error: unknown) =>
   error instanceof ApiError ? error.message : "Something went wrong. Try again.";
 
-/** `/operator`: invite people and manage accounts. Operators only. */
+/** `/operator`: assign reviewers, invite people and manage accounts. Operators only. */
 export function OperatorScreen() {
   const { status, session } = useSession();
 
@@ -123,7 +124,7 @@ function Operator() {
     <div className="page-wrap flex flex-col gap-12 py-10 sm:py-14">
       <header className="flex max-w-[680px] flex-col gap-3">
         <h1 className="text-[2.25rem] leading-none font-bold tracking-[-0.045em] sm:text-5xl">
-          People and accounts
+          Repairs, people and accounts
         </h1>
         <p className="text-[1.1rem] leading-relaxed text-muted">
           Nobody signs themselves up. You make an invite link, send it yourself by
@@ -135,6 +136,7 @@ function Operator() {
           {error}
         </p>
       ) : null}
+      <OperatorRepairs />
       <AddSchool onAdded={() => setSchoolsVersion((n) => n + 1)} />
       <InviteForm onMade={reload} schoolsVersion={schoolsVersion} />
       <Invites invites={invites} onChange={setInvites} />

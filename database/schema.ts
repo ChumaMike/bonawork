@@ -15,6 +15,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   text,
   uniqueIndex,
@@ -627,6 +628,24 @@ export const repairBudgets = pgTable("repair_budgets", {
   confirmedBy: uuid("confirmed_by").references(() => users.id),
   confirmedAt: text("confirmed_at").notNull(),
 });
+
+/* -------------------------------- Paid calls -------------------------------- */
+
+/**
+ * How many paid calls (Bona AI, voice, price lookups) were made per day, per
+ * bucket: `all` for the deployment, `user:<id>` for a real account and
+ * `ip:<keyed hash>` for the walk-through. Counted here so the limit holds
+ * across server instances. No question, answer or address is stored.
+ */
+export const paidCalls = pgTable(
+  "paid_calls",
+  {
+    day: text("day").notNull(),
+    bucket: text("bucket").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.bucket] })],
+);
 
 /* ------------------------------ Account links ------------------------------ */
 

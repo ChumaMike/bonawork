@@ -67,9 +67,12 @@ beforeAll(async () => {
 
   // The first operator comes from the secret-guarded bootstrap route.
   const made = await bootstrapRoute.POST(
-    jsonRequest("POST", "/api/operator/bootstrap", undefined, {
-      "x-cron-secret": "test-cron-secret",
-    }),
+    jsonRequest(
+      "POST",
+      "/api/operator/bootstrap",
+      { email: "operator@accounts.test" },
+      { "x-cron-secret": "test-cron-secret" },
+    ),
   );
   expect(made.status).toBe(201);
   const { url } = await body<{ url: string }>(made);
@@ -425,9 +428,12 @@ describe("the sign-in lock", () => {
     for (let i = 0; i < MAX_FAILED_SIGN_INS; i++) {
       expect((await signIn("wrong-password")).status).toBe(401);
     }
+    // Locked: the right password gets the same reply as a wrong one, so the
+    // answer never says an account exists or is locked.
+    const wrong = await signIn("wrong-password");
     const locked = await signIn(PASSWORD);
-    expect(locked.status).toBe(403);
-    expect(JSON.stringify(await locked.json())).toMatch(/Too many wrong passwords/);
+    expect(locked.status).toBe(401);
+    expect(await locked.text()).toBe(await wrong.text());
 
     // Move the lock into the past: the account opens with the right password.
     await world.ctx.db

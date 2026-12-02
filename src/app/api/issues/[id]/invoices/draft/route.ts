@@ -5,7 +5,9 @@ import { aiDeps } from "@/server/ai/provider";
 import { requirePermission, requireSession } from "@/server/auth/session";
 import { ok, parseJson, route } from "@/server/http";
 import { requireReport } from "@/server/reports/common";
-import { begin } from "@/server/request";
+import { begin, requireWorld } from "@/server/request";
+import { clientIp } from "@/server/demo/limits";
+import { countPaidCall } from "@/server/usage/paid";
 
 const Body = z.strictObject({
   text: z
@@ -28,7 +30,13 @@ const Body = z.strictObject({
  */
 export const POST = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   requirePermission(requireSession(scope.session), "invoice:submit");
+  await countPaidCall(scope.ctx, {
+    session: scope.session,
+    ip: clientIp(request),
+    walkThrough: false,
+  });
   const body = await parseJson(request, Body);
   // The case must exist. The draft itself reads nothing from it.
   await requireReport(scope.ctx.db, id);

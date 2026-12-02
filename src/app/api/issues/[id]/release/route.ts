@@ -3,7 +3,7 @@ import { requirePermission, requireSession } from "@/server/auth/session";
 import { ok, route } from "@/server/http";
 import { ReleaseBlockedError, authoriseRelease } from "@/server/procurement/release";
 import { loadMoneyTrail } from "@/server/procurement/view";
-import { begin, deps } from "@/server/request";
+import { begin, deps, requireWorld } from "@/server/request";
 
 /**
  * `POST /api/issues/:id/release` — the payment approver authorises the
@@ -16,6 +16,7 @@ import { begin, deps } from "@/server/request";
  */
 export const POST = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requirePermission(requireSession(scope.session), "release:authorise");
   try {
     const reportId = await authoriseRelease(deps(scope.ctx), {

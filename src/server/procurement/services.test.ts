@@ -44,7 +44,7 @@ async function addUser(
 ): Promise<Actor> {
   const row = {
     id: uid(n),
-    email: `services-test-${n}@procurement.test`,
+    email: `services-test-${n}@procurement.demo`,
     passwordHash: "x",
     role,
     institutionId: null,

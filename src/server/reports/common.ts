@@ -58,6 +58,39 @@ export const actorOf = (
   test: isTestEmail(user.email),
 });
 
+/** Whether a school is one of the walk-through's sample schools. */
+export async function isSampleInstitution(
+  db: Db,
+  institutionId: string,
+): Promise<boolean> {
+  const [school] = await db
+    .select({ sample: schema.institutions.sample })
+    .from(schema.institutions)
+    .where(eq(schema.institutions.id, institutionId))
+    .limit(1);
+  return school?.sample ?? false;
+}
+
+/**
+ * The wall between the walk-through and real work. A test account reads and
+ * acts only on a sample school's repairs; a real account only on a real
+ * school's. Every route that takes a signed-in person to one repair calls it.
+ */
+export async function requireSameWorld(
+  db: Db,
+  report: Pick<ReportRow, "institutionId">,
+  person: { test?: boolean },
+): Promise<void> {
+  const sample = await isSampleInstitution(db, report.institutionId);
+  if (sample === Boolean(person.test)) return;
+  throw new HttpError(
+    "forbidden",
+    sample
+      ? "This is a walk-through repair at a sample school. Real accounts cannot act on it."
+      : "Test accounts can only act on the walk-through's repairs.",
+  );
+}
+
 export const nowIso = (): IsoDateTime => new Date().toISOString();
 export const newId = (): string => randomUUID();
 export const isUuid = (value: string): boolean => IdSchema.safeParse(value).success;

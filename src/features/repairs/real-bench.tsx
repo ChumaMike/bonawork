@@ -45,9 +45,9 @@ const PAGE: Record<BenchKind, { title: string; lead: string; empty: string }> = 
   },
   reviewer: {
     title: "My checks",
-    lead: "Repairs waiting for a visit and a sign-off. You never check a repair at a school you are attached to.",
+    lead: "Repairs BonaWork assigned to you for a visit and a sign-off. You never check a repair at a school you are attached to.",
     empty:
-      "Nothing to check right now. A repair shows here when a contractor asks for a check.",
+      "Nothing to check right now. A repair shows here when BonaWork assigns it to you.",
   },
 };
 

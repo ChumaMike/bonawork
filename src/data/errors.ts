@@ -8,7 +8,9 @@ export class ApiError extends Error {
       | "invalid_transition"
       /** 409 that is not a status move, e.g. a release the gate still blocks. */
       | "conflict"
-      | "invalid_input",
+      | "invalid_input"
+      /** 429: the day's allowance of paid calls is used up. */
+      | "rate_limited",
     message: string,
   ) {
     super(message);

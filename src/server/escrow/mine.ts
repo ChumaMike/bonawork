@@ -109,8 +109,7 @@ const SEAT_FOR_ROLE: Partial<Record<Actor["role"], CasePartyRole>> = {
  *   - a school: every repair at its own school;
  *   - a funder: the ones it funds, and the ones priced and waiting for a funder;
  *   - a contractor: the ones the school named it on;
- *   - a reviewer: the ones it checks, and the ones waiting for a check with no
- *     reviewer yet (never at a school it is attached to).
+ *   - a reviewer: the ones the operator assigned to it.
  * Sample schools' repairs (the walk-through) are left out for real accounts.
  */
 export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
@@ -144,16 +143,14 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
       .where(
         and(eq(schema.caseParties.userId, actor.id), eq(schema.caseParties.role, seat!)),
       );
+    // Funders also see priced repairs that have no funder yet. Reviewers see
+    // only the repairs they were assigned.
     const open =
       seat === "funder"
         ? await db
             .select({ reportId: schema.repairBudgets.reportId })
             .from(schema.repairBudgets)
-        : seat === "reviewer"
-          ? await db
-              .select({ reportId: schema.escrowCases.reportId })
-              .from(schema.escrowCases)
-          : [];
+        : [];
     const ids = [...new Set([...seated, ...open].map((r) => r.reportId))];
     if (ids.length === 0) return [];
     reports = await db
@@ -214,12 +211,7 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
     if (!isSchool && !mine) {
       // Not seated: show it only while the seat is open and it is that seat's turn.
       const openToFunder = seat === "funder" && stage === "needs_funder" && !seats.funder;
-      const openToReviewer =
-        seat === "reviewer" &&
-        stage === "needs_check" &&
-        !seats.reviewer &&
-        actor.institutionId !== report.institutionId;
-      if (!openToFunder && !openToReviewer) continue;
+      if (!openToFunder) continue;
       yours = null;
     }
 
@@ -245,4 +237,85 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
     });
   }
   return out;
+}
+
+export type OperatorRepair = MyRepair & {
+  /** The assigned reviewer's account id, for the operator's assign form. */
+  reviewerId: string | null;
+  /** True when a reviewer is the next thing this repair needs. */
+  needsReviewer: boolean;
+};
+
+/**
+ * Every real repair, for the operator: where it stands, who holds each seat,
+ * and whether it is waiting for a reviewer to be assigned.
+ */
+export async function listRepairsForOperator(
+  db: Db,
+  actor: Actor & { operator: boolean },
+): Promise<OperatorRepair[]> {
+  if (!actor.operator) return [];
+  const real = await db
+    .select({ id: schema.institutions.id, name: schema.institutions.name })
+    .from(schema.institutions)
+    .where(eq(schema.institutions.sample, false));
+  if (real.length === 0) return [];
+  const schoolOf = new Map(real.map((s) => [s.id, s.name]));
+  const reports = await db
+    .select()
+    .from(schema.reports)
+    .where(
+      inArray(
+        schema.reports.institutionId,
+        real.map((s) => s.id),
+      ),
+    )
+    .orderBy(desc(schema.reports.createdAt))
+    .limit(300);
+  if (reports.length === 0) return [];
+  const ids = reports.map((r) => r.id);
+  const [budgets, escrows, parties] = await Promise.all([
+    db
+      .select()
+      .from(schema.repairBudgets)
+      .where(inArray(schema.repairBudgets.reportId, ids)),
+    db.select().from(schema.escrowCases).where(inArray(schema.escrowCases.reportId, ids)),
+    db
+      .select({ party: schema.caseParties, label: schema.users.publicLabel })
+      .from(schema.caseParties)
+      .innerJoin(schema.users, eq(schema.users.id, schema.caseParties.userId))
+      .where(inArray(schema.caseParties.reportId, ids)),
+  ]);
+  const budgetOf = new Map(budgets.map((b) => [b.reportId, b]));
+  const escrowOf = new Map(escrows.map((e) => [e.reportId, e]));
+  return reports.map((report) => {
+    const seats: MyRepair["seats"] = { funder: null, contractor: null, reviewer: null };
+    let reviewerId: string | null = null;
+    for (const { party, label } of parties) {
+      if (party.reportId !== report.id) continue;
+      seats[party.role] = label;
+      if (party.role === "reviewer") reviewerId = party.userId;
+    }
+    const { stage, check } = stageOf(
+      report,
+      budgetOf.get(report.id) ?? null,
+      escrowOf.get(report.id) ?? null,
+    );
+    const live = stage !== "finished" && stage !== "refunded" && stage !== "closed";
+    return {
+      id: report.id,
+      reference: report.reference,
+      title: report.title,
+      school: schoolOf.get(report.institutionId) ?? "",
+      createdAt: report.createdAt,
+      stage,
+      check,
+      totalCents: budgetOf.get(report.id)?.totalCents ?? null,
+      yours: null,
+      seats,
+      yourMove: live && reviewerId === null,
+      reviewerId,
+      needsReviewer: live && reviewerId === null,
+    };
+  });
 }

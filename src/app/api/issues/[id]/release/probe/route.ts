@@ -1,7 +1,7 @@
 import { requirePermission, requireSession } from "@/server/auth/session";
 import { ok, route } from "@/server/http";
 import { probeRelease } from "@/server/procurement/release";
-import { begin, deps } from "@/server/request";
+import { begin, deps, requireWorld } from "@/server/request";
 
 /**
  * `POST /api/issues/:id/release/probe`: asks the ledger whether it would accept
@@ -13,6 +13,7 @@ import { begin, deps } from "@/server/request";
  */
 export const POST = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requirePermission(requireSession(scope.session), "release:authorise");
   return ok(
     await probeRelease(deps(scope.ctx), {

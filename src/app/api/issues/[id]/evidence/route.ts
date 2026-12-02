@@ -4,7 +4,7 @@ import { checkUploads } from "@/server/evidence/validate";
 import { ok, parseForm, route } from "@/server/http";
 import { GUEST_REPORTER } from "@/server/reports/common";
 import { addEvidence } from "@/server/reports/evidence";
-import { begin, deps } from "@/server/request";
+import { begin, deps, requireWorld } from "@/server/request";
 import { toEvidenceItem } from "@/server/view";
 
 const Fields = z.object({
@@ -18,6 +18,7 @@ const Fields = z.object({
  */
 export const POST = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const actor = scope.session
     ? requirePermission(scope.session, "evidence:upload").actor
     : GUEST_REPORTER;

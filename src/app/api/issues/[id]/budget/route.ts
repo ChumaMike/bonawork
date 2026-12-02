@@ -7,7 +7,7 @@ import {
 import { ok, parseJson, route } from "@/server/http";
 import { startAssessment } from "@/server/reports/admin";
 import { requireReport } from "@/server/reports/common";
-import { begin, deps } from "@/server/request";
+import { begin, deps, requireWorld } from "@/server/request";
 
 /**
  * `GET /api/issues/:id/budget` — public. The repair budget the school
@@ -27,6 +27,7 @@ export const GET = route<{ id: string }>(async (request, { id }) => {
  */
 export const POST = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requirePermission(requireSession(scope.session), "case:update");
   const body = await parseJson(request, ConfirmBudgetSchema);
   const budget = await confirmRepairBudget(scope.ctx.db, {

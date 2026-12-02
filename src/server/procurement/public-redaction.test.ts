@@ -388,7 +388,8 @@ describe("public redaction of the procurement trail", () => {
     for (const [who, headers] of publicViewers) {
       for (const question of questions) {
         const response = await api.assistant(question, headers);
-        expect(response.status).toBe(200);
+        // Bona AI is a paid call: a signed-out visitor gets no answer at all.
+        expect(response.status, who).toBe(who === "signed out" ? 401 : 200);
         expectClean(`assistant "${question}" for ${who}`, await body(response));
       }
       expectClean(

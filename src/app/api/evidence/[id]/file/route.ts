@@ -6,7 +6,7 @@ import {
 } from "@/server/auth/session";
 import { schema } from "@/server/db";
 import { HttpError, route } from "@/server/http";
-import { isUuid } from "@/server/reports/common";
+import { isUuid, requireSameWorld } from "@/server/reports/common";
 import { begin } from "@/server/request";
 
 /**
@@ -31,6 +31,8 @@ export const GET = route<{ id: string }>(async (request, { id }) => {
     .where(eq(schema.reports.id, evidence.reportId))
     .limit(1);
   requireInstitution(session, report.institutionId);
+  // A reviewer or district account reads across schools, never across the wall.
+  await requireSameWorld(scope.ctx.db, report, session.actor);
   const bytes = await scope.ctx.store.get(evidence.storageKey);
   if (!bytes) throw new HttpError("not_found", "The file is no longer in storage.");
   return new Response(bytes as BodyInit, {

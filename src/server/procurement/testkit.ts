@@ -156,7 +156,7 @@ export async function addAccount(
 ): Promise<{ id: string; headers: Headers }> {
   await world.ctx.db.insert(schema.users).values({
     id: account.id,
-    email: `${account.id}@procurement.test`,
+    email: `${account.id}@procurement.demo`,
     passwordHash: "not-a-hash",
     role: account.role,
     institutionId: account.institutionId ?? null,

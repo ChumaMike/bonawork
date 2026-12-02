@@ -3,7 +3,7 @@ import { requirePermission, requireSession } from "@/server/auth/session";
 import { ok, parseJson, route } from "@/server/http";
 import { submitInvoice } from "@/server/procurement/invoices";
 import { loadMoneyTrail } from "@/server/procurement/view";
-import { begin, deps } from "@/server/request";
+import { begin, deps, requireWorld } from "@/server/request";
 
 /**
  * `POST /api/issues/:id/invoices` — the supplier submits an invoice
@@ -13,6 +13,7 @@ import { begin, deps } from "@/server/request";
  */
 export const POST = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requirePermission(requireSession(scope.session), "invoice:submit");
   const invoice = await parseJson(request, SubmitInvoiceInputSchema);
   const reportId = await submitInvoice(deps(scope.ctx), {

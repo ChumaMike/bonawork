@@ -5,7 +5,7 @@ import { aiDeps } from "@/server/ai/provider";
 import { ok, parseJson, route } from "@/server/http";
 import { loadGateForViewer } from "@/server/procurement/view";
 import { findReport } from "@/server/reports/common";
-import { begin } from "@/server/request";
+import { requirePaidAccess } from "@/server/usage/paid";
 import { can } from "@/shared";
 
 const Message = z.object({
@@ -30,7 +30,8 @@ const REFERENCE = /\bBB-\d{4}-\d{6}\b/i;
  */
 export const POST = route(async (request) => {
   const body = await parseJson(request, Body);
-  const scope = await begin(request);
+  const paid = await requirePaidAccess(request);
+  const scope = { ...paid, viewerId: paid.session?.user.id ?? null };
   const { ctx } = scope;
 
   const reference = body.question.match(REFERENCE)?.[0].toUpperCase();

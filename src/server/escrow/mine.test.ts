@@ -25,8 +25,13 @@ import {
   params,
   type TestWorld,
 } from "../test/harness";
-import { listMyRepairs, stageOf } from "./mine";
-import { assignContractor, requireCaseParty, requireSchoolSaidFinished } from "./parties";
+import { listMyRepairs, listRepairsForOperator, stageOf } from "./mine";
+import {
+  assignContractor,
+  assignReviewer,
+  requireCaseParty,
+  requireSchoolSaidFinished,
+} from "./parties";
 
 let world: TestWorld;
 let operator: AccountActor;
@@ -259,22 +264,65 @@ describe("a real repair, from a new school to the last check", () => {
     expect(await one(reviewer)).toBeUndefined();
 
     await record("claim", 0);
-    // Open to any independent reviewer until one starts the check.
+    // No reviewer picks their own work: until the operator assigns one, the
+    // repair is on no reviewer's list and nobody can start the check.
+    expect(await one(reviewer)).toBeUndefined();
+    await expect(
+      requireCaseParty(world.ctx.db, {
+        reportIdOrReference: repairId,
+        role: "reviewer",
+        actor: reviewer,
+        whenOpen: "take_on_sample",
+      }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    const board = await listRepairsForOperator(world.ctx.db, operator);
+    expect(board.find((r) => r.id === repairId)).toMatchObject({
+      stage: "needs_check",
+      needsReviewer: true,
+      reviewerId: null,
+    });
+
+    // Only an operator assigns, and never a reviewer attached to the school.
+    await expect(
+      assignReviewer(world.ctx.db, {
+        reportIdOrReference: repairId,
+        reviewerId: reviewer.id,
+        actor: school,
+      }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    const insider = await account("independent_reviewer", "Inside Reviewer", schoolId);
+    await expect(
+      assignReviewer(world.ctx.db, {
+        reportIdOrReference: repairId,
+        reviewerId: insider.id,
+        actor: operator,
+      }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    await expect(
+      assignReviewer(world.ctx.db, {
+        reportIdOrReference: repairId,
+        reviewerId: funder.id,
+        actor: operator,
+      }),
+    ).rejects.toMatchObject({ code: "not_found" });
+
+    await assignReviewer(world.ctx.db, {
+      reportIdOrReference: repairId,
+      reviewerId: reviewer.id,
+      actor: operator,
+    });
     expect(await one(reviewer)).toMatchObject({
       stage: "needs_check",
       check: 1,
-      yours: null,
+      yours: "reviewer",
       yourMove: true,
     });
-    const insider = await account("independent_reviewer", "Inside Reviewer", schoolId);
     expect(await one(insider)).toBeUndefined();
-
-    await requireCaseParty(world.ctx.db, {
-      reportIdOrReference: repairId,
-      role: "reviewer",
-      actor: reviewer,
-      takeIfOpen: true,
-    });
+    expect(
+      (await listRepairsForOperator(world.ctx.db, operator)).find(
+        (r) => r.id === repairId,
+      ),
+    ).toMatchObject({ needsReviewer: false, reviewerId: reviewer.id });
     await record("verify", 0);
     for (const who of [school, funder, contractor, reviewer]) {
       expect(await one(who)).toMatchObject({

@@ -8,6 +8,7 @@
  * receipts are `bona:memory`, with Solana they are real transactions, and
  * if the ledger throws the record keeps `receipt: null` with a failed job.
  */
+import { randomBytes } from "node:crypto";
 import { createHash, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { OrderLine, ReceiptLine, ReportCategory, UserRole } from "@/shared";
@@ -34,6 +35,7 @@ import { setEndorsement } from "../reports/endorse";
 import { addEvidence } from "../reports/evidence";
 import { submitVerification } from "../reports/review";
 import { syntheticPng } from "./image";
+import { testAccountPassword } from "../env";
 
 const DAY = 86_400_000;
 const uid = (group: number, n: number) =>
@@ -873,7 +875,11 @@ export async function runSeed(
       createdAt: s.participatingSince ?? ago(60),
     })),
   );
-  const passwordHash = await hashPassword(ctx.env.DEMO_ACCOUNT_PASSWORD);
+  // With no test password (production, variable unset) the hash is of a
+  // random value nobody knows; sign-in refuses test accounts there anyway.
+  const passwordHash = await hashPassword(
+    testAccountPassword(ctx.env) ?? randomBytes(32).toString("base64url"),
+  );
   const slugToId = Object.fromEntries(SEED_SCHOOLS.map((s) => [s.slug, s.id]));
   const allUsers = [...DEMO_ACCOUNTS, ...ENDORSERS];
   await db.insert(schema.users).values(

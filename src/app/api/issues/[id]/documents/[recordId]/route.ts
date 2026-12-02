@@ -11,7 +11,7 @@ import type { AuthenticatedSession } from "@/server/auth/session";
 import { schema, type Db } from "@/server/db";
 import { HttpError, ok, route } from "@/server/http";
 import { isUuid, requireReport } from "@/server/reports/common";
-import { begin } from "@/server/request";
+import { begin, requireWorld } from "@/server/request";
 
 /**
  * `GET /api/issues/:id/documents/:recordId` — what BonaWork Verify needs.
@@ -34,6 +34,7 @@ import { begin } from "@/server/request";
 export const GET = route<{ id: string; recordId: string }>(
   async (request, { id, recordId: requested }) => {
     const scope = await begin(request);
+    await requireWorld(scope, id);
     const { db } = scope.ctx;
     const report = await requireReport(db, id);
     if (!isUuid(requested))

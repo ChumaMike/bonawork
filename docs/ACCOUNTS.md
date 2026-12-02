@@ -9,10 +9,12 @@ the invite names. The platform sends no email yet.
 Run once per deployment, with the deployment's `CRON_SECRET`:
 
 ```bash
-curl -X POST -H "x-cron-secret: $CRON_SECRET" https://<site>/api/operator/bootstrap
+curl -X POST -H "x-cron-secret: $CRON_SECRET" -H "content-type: application/json" \
+  -d '{"email":"you@example.org"}' https://<site>/api/operator/bootstrap
 ```
 
-It returns an invite link. Open it, make the account, and you land on
+It returns an invite link that works for one hour and only for the email
+address you gave. Open it, make the account with that address, and you land on
 `/operator`. The route stops working once an operator exists; after that,
 operators invite each other from the operator page.
 
@@ -21,6 +23,8 @@ record, and cannot fund, claim or verify.
 
 ## What an operator does at `/operator`
 
+- **Assign a reviewer** to each real repair, and change the assignment. A
+  reviewer attached to the repair's school is refused.
 - **Invite someone:** choose the role (school admin, funder, contractor,
   reviewer, district official, community reporter), the school where it applies,
   and optionally the one email address allowed to use the link. The link is
@@ -31,13 +35,15 @@ record, and cannot fund, claim or verify.
 - **Reset link:** a one-time link (24 hours) that lets someone choose a new
   password.
 
-A school admin can also invite contractors for their own repairs through
-`POST /api/invites` (no screen for this yet).
+A real school admin can also invite contractors for their own repairs from
+the school page. A test account can never make an invite.
 
 ## Sign-in rules
 
 - Passwords need at least 10 characters and are stored as scrypt hashes.
-- Five wrong passwords in a row lock an account for 15 minutes.
+- Five wrong passwords in a row lock an account for 15 minutes. The reply to
+  a failed sign-in is the same for an unknown address, a wrong password and a
+  locked account, so it never says which accounts exist.
 - Google sign-in is on only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
   are set. It signs in the account that already uses that Google address, or
   makes one from an invite. Without an invite, a new Google address gets nothing.
@@ -47,13 +53,19 @@ A school admin can also invite contractors for their own repairs through
 A role alone never lets an account touch a repair's money. Each repair has
 three seats (`case_parties`):
 
-- **Funder:** the first funder to lock money for the repair.
+- **Funder:** the first funder to lock money for the repair. With the test
+  key the seat is taken once the money is locked. With a wallet it is taken
+  when the funder starts, because that step already ties the escrow to their
+  wallet.
 - **Contractor:** named by the repair's own school
   (`POST /api/issues/:id/parties`), changeable until money is locked.
-- **Reviewer:** the first independent reviewer to start a check, never one
-  attached to the repair's school.
+- **Reviewer:** assigned by an operator (`POST /api/operator/repairs`), never
+  one attached to the repair's school. On a walk-through repair the test
+  reviewer takes the seat when they start the check.
 
-The fund, claim and verify routes refuse anyone who does not hold the seat.
+The fund, claim and verify routes refuse anyone who does not hold the seat, and
+so does the older verify-or-dispute route (`POST /api/issues/:id/verification`)
+on a real repair. Once money is locked, the job and its prices cannot change.
 
 ## The walk-through beside real work
 
@@ -61,17 +73,30 @@ The walk-through stays on a live site so visitors can try the product. It
 runs at sample schools (`institutions.sample`) with test accounts (addresses
 ending `.demo`), and a wall keeps it apart from real work:
 
-- A test account can hold a seat only on a sample school's repair. A real
-  account can hold a seat only on a real school's repair.
+- A signed-in account reads and acts only inside its own world: test accounts
+  on sample schools' repairs, real accounts on real schools' repairs. Every
+  route that takes a signed-in person to one repair checks this
+  (`requireWorld`), and so does the route that serves private evidence files.
+- A test account cannot make an invite, so the walk-through can never produce
+  a real account.
 - A real school cannot name a test contractor, and nobody can be invited into
   a sample school.
 - A real account's lists never show sample schools' repairs.
 - The test-data reset (`POST /api/demo/reset`) refuses to run once a real
   account or a real school exists, because it truncates every table.
 
-Before real people use a deployment, set `DEMO_ACCOUNT_PASSWORD` to a private
-value. The test accounts are then reachable only through the walk-through's
-one-click buttons, which is what they are for.
+On a production build the test accounts have no password unless
+`DEMO_ACCOUNT_PASSWORD` is set, so they are reachable only through the
+walk-through's one-click buttons, which is what they are for.
+
+## Paid calls
+
+Bona AI, voice and price lookups cost money per call. They need a signed-in
+account or a browser inside the walk-through, and each call is counted per day
+in the `paid_calls` table: 100 for one real account, 150 for one network
+address in the walk-through, 2000 for the whole deployment. Change them with
+the `BONAWORK_PAID_CALLS_*` variables in `.env.example`. Past the limit the
+route answers 429.
 
 ## Real repairs on each role's page
 
@@ -83,8 +108,7 @@ A real account (made from an invite) no longer sees the walk-through on
   contractor and make contractor invite links from the same page.
 - **Funder:** the repairs it funds, and priced repairs with no funder yet.
 - **Contractor:** the repairs a school named it on.
-- **Reviewer:** the repairs it checks, and ones waiting for a check with no
-  reviewer yet, never at a school it is attached to.
+- **Reviewer:** the repairs an operator assigned to it.
 
 Each row opens the repair's own page (`/issues/:id/escrow`), where the prices
 are confirmed, the money is locked and the checks are asked for and signed.

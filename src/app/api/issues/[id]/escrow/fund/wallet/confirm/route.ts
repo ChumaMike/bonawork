@@ -8,7 +8,7 @@ import {
   requireCaseParty,
 } from "@/server/escrow";
 import { ok, parseJson } from "@/server/http";
-import { begin } from "@/server/request";
+import { begin, requireWorld } from "@/server/request";
 
 const Body = z.object({
   /** The funder wallet's transfer into the vault. */
@@ -27,6 +27,7 @@ export const maxDuration = 60;
  */
 export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requirePermission(requireSession(scope.session), "order:approve");
   const body = await parseJson(request, Body);
   await requireCaseParty(scope.ctx.db, {

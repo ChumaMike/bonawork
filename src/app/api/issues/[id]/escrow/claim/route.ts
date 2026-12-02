@@ -8,7 +8,7 @@ import {
 } from "@/server/escrow";
 import { TrancheIndexSchema } from "@/server/escrow/http";
 import { ok, parseJson } from "@/server/http";
-import { begin } from "@/server/request";
+import { begin, requireWorld } from "@/server/request";
 
 const Body = z.object({
   index: TrancheIndexSchema,
@@ -24,6 +24,7 @@ export const maxDuration = 60;
  */
 export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requirePermission(requireSession(scope.session), "invoice:submit");
   const body = await parseJson(request, Body);
   await requireCaseParty(scope.ctx.db, {

@@ -84,6 +84,9 @@ async function openPglite(dataDir: string | "memory" = "memory"): Promise<DbHand
  * migration runs in its own transaction and is recorded by tag, so a restart
  * mid-way never applies a statement twice.
  */
+/** One fixed number for the advisory lock that serialises migrations. */
+const MIGRATION_LOCK = 7_240_917;
+
 export async function applyMigrations(db: Db): Promise<void> {
   await db.execute(
     sql`CREATE TABLE IF NOT EXISTS "bona_migrations" ("tag" text PRIMARY KEY, "hash" text NOT NULL, "applied_at" text NOT NULL)`,
@@ -94,6 +97,15 @@ export async function applyMigrations(db: Db): Promise<void> {
   for (const migration of migrations) {
     if (applied.has(migration.tag)) continue;
     await db.transaction(async (tx) => {
+      // Two instances can start together. The lock makes the second wait, and
+      // the re-read makes it skip what the first one just applied.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${MIGRATION_LOCK})`);
+      const done = rowsOf(
+        await tx.execute(
+          sql`SELECT "tag" FROM "bona_migrations" WHERE "tag" = ${migration.tag}`,
+        ),
+      );
+      if (done.length > 0) return;
       for (const statement of migration.statements) {
         if (statement.trim()) await tx.execute(sql.raw(statement));
       }

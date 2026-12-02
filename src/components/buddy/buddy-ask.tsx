@@ -11,6 +11,7 @@ import {
 } from "react";
 import { Icon } from "@/components/ui/icon";
 import { getApi, USING_FIXTURES } from "@/data/api";
+import { ApiError } from "@/data/errors";
 import type { AssistantMessage } from "@/data/types";
 import { useMessages } from "@/i18n";
 
@@ -21,6 +22,8 @@ type Turn = {
   question: string;
   status: Exclude<AskStatus, "idle">;
   reply: AssistantMessage | null;
+  /** Set when the server refused the question; shown instead of the general error. */
+  refusal?: { text: string; signIn: boolean } | null;
 };
 
 /** Matches the limit of `POST /api/assistant`. */
@@ -67,8 +70,18 @@ export function useBuddyAsk() {
         { id: reply.id, role: reply.role, text: reply.text },
       ].slice(-8);
       settle({ status: "answer", reply });
-    } catch {
-      settle({ status: "error" });
+    } catch (caught) {
+      // A refusal has its own words (sign in first, or today's allowance is
+      // used up). Asking again would only repeat it.
+      const refused =
+        caught instanceof ApiError &&
+        (caught.code === "unauthenticated" || caught.code === "rate_limited");
+      settle({
+        status: "error",
+        refusal: refused
+          ? { text: caught.message, signIn: caught.code === "unauthenticated" }
+          : null,
+      });
     }
   }, []);
 
@@ -189,14 +202,24 @@ export function BuddyChat({
             ) : null}
             {turn.status === "error" ? (
               <div className={`${bona} flex flex-col items-start gap-1`}>
-                <p className="text-sm font-semibold text-danger">{b.error}</p>
-                <button
-                  type="button"
-                  onClick={() => void state.ask(turn.question, turn.id)}
-                  className={link}
-                >
-                  {m.common.retry}
-                </button>
+                <p className="text-sm font-semibold text-danger">
+                  {turn.refusal?.text ?? b.error}
+                </p>
+                {turn.refusal ? (
+                  turn.refusal.signIn ? (
+                    <Link href="/sign-in" className={link}>
+                      Sign in
+                    </Link>
+                  ) : null
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void state.ask(turn.question, turn.id)}
+                    className={link}
+                  >
+                    {m.common.retry}
+                  </button>
+                )}
               </div>
             ) : null}
             {turn.status === "answer" && turn.reply ? (

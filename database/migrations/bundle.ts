@@ -178,5 +178,13 @@ export const migrations: BundledMigration[] = [
       "ALTER TABLE \"institutions\" ADD COLUMN \"sample\" boolean DEFAULT false NOT NULL;",
       "UPDATE \"institutions\" SET \"sample\" = true;"
     ]
+  },
+  {
+    "tag": "0009_lean_angel",
+    "when": 1796199328448,
+    "hash": "8270f0a12aa8ae2f90d4c2b7292f389cf0a7fdf3db5acd128773b153cf4cdc62",
+    "statements": [
+      "CREATE TABLE \"paid_calls\" (\n\t\"day\" text NOT NULL,\n\t\"bucket\" text NOT NULL,\n\t\"count\" integer DEFAULT 0 NOT NULL,\n\tCONSTRAINT \"paid_calls_day_bucket_pk\" PRIMARY KEY(\"day\",\"bucket\")\n);"
+    ]
   }
 ];

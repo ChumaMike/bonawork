@@ -45,6 +45,7 @@ const KNOWN_CODES = [
   "invalid_transition",
   "conflict",
   "invalid_input",
+  "rate_limited",
 ] as const;
 
 /**

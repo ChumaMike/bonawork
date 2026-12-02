@@ -72,7 +72,12 @@ export type NewInvite = {
 
 function requireMayInvite(actor: AccountActor | null, invite: NewInvite): void {
   // `null` is the command line making the first operator's invite.
-  if (actor === null || actor.operator) return;
+  if (actor === null) return;
+  // The walk-through's accounts are open to anyone, so they invite nobody.
+  if (actor.test) {
+    throw new HttpError("forbidden", "Test accounts cannot invite people.");
+  }
+  if (actor.operator) return;
   if (actor.role === "school_admin" && SCHOOL_MAY_INVITE.includes(invite.role)) {
     if (invite.operator)
       throw new HttpError("forbidden", "Only an operator can invite an operator.");
@@ -84,7 +89,13 @@ function requireMayInvite(actor: AccountActor | null, invite: NewInvite): void {
 /** Makes an invite and returns its token, which is shown once and never stored. */
 export async function createInvite(
   db: Db,
-  input: { actor: AccountActor | null; invite: NewInvite; now?: number },
+  input: {
+    actor: AccountActor | null;
+    invite: NewInvite;
+    now?: number;
+    /** How long the link works. Default: seven days. */
+    expiresInMs?: number;
+  },
 ): Promise<{ link: AccountLinkRow; token: string }> {
   const { actor, invite } = input;
   requireMayInvite(actor, invite);
@@ -137,7 +148,7 @@ export async function createInvite(
     note: invite.note?.trim() || null,
     createdBy: actor?.id ?? null,
     createdAt: new Date(now).toISOString(),
-    expiresAt: isoIn(INVITE_DAYS * 86_400_000, now),
+    expiresAt: isoIn(input.expiresInMs ?? INVITE_DAYS * 86_400_000, now),
     usedAt: null,
     usedBy: null,
     revokedAt: null,

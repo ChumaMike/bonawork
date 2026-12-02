@@ -64,6 +64,13 @@
       "when": 1796117491120,
       "tag": "0008_adorable_red_ghost",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796199328448,
+      "tag": "0009_lean_angel",
+      "breakpoints": true
     }
   ]
 }

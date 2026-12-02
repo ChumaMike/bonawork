@@ -141,8 +141,10 @@ export function stageText(repair: MyRepair, kind: BenchKind): string {
         ? `The contractor says the work is done and asked for ${check}. Confirm the job is finished so the reviewer can check it.`
         : `The contractor asked for ${check}. Waiting for the school to confirm the job is finished.`;
     case "needs_check":
-      return kind === "reviewer"
-        ? `The contractor asked for ${check}. It needs your visit and sign-off.`
+      if (kind === "reviewer")
+        return `The contractor asked for ${check}. It needs your visit and sign-off.`;
+      return repair.seats.reviewer === null
+        ? `The contractor asked for ${check}. BonaWork has not assigned a reviewer yet.`
         : `The contractor asked for ${check}. Waiting for the reviewer.`;
     case "waiting_release":
       return `${check} is signed off. It can be released once the waiting time has passed.`;

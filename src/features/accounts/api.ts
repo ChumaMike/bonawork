@@ -2,6 +2,7 @@
 import { workspaceFor } from "@/data/audience";
 import { apiErrorFrom } from "@/data/http-api";
 import type { Session, SessionRole } from "@/data/types";
+import type { MyRepair } from "@/features/repairs/api";
 import { BENCH } from "@/features/demo/cast";
 import { personForRole } from "@/features/demo/steps";
 
@@ -63,6 +64,16 @@ export type AccountSummary = {
 
 export type MadeLink = { url: string; expiresAt: string };
 
+export type OperatorRepair = MyRepair & {
+  reviewerId: string | null;
+  needsReviewer: boolean;
+};
+
+export type OperatorBoard = {
+  repairs: OperatorRepair[];
+  reviewers: { id: string; displayName: string; school: string | null }[];
+};
+
 const token = (value: string) => encodeURIComponent(value);
 
 export const accountsApi = {
@@ -93,6 +104,9 @@ export const accountsApi = {
     }),
   resetLink: (userId: string) =>
     request<MadeLink>("/api/operator/accounts", "POST", { action: "reset_link", userId }),
+  repairs: () => request<OperatorBoard>("/api/operator/repairs"),
+  assignReviewer: (repairId: string, reviewerId: string) =>
+    request<OperatorBoard>("/api/operator/repairs", "POST", { repairId, reviewerId }),
   schools: () =>
     request<{ id: string; name: string; town: string }[]>("/api/operator/schools"),
   addSchool: (body: {

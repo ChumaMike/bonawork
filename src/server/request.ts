@@ -4,7 +4,7 @@
 import { readSession, type AuthenticatedSession } from "./auth/session";
 import { getContext, type ServerContext } from "./context";
 import { ok } from "./http";
-import { loadBundle, loadBundles } from "./reports/common";
+import { findReport, loadBundle, loadBundles, requireSameWorld } from "./reports/common";
 import type { ReportRow } from "../../database/schema";
 import { toIssue } from "./view";
 
@@ -18,6 +18,19 @@ export async function begin(request: Request): Promise<RequestScope> {
   const ctx = await getContext();
   const session = await readSession(request, ctx.db, ctx.secret);
   return { ctx, session, viewerId: session?.user.id ?? null };
+}
+
+/**
+ * Keeps a signed-in person inside their own world for one repair: test
+ * accounts on sample schools, real accounts on real schools. A signed-out
+ * caller passes (the route decides what the public may do), and an unknown
+ * repair passes so the route can answer 404 itself.
+ */
+export async function requireWorld(scope: RequestScope, reportIdOrReference: string) {
+  if (!scope.session) return;
+  const report = await findReport(scope.ctx.db, reportIdOrReference);
+  if (!report) return;
+  await requireSameWorld(scope.ctx.db, report, scope.session.actor);
 }
 
 export const deps = (ctx: ServerContext) => ({

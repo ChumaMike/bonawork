@@ -105,7 +105,7 @@ describe("the funder seat", () => {
       actor: first,
       takeIfOpen: true,
     });
-    expect(seat.userId).toBe(first.id);
+    expect(seat?.userId).toBe(first.id);
 
     expect(
       await refusal(
@@ -292,7 +292,7 @@ describe("the reviewer seat", () => {
       actor: second,
       takeIfOpen: true,
     });
-    expect(seat.userId).toBe(second.id);
+    expect(seat?.userId).toBe(second.id);
   });
 });
 

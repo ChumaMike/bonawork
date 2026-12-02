@@ -12,7 +12,7 @@ import {
 } from "@/server/escrow";
 import { TrancheIndexSchema } from "@/server/escrow/http";
 import { HttpError, ok, parseJson } from "@/server/http";
-import { begin, deps } from "@/server/request";
+import { begin, deps, requireWorld } from "@/server/request";
 
 const Body = z.object({
   index: TrancheIndexSchema,
@@ -33,6 +33,7 @@ export const maxDuration = 60;
  */
 export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requirePermission(requireSession(scope.session), "repair:verify");
   const body = await parseJson(request, Body);
   const signer = await getReviewerSigner();

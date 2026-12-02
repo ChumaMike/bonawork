@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requirePermission, requireSession } from "@/server/auth/session";
 import { assignContractor, listCaseParties } from "@/server/escrow";
 import { ok, parseJson, route } from "@/server/http";
-import { begin } from "@/server/request";
+import { begin, requireWorld } from "@/server/request";
 
 const Body = z.object({
   role: z.literal("contractor"),
@@ -16,6 +16,7 @@ const Body = z.object({
  */
 export const GET = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requireSession(scope.session);
   return ok(
     await listCaseParties(scope.ctx.db, {
@@ -35,6 +36,7 @@ export const GET = route<{ id: string }>(async (request, { id }) => {
  */
 export const POST = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requirePermission(requireSession(scope.session), "case:update");
   const body = await parseJson(request, Body);
   await assignContractor(scope.ctx.db, {

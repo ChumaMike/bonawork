@@ -4,10 +4,12 @@
  * report, and the escrow routes check the seat before anything is signed.
  *
  * How a seat is filled:
- *   - funder: the first funder to lock money for the repair takes it.
+ *   - funder: the first funder to lock money for the repair takes it, at
+ *     the moment the money is locked and not before.
  *   - contractor: the repair's own school names them.
- *   - reviewer: the first reviewer to start a check takes it, and never one
- *     attached to the repair's school.
+ *   - reviewer: an operator assigns them, and never one attached to the
+ *     repair's school. (On a walk-through repair the test reviewer takes the
+ *     seat when they start the check.)
  */
 import { randomUUID } from "node:crypto";
 
@@ -18,7 +20,13 @@ import type { UserRole } from "@/shared";
 import type { CasePartyRole, CasePartyRow, ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
-import { isTestEmail, requireReport, type Actor } from "../reports/common";
+import {
+  isSampleInstitution,
+  isTestEmail,
+  requireReport,
+  requireSameWorld,
+  type Actor,
+} from "../reports/common";
 
 /** The account role each seat needs. */
 export const PARTY_ACCOUNT_ROLE: Record<CasePartyRole, UserRole> = {
@@ -36,7 +44,7 @@ const SEAT_NAME: Record<CasePartyRole, string> = {
 const NOT_ASSIGNED: Record<CasePartyRole, string> = {
   funder: "No funder has locked money for this repair yet.",
   contractor: "The school has not named a contractor for this repair yet.",
-  reviewer: "No reviewer has started a check on this repair yet.",
+  reviewer: "BonaWork has not assigned a reviewer to this repair yet.",
 };
 
 export async function findCaseParty(
@@ -55,33 +63,8 @@ export async function findCaseParty(
 }
 
 /** Whether the repair is at one of the walk-through's sample schools. */
-export async function isSampleRepair(db: Db, report: ReportRow): Promise<boolean> {
-  const [school] = await db
-    .select({ sample: schema.institutions.sample })
-    .from(schema.institutions)
-    .where(eq(schema.institutions.id, report.institutionId))
-    .limit(1);
-  return school?.sample ?? false;
-}
-
-/**
- * The wall between the walk-through and real work: a test account acts only
- * on a sample school's repairs, and a real account only on a real school's.
- */
-async function requireSameWorld(
-  db: Db,
-  report: ReportRow,
-  person: { test?: boolean },
-): Promise<void> {
-  const sample = await isSampleRepair(db, report);
-  if (sample === Boolean(person.test)) return;
-  throw new HttpError(
-    "forbidden",
-    sample
-      ? "This is a walk-through repair at a sample school. Real accounts cannot act on it."
-      : "Test accounts can only act on the walk-through's repairs.",
-  );
-}
+export const isSampleRepair = (db: Db, report: ReportRow): Promise<boolean> =>
+  isSampleInstitution(db, report.institutionId);
 
 /** A reviewer attached to the repair's school can never hold the reviewer seat. */
 function refuseOwnSchoolReviewer(
@@ -127,10 +110,21 @@ async function seat(
   return row;
 }
 
+/** What happens when the seat is still empty. */
+export type WhenOpen =
+  /** Refuse: someone must be named first (contractor; reviewer on a real repair). */
+  | "refuse"
+  /** The actor takes it now. */
+  | "take"
+  /** The actor takes it only on a walk-through repair at a sample school. */
+  | "take_on_sample"
+  /** Let the actor through without seating them; the caller seats them on success. */
+  | "pass";
+
 /**
- * Checks that `actor` holds `role` on this repair and returns the seat.
- * With `takeIfOpen`, an empty seat goes to the actor (funder and reviewer);
- * without it an empty seat is refused (the contractor must be named first).
+ * Checks that `actor` holds `role` on this repair and returns the seat, or
+ * null when the seat is empty and `whenOpen` is `pass`. A seat held by
+ * someone else is always refused. `takeIfOpen: true` is `whenOpen: "take"`.
  */
 export async function requireCaseParty(
   db: Db,
@@ -139,8 +133,9 @@ export async function requireCaseParty(
     role: CasePartyRole;
     actor: Actor;
     takeIfOpen?: boolean;
+    whenOpen?: WhenOpen;
   },
-): Promise<CasePartyRow> {
+): Promise<CasePartyRow | null> {
   const { role, actor } = input;
   if (actor.role !== PARTY_ACCOUNT_ROLE[role]) {
     throw new HttpError(
@@ -152,9 +147,14 @@ export async function requireCaseParty(
   await requireSameWorld(db, report, actor);
   refuseOwnSchoolReviewer(role, actor, report);
 
+  const whenOpen: WhenOpen = input.whenOpen ?? (input.takeIfOpen ? "take" : "refuse");
   let row = await findCaseParty(db, report.id, role);
   if (!row) {
-    if (!input.takeIfOpen) throw new HttpError("forbidden", NOT_ASSIGNED[role]);
+    if (whenOpen === "pass") return null;
+    const mayTake =
+      whenOpen === "take" ||
+      (whenOpen === "take_on_sample" && (await isSampleRepair(db, report)));
+    if (!mayTake) throw new HttpError("forbidden", NOT_ASSIGNED[role]);
     row = await seat(db, report, role, actor.id, actor.id);
   }
   if (row.userId !== actor.id) {
@@ -164,6 +164,70 @@ export async function requireCaseParty(
     );
   }
   return row;
+}
+
+/**
+ * Seats the actor after they have committed (the funder once the money is
+ * locked). Refused when someone else took the seat in the meantime.
+ */
+export async function takeSeat(
+  db: Db,
+  input: { reportIdOrReference: string; role: CasePartyRole; actor: Actor },
+): Promise<CasePartyRow> {
+  const row = await requireCaseParty(db, { ...input, whenOpen: "take" });
+  return row!;
+}
+
+/**
+ * The operator assigns the reviewer for a real repair, so no reviewer picks
+ * their own work. It can be changed; the last assignment stands. Never a
+ * reviewer attached to the repair's school, never a test account, and not on
+ * a walk-through repair (those seat their own test reviewer).
+ */
+export async function assignReviewer(
+  db: Db,
+  input: {
+    reportIdOrReference: string;
+    reviewerId: string;
+    actor: Actor & { operator: boolean };
+  },
+): Promise<CasePartyRow> {
+  if (!input.actor.operator) {
+    throw new HttpError("forbidden", "Only an operator can assign a reviewer.");
+  }
+  const report = await requireReport(db, input.reportIdOrReference);
+  if (await isSampleRepair(db, report)) {
+    throw new HttpError(
+      "conflict",
+      "This is a walk-through repair. Its test reviewer takes the seat without being assigned.",
+    );
+  }
+  const [user] = await db
+    .select()
+    .from(schema.users)
+    .where(eq(schema.users.id, input.reviewerId))
+    .limit(1);
+  if (!user || user.role !== PARTY_ACCOUNT_ROLE.reviewer) {
+    throw new HttpError("not_found", "That account is not a reviewer.");
+  }
+  if (user.suspendedAt) {
+    throw new HttpError("conflict", "That reviewer's account is suspended.");
+  }
+  await requireSameWorld(db, report, { test: isTestEmail(user.email) });
+  refuseOwnSchoolReviewer("reviewer", user, report);
+
+  const existing = await findCaseParty(db, report.id, "reviewer");
+  if (!existing) return seat(db, report, "reviewer", user.id, input.actor.id);
+  if (existing.userId === user.id) return existing;
+  await db
+    .update(schema.caseParties)
+    .set({
+      userId: user.id,
+      assignedBy: input.actor.id,
+      createdAt: new Date().toISOString(),
+    })
+    .where(eq(schema.caseParties.id, existing.id));
+  return { ...existing, userId: user.id, assignedBy: input.actor.id };
 }
 
 /**
@@ -228,6 +292,20 @@ export async function requireCaseSchool(
     throw new HttpError("forbidden", "Only this repair's school can do this.");
   }
   return report;
+}
+
+/**
+ * The older verify-or-dispute route: on a real repair only the reviewer the
+ * operator assigned may use it. Sample repairs keep their own rule (any test
+ * reviewer not attached to the school).
+ */
+export async function requireAssignedReviewer(
+  db: Db,
+  input: { reportIdOrReference: string; actor: Actor },
+): Promise<void> {
+  const report = await requireReport(db, input.reportIdOrReference);
+  if (await isSampleRepair(db, report)) return;
+  await requireCaseParty(db, { ...input, role: "reviewer", whenOpen: "refuse" });
 }
 
 /**

@@ -3,7 +3,9 @@ import { aiDeps } from "@/server/ai/provider";
 import { requirePermission, requireSession } from "@/server/auth/session";
 import { ok, route } from "@/server/http";
 import { loadMatchForViewer } from "@/server/procurement/view";
-import { begin } from "@/server/request";
+import { begin, requireWorld } from "@/server/request";
+import { clientIp } from "@/server/demo/limits";
+import { countPaidCall } from "@/server/usage/paid";
 
 /**
  * `POST /api/issues/:id/match/:matchId/explanation`: a plain-language
@@ -20,7 +22,13 @@ import { begin } from "@/server/request";
 export const POST = route<{ id: string; matchId: string }>(
   async (request, { id, matchId }) => {
     const scope = await begin(request);
+    await requireWorld(scope, id);
     const session = requirePermission(requireSession(scope.session), "procurement:read");
+    await countPaidCall(scope.ctx, {
+      session: scope.session,
+      ip: clientIp(request),
+      walkThrough: false,
+    });
     const match = await loadMatchForViewer(scope.ctx, id, matchId, session.actor);
     return ok(
       await explainMismatch(aiDeps(scope.ctx.env), {

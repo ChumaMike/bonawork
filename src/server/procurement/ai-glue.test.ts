@@ -115,22 +115,22 @@ describe("what is blocking payment?", () => {
     expect(answer.actions?.[0].href).toMatch(/^\/issues\//);
   });
 
-  it("tells the public nothing about the order", async () => {
-    const [publicAnswer, approverAnswer] = [
-      await ask(question, SIGNED_OUT),
+  it("refuses the public, and tells a reporter nothing about the order", async () => {
+    // Signed out: no answer at all (Bona AI is a paid call).
+    expect((await api.assistant(question, SIGNED_OUT)).status).toBe(401);
+    const [reporterAnswer, approverAnswer] = [
+      await ask(question, reporter),
       await ask(question, approver),
     ];
-    expect(publicAnswer.text).not.toBe(approverAnswer.text);
-    expect(publicAnswer.text).not.toMatch(
+    expect(reporterAnswer.text).not.toBe(approverAnswer.text);
+    expect(reporterAnswer.text).not.toMatch(
       /R\s?\d|Emseni|Zulu|Dlamini|invoice does not match/i,
     );
-    const reporterAnswer = await ask(question, reporter);
-    expect(reporterAnswer.text).toBe(publicAnswer.text);
   });
 
   it("answers the supplier about its own order", async () => {
     const answer = await ask(question, supplier);
-    expect(answer.text).not.toBe((await ask(question, SIGNED_OUT)).text);
+    expect(answer.text).not.toBe((await ask(question, reporter)).text);
   });
 });
 

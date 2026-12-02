@@ -7,6 +7,7 @@ import {
   fundCaseWithDemoFunder,
   loadPublicEscrow,
   requireCaseParty,
+  takeSeat,
 } from "@/server/escrow";
 import {
   CentsSchema,
@@ -14,7 +15,7 @@ import {
   toMaterialsPayee,
 } from "@/server/escrow/http";
 import { ok, parseJson } from "@/server/http";
-import { begin } from "@/server/request";
+import { begin, requireWorld } from "@/server/request";
 
 const Body = z.object({
   materials: CentsSchema,
@@ -34,13 +35,16 @@ export const maxDuration = 120;
  */
 export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await requireWorld(scope, id);
   const session = requirePermission(requireSession(scope.session), "order:approve");
   const body = await parseJson(request, Body);
+  // Another funder's repair is refused now; an empty seat is taken only once
+  // the money is locked, so nobody holds a repair by starting and walking away.
   await requireCaseParty(scope.ctx.db, {
     reportIdOrReference: id,
     role: "funder",
     actor: session.actor,
-    takeIfOpen: true,
+    whenOpen: "pass",
   });
   const deps = await escrowDeps();
   await fundCaseWithDemoFunder(deps, {
@@ -51,6 +55,11 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
     },
     actorId: session.actor.id,
     materialsPayee: toMaterialsPayee(body.materialsPayee),
+  });
+  await takeSeat(scope.ctx.db, {
+    reportIdOrReference: id,
+    role: "funder",
+    actor: session.actor,
   });
   return ok(await loadPublicEscrow(deps, id), 201);
 });

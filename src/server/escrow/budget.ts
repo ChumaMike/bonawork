@@ -67,6 +67,18 @@ export async function confirmRepairBudget(
       "Only this school's staff can confirm its repair budget.",
     );
   }
+  // Once money is locked the funder agreed to these prices; they stay.
+  const [escrow] = await db
+    .select({ id: schema.escrowCases.id })
+    .from(schema.escrowCases)
+    .where(eq(schema.escrowCases.reportId, report.id))
+    .limit(1);
+  if (escrow) {
+    throw new HttpError(
+      "conflict",
+      "Money is already locked for this repair, so its job and prices cannot change.",
+    );
+  }
   const budget = computeBudget(input.lines);
   checkTerms({
     amounts: [BigInt(budget.materialsCents), BigInt(budget.completionCents)],
