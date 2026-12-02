@@ -8,6 +8,7 @@ import { useAudience, workspaceFor, type Audience } from "@/data/audience";
 import { useSession } from "@/data/session";
 import { CAST } from "@/features/demo/cast";
 import { personForRole } from "@/features/demo/steps";
+import { useUnreadCount } from "@/features/notifications/api";
 import { LandingFooter, LandingHeader } from "@/features/landing/vellure/landing-chrome";
 import { useMessages } from "@/i18n";
 import { cn } from "./ui/cn";
@@ -151,6 +152,7 @@ const PLAIN_PAGES = [
   "/invite",
   "/reset",
   "/operator",
+  "/notifications",
 ];
 
 function isPlain(pathname: string): boolean {
@@ -184,9 +186,22 @@ export function SiteHeader() {
             role: capitalise(CAST[who].short),
           }
         : null;
+  // Real accounts get notes about their repairs; test accounts get none.
+  const real = Boolean(session) && !session?.user.test;
+  const unread = useUnreadCount(real);
+  const base = bench ? bench.map(({ href, label }) => ({ href, label })) : nav.header;
+  const links = real
+    ? [
+        ...base,
+        {
+          href: "/notifications",
+          label: unread > 0 ? `Notifications (${unread})` : "Notifications",
+        },
+      ]
+    : base;
   return (
     <LandingHeader
-      links={bench ? bench.map(({ href, label }) => ({ href, label })) : nav.header}
+      links={links}
       showReport={!nav.staff && !bench}
       current={pathname}
       school={school}

@@ -3,6 +3,7 @@ import { requirePermission, requireSession } from "@/server/auth/session";
 import { assignContractor, listCaseParties } from "@/server/escrow";
 import { ok, parseJson, route } from "@/server/http";
 import { begin, requireWorld } from "@/server/request";
+import { notifyRepair } from "@/server/notifications";
 
 const Body = z.object({
   role: z.literal("contractor"),
@@ -44,6 +45,7 @@ export const POST = route<{ id: string }>(async (request, { id }) => {
     email: body.email,
     actor: session.actor,
   });
+  await notifyRepair(scope.ctx.db, id, { type: "contractor_named" });
   return ok(
     await listCaseParties(scope.ctx.db, {
       reportIdOrReference: id,

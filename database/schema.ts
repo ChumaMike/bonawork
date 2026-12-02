@@ -665,6 +665,34 @@ export const paidCalls = pgTable(
   (t) => [primaryKey({ columns: [t.day, t.bucket] })],
 );
 
+/* ------------------------------- Notifications ------------------------------ */
+
+/**
+ * A short in-app note for one person about one repair. The text never holds a
+ * name, an amount or evidence. `dedupe_key` stops the same event making the
+ * same note twice for the same person.
+ */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    reportId: uuid("report_id").references(() => reports.id),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    createdAt: text("created_at").notNull(),
+    readAt: text("read_at"),
+  },
+  (t) => [
+    uniqueIndex("notifications_user_dedupe_idx").on(t.userId, t.dedupeKey),
+    index("notifications_user_created_idx").on(t.userId, t.createdAt),
+  ],
+);
+
 /* ------------------------------ Account links ------------------------------ */
 
 /**
@@ -745,6 +773,7 @@ export type UserRow = typeof users.$inferSelect;
 export type ReportRow = typeof reports.$inferSelect;
 export type CaseEventRow = typeof caseEvents.$inferSelect;
 export type EvidenceRow = typeof evidenceCommitments.$inferSelect;
+export type NotificationRow = typeof notifications.$inferSelect;
 export type EndorsementRow = typeof endorsements.$inferSelect;
 export type InterimProtectionRow = typeof interimProtections.$inferSelect;
 export type RepairClaimRow = typeof repairClaims.$inferSelect;

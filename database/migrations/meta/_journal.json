@@ -78,6 +78,13 @@
       "when": 1796201124057,
       "tag": "0010_nostalgic_kylun",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796203113570,
+      "tag": "0011_abandoned_gauntlet",
+      "breakpoints": true
     }
   ]
 }

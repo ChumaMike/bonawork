@@ -482,6 +482,67 @@ test("a real repair, from the first operator to independently verified", async (
   );
   expect(issue.status).toBe("independently_verified");
 
+  // ---- Notifications: each person heard about their steps, once ------------
+  type Notes = { unread: number; items: { kind: string; title: string }[] };
+  const notes = async (who: APIRequestContext) =>
+    data<Notes>(await who.get("/api/notifications"), "notifications");
+  const kindsOf = async (who: APIRequestContext) =>
+    (await notes(who)).items.map((n) => n.kind).sort();
+  expect(await kindsOf(contractor)).toEqual([
+    "check_released",
+    "check_released",
+    "check_signed",
+    "check_signed",
+    "contractor_named",
+    "money_locked",
+  ]);
+  expect(await kindsOf(reviewer)).toEqual([
+    "reviewer_assigned",
+    "school_confirmed_finished",
+  ]);
+  expect(await kindsOf(funder)).toEqual([
+    "check_released",
+    "check_released",
+    "check_signed",
+    "check_signed",
+  ]);
+  expect(await kindsOf(admin)).toEqual([
+    "check_asked",
+    "check_released",
+    "check_released",
+    "check_signed",
+    "check_signed",
+    "money_locked",
+  ]);
+  // The operator heard that a repair needed a reviewer.
+  expect(await kindsOf(operator)).toEqual(["check_asked"]);
+  {
+    const context = await browser.newContext({
+      viewport: { width: 360, height: 780 },
+      storageState: await contractor.storageState(),
+    });
+    const page = await context.newPage();
+    await page.goto("/notifications");
+    await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
+    await expect(page.getByText("6 new.")).toBeVisible();
+    const list = page.getByTestId("notification-list");
+    await expect(list.getByRole("listitem")).toHaveCount(6);
+    await expect(list).toContainText("A school named you as its contractor");
+    await expect(list).not.toContainText("Themba");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      "no sideways scroll on notifications at 360px",
+    ).toBe(true);
+    if (shots)
+      await page.screenshot({ path: `${shots}/notifications-360.png`, fullPage: true });
+    await page.getByRole("button", { name: "Mark all as read" }).click();
+    await expect(page.getByText("Nothing new.")).toBeVisible();
+    expect((await notes(contractor)).unread).toBe(0);
+    await context.close();
+  }
+
   // The operator's page shows the repair with its reviewer, on a phone and a desktop.
   for (const [name, width, height] of [
     ["360", 360, 780],

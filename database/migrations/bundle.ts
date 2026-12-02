@@ -196,5 +196,17 @@ export const migrations: BundledMigration[] = [
       "ALTER TABLE \"evidence_commitments\" ADD COLUMN \"milestone\" integer;",
       "ALTER TABLE \"evidence_commitments\" ADD COLUMN \"replaces_id\" uuid;"
     ]
+  },
+  {
+    "tag": "0011_abandoned_gauntlet",
+    "when": 1796203113570,
+    "hash": "23ca5a6c0e082881967ff26726df6fe2a49ef71be694e3b1761a32880ff243f2",
+    "statements": [
+      "CREATE TABLE \"notifications\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"user_id\" uuid NOT NULL,\n\t\"report_id\" uuid,\n\t\"kind\" text NOT NULL,\n\t\"title\" text NOT NULL,\n\t\"body\" text NOT NULL,\n\t\"dedupe_key\" text NOT NULL,\n\t\"created_at\" text NOT NULL,\n\t\"read_at\" text\n);",
+      "ALTER TABLE \"notifications\" ADD CONSTRAINT \"notifications_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"notifications\" ADD CONSTRAINT \"notifications_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "CREATE UNIQUE INDEX \"notifications_user_dedupe_idx\" ON \"notifications\" USING btree (\"user_id\",\"dedupe_key\");",
+      "CREATE INDEX \"notifications_user_created_idx\" ON \"notifications\" USING btree (\"user_id\",\"created_at\");"
+    ]
   }
 ];

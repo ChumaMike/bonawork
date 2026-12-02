@@ -7,6 +7,7 @@ import { assignReviewer } from "@/server/escrow/parties";
 import { ok, parseJson, route } from "@/server/http";
 import { isTestEmail } from "@/server/reports/common";
 import { begin, type RequestScope } from "@/server/request";
+import { notifyRepair } from "@/server/notifications";
 
 const Body = z.object({
   repairId: z.string().trim().min(1).max(80),
@@ -14,7 +15,10 @@ const Body = z.object({
 });
 
 /** Real repairs with their seats, and the reviewers who can be assigned. */
-async function board(scope: RequestScope, actor: Parameters<typeof listRepairsForOperator>[1]) {
+async function board(
+  scope: RequestScope,
+  actor: Parameters<typeof listRepairsForOperator>[1],
+) {
   const [repairs, people] = await Promise.all([
     listRepairsForOperator(scope.ctx.db, actor),
     scope.ctx.db
@@ -26,9 +30,15 @@ async function board(scope: RequestScope, actor: Parameters<typeof listRepairsFo
         school: schema.institutions.name,
       })
       .from(schema.users)
-      .leftJoin(schema.institutions, eq(schema.institutions.id, schema.users.institutionId))
+      .leftJoin(
+        schema.institutions,
+        eq(schema.institutions.id, schema.users.institutionId),
+      )
       .where(
-        and(eq(schema.users.role, "independent_reviewer"), isNull(schema.users.suspendedAt)),
+        and(
+          eq(schema.users.role, "independent_reviewer"),
+          isNull(schema.users.suspendedAt),
+        ),
       )
       .orderBy(asc(schema.users.displayName)),
   ]);
@@ -64,5 +74,16 @@ export const POST = route(async (request) => {
     reviewerId: body.reviewerId,
     actor: session.actor,
   });
-  return ok(await board(scope, session.actor), 200, { "cache-control": "no-store" });
+  const after = await board(scope, session.actor);
+  const repair = after.repairs.find(
+    (r) => r.id === body.repairId || r.reference === body.repairId,
+  );
+  await notifyRepair(scope.ctx.db, body.repairId, {
+    type: "reviewer_assigned",
+    waiting:
+      repair?.stage === "needs_check" && repair.check
+        ? ((repair.check - 1) as 0 | 1)
+        : null,
+  });
+  return ok(after, 200, { "cache-control": "no-store" });
 });

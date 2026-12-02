@@ -13,6 +13,7 @@ import {
 import { TrancheIndexSchema } from "@/server/escrow/http";
 import { HttpError, ok, parseJson } from "@/server/http";
 import { begin, deps, requireWorld } from "@/server/request";
+import { notifyRepair } from "@/server/notifications";
 
 const Body = z.object({
   index: TrancheIndexSchema,
@@ -63,6 +64,7 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
     sent,
     review: body.review,
   });
+  await notifyRepair(scope.ctx.db, id, { type: "check_signed", index: body.index });
   return ok(
     { ...sent, signer: { kind: signer.kind, label: signer.label }, caseStatus },
     201,

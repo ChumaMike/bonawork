@@ -16,6 +16,7 @@ import {
 } from "@/server/escrow/http";
 import { ok, parseJson } from "@/server/http";
 import { begin, requireWorld } from "@/server/request";
+import { notifyRepair } from "@/server/notifications";
 
 const Body = z.object({
   materials: CentsSchema,
@@ -61,5 +62,6 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
     role: "funder",
     actor: session.actor,
   });
+  await notifyRepair(scope.ctx.db, id, { type: "money_locked" });
   return ok(await loadPublicEscrow(deps, id), 201);
 });

@@ -8,6 +8,7 @@ import {
   requireCaseParty,
 } from "@/server/escrow";
 import { ok, parseJson } from "@/server/http";
+import { notifyRepair } from "@/server/notifications";
 import { begin, requireWorld } from "@/server/request";
 
 const Body = z.object({
@@ -40,5 +41,6 @@ export const POST = escrowRoute<{ id: string }>(async (request, { id }) => {
     reportIdOrReference: id,
     transferSignature: body.signature,
   });
+  await notifyRepair(scope.ctx.db, id, { type: "money_locked" });
   return ok(await loadPublicEscrow(deps, id), 201);
 });
