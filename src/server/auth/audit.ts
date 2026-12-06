@@ -12,6 +12,7 @@ import { desc, eq } from "drizzle-orm";
 
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
+import { logError } from "../usage/log";
 
 export type AdminAction =
   | "invite_made"
@@ -56,7 +57,7 @@ export async function recordAdmin(
       at: new Date(entry.now ?? Date.now()).toISOString(),
     });
   } catch (error) {
-    console.error(`[audit] could not record ${entry.action}:`, error);
+    logError(`audit.${entry.action}`, error);
   }
 }
 

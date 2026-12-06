@@ -1,24 +1,30 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  messageOf,
+  privacyApi,
+  type DataRequestKind,
+  type TwoStepState,
+} from "@/app/privacy/api";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
-import { ApiError } from "@/data/errors";
+import { VerifyQr } from "@/components/verify-qr";
 import { setSessionFromServer, signOut, useSession } from "@/data/session";
+import type { Session } from "@/data/types";
 import {
   ORGANISATION_KIND_NAME,
   ROLE_DOES,
   ROLE_NAME,
   accountsApi,
   formatDay,
+  homeFor,
   type MadeLink,
   type MyOrganisation,
 } from "./api";
 import { control } from "./form";
-
-const messageOf = (error: unknown) =>
-  error instanceof ApiError ? error.message : "Something went wrong. Try again.";
 
 /**
  * `/account`: who you are on BonaWork, your organisation if you have one, and
@@ -33,7 +39,20 @@ export function AccountScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const signedIn = Boolean(session);
+  const [twoStep, setTwoStep] = useState<TwoStepState | null>(null);
   const router = useRouter();
+
+  // An operator who gave only a password is not signed in yet, so ask either way.
+  useEffect(() => {
+    let live = true;
+    privacyApi
+      .twoStep()
+      .then((next) => live && setTwoStep(next))
+      .catch(() => live && setTwoStep({ need: null, on: false, operator: false }));
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -51,12 +70,19 @@ export function AccountScreen() {
     };
   }, [signedIn]);
 
-  if (status === "loading") {
+  if (status === "loading" || !twoStep) {
     return (
       <div className="page-wrap py-10">
         <p role="status" className="text-muted">
           Loading…
         </p>
+      </div>
+    );
+  }
+  if (twoStep.need) {
+    return (
+      <div className="page-wrap flex max-w-[620px] flex-col gap-6 py-10 sm:py-14">
+        <TwoStep setUp={twoStep.need === "setup"} />
       </div>
     );
   }
@@ -101,6 +127,8 @@ export function AccountScreen() {
         </p>
         <p className="text-muted">{ROLE_DOES[user.role]}</p>
       </header>
+
+      {user.test ? null : <Policies />}
 
       {user.pending ? (
         <div
@@ -155,6 +183,9 @@ export function AccountScreen() {
           everywhere.
         </p>
       </section>
+
+      {user.operator ? <OperatorLogin on={twoStep.on} /> : null}
+      {user.test ? null : <MyInformation operator={user.operator ?? false} />}
     </div>
   );
 }
@@ -278,6 +309,372 @@ function Organisation({
           ) : null}
         </div>
       ) : null}
+    </section>
+  );
+}
+
+/**
+ * The second half of an operator's sign-in: a code from their authenticator
+ * app, after setting the app up the first time.
+ */
+function TwoStep({ setUp }: { setUp: boolean }) {
+  const router = useRouter();
+  const [app, setApp] = useState<{ secret: string; uri: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [recovery, setRecovery] = useState<{ codes: string[]; session: Session } | null>(
+    null,
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(work: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+    } catch (caught) {
+      setError(messageOf(caught));
+    }
+    setBusy(false);
+  }
+  const start = () => run(async () => setApp(await privacyApi.startTwoStep()));
+  const check = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      const done = await privacyApi.checkTwoStep(code);
+      if (done.recoveryCodes) {
+        return setRecovery({ codes: done.recoveryCodes, session: done.session });
+      }
+      setSessionFromServer(done.session);
+      router.push(homeFor(done.session.user));
+    });
+  };
+
+  if (recovery) {
+    return (
+      <>
+        <h1 className="text-3xl leading-tight font-bold tracking-[-0.04em]">
+          Save your recovery codes
+        </h1>
+        <p className="text-muted">
+          If you lose your phone, each of these signs you in once. Keep them somewhere
+          safe that is not your phone. They are not shown again.
+        </p>
+        <ul
+          className="grid gap-2 rounded-2xl border-2 border-brand bg-brand-soft p-5 font-mono text-sm sm:grid-cols-2"
+          data-testid="recovery-codes"
+        >
+          {recovery.codes.map((value) => (
+            <li key={value}>{value}</li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-3">
+          <CopyButton value={recovery.codes.join("\n")} label="recovery codes" />
+          <Button
+            onClick={() => {
+              setSessionFromServer(recovery.session);
+              router.push(homeFor(recovery.session.user));
+            }}
+          >
+            I have saved them
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  const problem = error ? (
+    <p role="alert" className="font-medium text-danger">
+      {error}
+    </p>
+  ) : null;
+
+  if (setUp && !app) {
+    return (
+      <>
+        <h1 className="text-3xl leading-tight font-bold tracking-[-0.04em]">
+          Set up two-step login
+        </h1>
+        <p className="text-muted">
+          Operators sign in with a password and a code from their phone. You need an
+          authenticator app, such as Google Authenticator or Microsoft Authenticator.
+        </p>
+        {problem}
+        <Button className="self-start" loading={busy} onClick={() => void start()}>
+          Start
+        </Button>
+      </>
+    );
+  }
+  return (
+    <form onSubmit={check} noValidate className="flex flex-col gap-5">
+      <h1 className="text-3xl leading-tight font-bold tracking-[-0.04em]">
+        {app ? "Add BonaWork to your app" : "Enter your code"}
+      </h1>
+      {app ? (
+        <>
+          <p className="text-muted">Scan this with your authenticator app.</p>
+          <VerifyQr
+            href={app.uri}
+            size={200}
+            label="Square code that adds BonaWork to your authenticator app"
+          />
+          <p className="text-sm text-muted">
+            On this phone already? Type this key into the app instead:{" "}
+            <span className="font-mono break-all text-ink">{app.secret}</span>
+          </p>
+        </>
+      ) : (
+        <p className="text-muted">
+          Open your authenticator app and type the code it shows for BonaWork. No phone?
+          Use one of your recovery codes.
+        </p>
+      )}
+      <label className="flex flex-col gap-1.5 font-medium">
+        Code
+        <input
+          className={control}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          autoComplete="one-time-code"
+          autoCapitalize="characters"
+          spellCheck={false}
+        />
+      </label>
+      {problem}
+      <Button
+        type="submit"
+        className="self-start"
+        loading={busy}
+        disabled={code.trim().length < 6}
+      >
+        {app ? "Switch it on" : "Finish signing in"}
+      </Button>
+    </form>
+  );
+}
+
+/** Asks for the current privacy notice and terms, once per version. */
+function Policies() {
+  const [accepted, setAccepted] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    privacyApi
+      .policies()
+      .then((next) => live && setAccepted(next.accepted))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (accepted) return null;
+  async function accept() {
+    setBusy(true);
+    setError(null);
+    try {
+      setAccepted((await privacyApi.acceptPolicies()).accepted);
+    } catch (caught) {
+      setError(messageOf(caught));
+      setBusy(false);
+    }
+  }
+  return (
+    <div
+      className="flex flex-col gap-3 rounded-2xl border-2 border-line-strong bg-surface p-5"
+      data-testid="policies"
+    >
+      <p className="font-semibold">Read the privacy notice and the terms</p>
+      <p className="text-muted">
+        They say what BonaWork keeps about you and how it may be used: <PolicyLinks />.
+      </p>
+      {error ? (
+        <p role="alert" className="font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
+      <Button className="self-start" loading={busy} onClick={() => void accept()}>
+        I accept both
+      </Button>
+    </div>
+  );
+}
+
+const policyLink = "font-semibold text-brand-strong underline";
+
+export function PolicyLinks() {
+  return (
+    <>
+      <Link href="/privacy" target="_blank" className={policyLink}>
+        privacy notice
+      </Link>{" "}
+      and{" "}
+      <Link href="/terms" target="_blank" className={policyLink}>
+        terms of use
+      </Link>
+    </>
+  );
+}
+
+/** An operator's own two-step login, and helping another operator who lost a phone. */
+function OperatorLogin({ on }: { on: boolean }) {
+  const [settingUp, setSettingUp] = useState(false);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function reset(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setResult(null);
+    try {
+      await privacyApi.resetTwoStep(email);
+      setResult({
+        ok: true,
+        text: "Done. They are signed out, and set it up again when they next sign in.",
+      });
+      setEmail("");
+    } catch (caught) {
+      setResult({ ok: false, text: messageOf(caught) });
+    }
+    setBusy(false);
+  }
+
+  if (settingUp) return <TwoStep setUp />;
+  return (
+    <section aria-labelledby="two-step-title" className="flex flex-col gap-4">
+      <h2 id="two-step-title" className="text-xl font-semibold tracking-[-0.02em]">
+        Two-step login
+      </h2>
+      <p className="text-muted">
+        {on
+          ? "On. You sign in with your password and a code from your phone."
+          : "Off on this server."}
+      </p>
+      {on ? null : (
+        <Button
+          variant="secondary"
+          className="self-start"
+          onClick={() => setSettingUp(true)}
+        >
+          Switch it on
+        </Button>
+      )}
+      <form onSubmit={reset} className="flex max-w-[420px] flex-col gap-3">
+        <label className="flex flex-col gap-1.5 font-medium">
+          Another operator lost their phone
+          <input
+            className={control}
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Their email address"
+            autoComplete="off"
+          />
+          <span className="text-sm font-normal text-muted">
+            Speak to them first. This clears their two-step login.
+          </span>
+        </label>
+        {result ? (
+          <p
+            role={result.ok ? "status" : "alert"}
+            className={result.ok ? "font-medium" : "font-medium text-danger"}
+          >
+            {result.text}
+          </p>
+        ) : null}
+        <Button type="submit" variant="secondary" loading={busy} className="self-start">
+          Reset their two-step login
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+const ASK: { kind: DataRequestKind; label: string }[] = [
+  { kind: "see", label: "Send me what you hold about me" },
+  { kind: "correct", label: "Correct something about me" },
+  { kind: "delete", label: "Delete my information" },
+];
+
+/** A person asks to see, correct or delete what BonaWork holds about them. */
+function MyInformation({ operator }: { operator: boolean }) {
+  const [kind, setKind] = useState<DataRequestKind>("see");
+  const [details, setDetails] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await privacyApi.ask({ kind, details });
+      setSent(true);
+    } catch (caught) {
+      setError(messageOf(caught));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section aria-labelledby="information-title" className="flex flex-col gap-4">
+      <h2 id="information-title" className="text-xl font-semibold tracking-[-0.02em]">
+        Your information
+      </h2>
+      <p className="text-muted">
+        Read the <PolicyLinks />.
+      </p>
+      {operator ? (
+        <ButtonLink href="/privacy/requests" variant="secondary" className="self-start">
+          Requests from other people
+        </ButtonLink>
+      ) : null}
+      {sent ? (
+        <p role="status" className="font-medium">
+          BonaWork has your request. An operator will contact you within 30 days.
+        </p>
+      ) : (
+        <form onSubmit={submit} className="flex max-w-[520px] flex-col gap-4">
+          <label className="flex flex-col gap-1.5 font-medium">
+            What would you like?
+            <select
+              className={control}
+              value={kind}
+              onChange={(e) => setKind(e.target.value as DataRequestKind)}
+            >
+              {ASK.map((option) => (
+                <option key={option.kind} value={option.kind}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1.5 font-medium">
+            Details (optional)
+            <textarea
+              className={control}
+              rows={2}
+              maxLength={2000}
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+            />
+          </label>
+          {error ? (
+            <p role="alert" className="font-medium text-danger">
+              {error}
+            </p>
+          ) : null}
+          <Button type="submit" variant="secondary" loading={busy} className="self-start">
+            Send request
+          </Button>
+        </form>
+      )}
     </section>
   );
 }
