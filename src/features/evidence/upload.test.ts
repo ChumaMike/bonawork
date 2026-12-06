@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/data/errors";
 import { sendEvidence, type CaseEvidence } from "./upload";
 
-const LIST: CaseEvidence = { items: [], canAdd: [] };
+const LIST: CaseEvidence = { items: [], canAdd: [], canRemove: false };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
     status,

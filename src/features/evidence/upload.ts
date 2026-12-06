@@ -4,6 +4,7 @@
  */
 import { apiErrorFrom } from "@/data/http-api";
 import { ApiError } from "@/data/errors";
+import { cleanPhoto } from "./clean-photo";
 
 export type EvidenceDocument =
   | "problem"
@@ -29,19 +30,30 @@ export type CaseEvidenceItem = {
   yours: boolean;
   replacesId: string | null;
   correctedById: string | null;
+  /** When an operator removed the file. */
+  removedAt: string | null;
 };
 
 export type CaseEvidence = {
   items: CaseEvidenceItem[];
   canAdd: { document: EvidenceDocument; milestones: Milestone[] }[];
+  canRemove: boolean;
 };
 
-/** The server's limit for one file. */
-export const MAX_BYTES = 10 * 1024 * 1024;
+/** The server's limit for one file. The host refuses a request above 4.5 MB. */
+export const MAX_BYTES = 4 * 1024 * 1024;
 /** Photos above this size are made smaller first. */
 const SHRINK_ABOVE = 600 * 1024;
-/** Longest side of a shrunk photo, in pixels: enough to read a label or a serial number. */
-const LONGEST_SIDE = 1920;
+/**
+ * Longest side of a shrunk photo, in pixels, and the JPEG quality. The first is
+ * enough to read a label or a serial number; the rest are for a photo that is
+ * still too large.
+ */
+const SIZES = [
+  [1920, 0.82],
+  [1600, 0.7],
+  [1280, 0.6],
+] as const;
 
 const path = (repairId: string) =>
   `/api/issues/${encodeURIComponent(repairId)}/case-evidence`;
@@ -52,6 +64,12 @@ async function read<T>(response: Response): Promise<T> {
     body = await response.json();
   } catch {
     // Not JSON: the status check below reports it.
+  }
+  if (response.status === 413) {
+    throw new ApiError(
+      "invalid_input",
+      "That file is too large to send. The limit is 4 MB.",
+    );
   }
   if (!response.ok || body.error) {
     throw apiErrorFrom(
@@ -68,34 +86,62 @@ export const loadCaseEvidence = (repairId: string) =>
     read<CaseEvidence>(r),
   );
 
+/** Operators only: takes the file down for good. */
+export const removeFile = (id: string, reason: string) =>
+  fetch(`/api/evidence/${encodeURIComponent(id)}/removal`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ reason }),
+  }).then((r) => read<{ removedAt: string; otherCopies: number }>(r));
+
 export const fileUrl = (id: string) => `/api/evidence/${encodeURIComponent(id)}/file`;
 
 /**
- * Makes a large JPEG, PNG or WebP photo smaller. Other files, small photos and
+ * Makes a large photo smaller. PDFs, small photos and
  * anything the browser cannot draw are sent as they are. The fingerprint the
  * server records is of the file that was sent.
  */
 export async function shrinkPhoto(file: File): Promise<File> {
-  const drawable = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
-  if (!drawable || file.size <= SHRINK_ABOVE) return file;
+  // Only some browsers can draw HEIC; the others send it as it is.
+  const drawable = ["image/jpeg", "image/png", "image/webp", "image/heic"];
+  if (!drawable.includes(file.type) || file.size <= SHRINK_ABOVE) return file;
   try {
     const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, LONGEST_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    let best: Blob | null = null;
+    for (const [side, quality] of SIZES) {
+      const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      best = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", quality),
+      );
+      if (best && best.size <= MAX_BYTES) break;
+    }
     bitmap.close();
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.82),
-    );
-    if (!blob || blob.size >= file.size) return file;
-    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", {
+    if (!best || best.size >= file.size) return file;
+    return new File([best], file.name.replace(/\.\w+$/, "") + ".jpg", {
       type: "image/jpeg",
     });
   } catch {
     return file;
   }
+}
+
+/**
+ * A photo as it will be stored: small enough to send, with its location data
+ * taken out. Use this before working out a fingerprint, so the fingerprint on
+ * the phone is the one the server records. A PDF comes back unchanged.
+ */
+export async function preparePhoto(file: File): Promise<File> {
+  const small = await shrinkPhoto(file);
+  const bytes = new Uint8Array(await small.arrayBuffer());
+  const clean = cleanPhoto(bytes, small.type);
+  // Unreadable: send it as it is and let the server say why it refuses.
+  if (!clean || clean === bytes) return small;
+  return new File([clean as BlobPart], small.name, { type: small.type });
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

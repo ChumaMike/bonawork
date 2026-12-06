@@ -25,7 +25,14 @@ export type AdminAction =
   | "organisation_added"
   | "reviewer_assigned"
   | "objection_decided"
-  | "funding_cancelled";
+  | "funding_cancelled"
+  | "evidence_removed"
+  | "two_step_on"
+  | "two_step_reset"
+  | "data_request_logged"
+  | "data_request_closed"
+  | "data_exported"
+  | "account_erased";
 
 export async function recordAdmin(
   db: Db,

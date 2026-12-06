@@ -11,8 +11,9 @@ import {
   formatSize,
   formatWhen,
   loadCaseEvidence,
+  preparePhoto,
+  removeFile,
   sendEvidence,
-  shrinkPhoto,
   type CaseEvidence as Evidence,
   type CaseEvidenceItem,
   type EvidenceDocument,
@@ -94,7 +95,7 @@ export function useCaseEvidence(repairId: string) {
     async (item: Queued) => {
       patch(item.key, { state: "shrinking", error: null });
       try {
-        const file = await shrinkPhoto(item.file);
+        const file = await preparePhoto(item.file);
         if (file.size > MAX_BYTES) {
           throw new Error(
             `This file is ${formatSize(file.size)}. The limit is ${formatSize(MAX_BYTES)}.`,
@@ -149,7 +150,15 @@ export function useCaseEvidence(repairId: string) {
     [],
   );
 
-  return { evidence, hidden, loadError, queue, addFiles, send, drop };
+  const remove = useCallback(
+    async (id: string, reason: string) => {
+      await removeFile(id, reason);
+      setEvidence(await loadCaseEvidence(repairId));
+    },
+    [repairId],
+  );
+
+  return { evidence, hidden, loadError, queue, addFiles, send, drop, remove };
 }
 
 export type CaseEvidenceState = ReturnType<typeof useCaseEvidence>;
@@ -169,7 +178,7 @@ export function EvidenceFor({
   /** Shown above the files, e.g. "Photos for this check". */
   title: string;
 }) {
-  const { evidence, hidden, loadError, queue, addFiles, send, drop } = state;
+  const { evidence, hidden, loadError, queue, addFiles, send, drop, remove } = state;
   const [choice, setChoice] = useState<string>("");
   const selectId = useId();
   if (hidden || !evidence) {
@@ -207,6 +216,7 @@ export function EvidenceFor({
               item={item}
               all={evidence.items}
               busy={queue.length > 0}
+              onRemove={evidence.canRemove ? remove : null}
               onCorrect={(files) =>
                 addFiles(
                   files,
@@ -300,8 +310,9 @@ export function EvidenceFor({
             />
           </div>
           <p className="text-sm text-muted">
-            Photos or PDF, up to {formatSize(MAX_BYTES)} each. A file is never replaced or
-            removed. The time recorded is the server&apos;s, not your phone&apos;s.
+            Photos or PDF, up to {formatSize(MAX_BYTES)} each. Location data is taken out
+            of photos. Files are kept: to fix a mistake, add a corrected file. If a photo
+            shows a child or an ID document, tell BonaWork and an operator will remove it.
           </p>
         </div>
       ) : null}
@@ -314,14 +325,32 @@ function EvidenceRow({
   all,
   busy,
   onCorrect,
+  onRemove,
 }: {
   item: CaseEvidenceItem;
   all: CaseEvidenceItem[];
   busy: boolean;
   onCorrect: (files: FileList | null) => void;
+  onRemove: CaseEvidenceState["remove"] | null;
 }) {
   const showable = ["image/jpeg", "image/png", "image/webp"].includes(item.mediaType);
   const versionOf = (id: string | null) => all.find((i) => i.id === id)?.version;
+  if (item.removedAt) {
+    return (
+      <li className="flex flex-col gap-1 border-b border-line py-4">
+        <p className="font-semibold">
+          File {item.version}: {DOCUMENT_NAME[item.document]}
+        </p>
+        <p className="text-sm text-muted">
+          BonaWork removed this file on {formatWhen(item.removedAt)}. It was added by{" "}
+          {item.yours ? "you" : item.addedBy} on {formatWhen(item.addedAt)}.
+        </p>
+        <p className="font-mono text-xs break-all text-muted">
+          Fingerprint {item.digest.replace(/^0x/, "").slice(0, 16)}…
+        </p>
+      </li>
+    );
+  }
   return (
     <li className="flex gap-4 border-b border-line py-4">
       <a
@@ -377,8 +406,90 @@ function EvidenceRow({
             />
           </div>
         ) : null}
+        {onRemove ? <RemoveFile id={item.id} onRemove={onRemove} /> : null}
       </div>
     </li>
+  );
+}
+
+/** For an operator: take a file down for good, with a reason. */
+function RemoveFile({
+  id,
+  onRemove,
+}: {
+  id: string;
+  onRemove: CaseEvidenceState["remove"];
+}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onRemove(id, reason);
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : "The file could not be removed. Try again.",
+      );
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div>
+        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+          Remove this file
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 pt-2">
+      <label className="flex flex-col gap-1.5 font-medium">
+        Why must it be removed?
+        <textarea
+          className={control}
+          rows={3}
+          maxLength={1000}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <span className="text-sm font-normal text-muted">
+          The file is deleted for good. Its fingerprint and the date stay on the record.
+          Do not name a child here.
+        </span>
+      </label>
+      {error ? (
+        <p role="alert" className="text-sm font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-3">
+        <Button
+          size="sm"
+          variant="danger"
+          loading={busy}
+          disabled={reason.trim().length < 10}
+          onClick={() => void submit()}
+        >
+          Delete the file
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => setOpen(false)}
+        >
+          Keep it
+        </Button>
+      </div>
+    </div>
   );
 }
 
