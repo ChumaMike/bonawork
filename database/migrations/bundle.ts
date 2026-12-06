@@ -262,5 +262,14 @@ export const migrations: BundledMigration[] = [
       "ALTER TABLE \"report_moderation\" ADD CONSTRAINT \"report_moderation_decided_by_users_id_fk\" FOREIGN KEY (\"decided_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "CREATE INDEX \"report_moderation_state_idx\" ON \"report_moderation\" USING btree (\"state\");"
     ]
+  },
+  {
+    "tag": "0015_curly_wraith",
+    "when": 1796598824718,
+    "hash": "716defb26b05620b2317ebec9625b4d6d8e347c2111f2827743b048222f72326",
+    "statements": [
+      "CREATE TABLE \"report_limits\" (\n\t\"window\" text NOT NULL,\n\t\"bucket\" text NOT NULL,\n\t\"count\" integer DEFAULT 0 NOT NULL,\n\tCONSTRAINT \"report_limits_window_bucket_pk\" PRIMARY KEY(\"window\",\"bucket\")\n);",
+      "CREATE TABLE \"report_submissions\" (\n\t\"key\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"created_at\" text NOT NULL\n);"
+    ]
   }
 ];
