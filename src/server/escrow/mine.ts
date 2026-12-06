@@ -15,6 +15,7 @@ import type {
 } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import type { Actor } from "../reports/common";
+import { moderationOf, originalReaders, wordingFor } from "../reports/publication";
 
 /** Where a repair stands, in the order it moves. */
 export type RepairStage =
@@ -273,6 +274,8 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
   const escrowOf = new Map(escrows.map((e) => [e.reportId, e]));
   const schoolOf = new Map(schools.map((s) => [s.id, s.name]));
   const rejectionsOf = await rejectionMarks(db, ids);
+  const moderation = await moderationOf(db, ids);
+  const readers = await originalReaders(db, reports, moderation);
   const partiesOf = new Map<string, { party: CasePartyRow; label: string }[]>();
   for (const row of parties) {
     const list = partiesOf.get(row.party.reportId) ?? [];
@@ -313,7 +316,14 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
     out.push({
       id: report.id,
       reference: report.reference,
-      title: report.title,
+      // A funder looking for a repair to fund reads the public wording.
+      title: readers.get(report.id)?.has(actor.id)
+        ? report.title
+        : wordingFor(
+            report,
+            { sample: Boolean(actor.test) },
+            moderation.get(report.id) ?? null,
+          ).title,
       school: schoolOf.get(report.institutionId) ?? "",
       createdAt: report.createdAt,
       stage,
