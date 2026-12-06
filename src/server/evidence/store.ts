@@ -3,7 +3,7 @@
  * only digests and metadata, and `GET /api/evidence/:id/file` streams a file
  * to callers holding `evidence:read`.
  *
- * - `BLOB_READ_WRITE_TOKEN` set → Vercel Blob with `access: "private"`.
+ * - `BLOB_READ_WRITE_TOKEN` set, or `BLOB_STORE_ID` on Vercel → Vercel Blob with `access: "private"`.
  * - otherwise → local disk under `EVIDENCE_STORAGE_DIR` (git-ignored).
  * - `createMemoryStore()` for tests.
  */
@@ -88,7 +88,7 @@ export function createDiskStore(directory: string): EvidenceStore {
   };
 }
 
-export function createBlobStore(token: string): EvidenceStore {
+export function createBlobStore(token?: string): EvidenceStore {
   return {
     kind: "blob",
     async put(bytes, mediaType) {
@@ -117,10 +117,13 @@ export function createBlobStore(token: string): EvidenceStore {
 
 export function createEvidenceStore(env: {
   BLOB_READ_WRITE_TOKEN?: string;
+  BLOB_STORE_ID?: string;
+  VERCEL?: string;
   EVIDENCE_STORAGE_DIR: string;
   NODE_ENV: string;
 }): EvidenceStore {
   if (env.BLOB_READ_WRITE_TOKEN) return createBlobStore(env.BLOB_READ_WRITE_TOKEN);
+  if (env.BLOB_STORE_ID && env.VERCEL) return createBlobStore();
   if (env.NODE_ENV === "test") return createMemoryStore();
   return createDiskStore(env.EVIDENCE_STORAGE_DIR);
 }

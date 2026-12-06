@@ -16,6 +16,7 @@ import type { AccountLinkRow, UserRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
 import type { Actor } from "../reports/common";
+import { emailLink } from "../notifications/email";
 import { recordAdmin } from "./audit";
 import { ORGANISATION_ROLE, findOrganisation } from "./organisations";
 import { hashPassword } from "./password";
@@ -247,6 +248,7 @@ export async function createInvite(
     }${organisationId ? (invite.orgAdmin ? ", as an organisation's administrator" : ", into an organisation") : ""}.`,
     now,
   });
+  await emailLink(db, { link, token, byOperator: actor?.operator ?? false, now });
   return { link, token };
 }
 
@@ -475,6 +477,7 @@ export async function createResetLink(
     summary: "Made a password reset link for an account.",
     now,
   });
+  await emailLink(db, { link, token, byOperator: true, now });
   return { link, token };
 }
 

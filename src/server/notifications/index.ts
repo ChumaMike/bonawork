@@ -19,6 +19,8 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { CasePartyRole, NotificationRow, ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import { isSampleInstitution, isTestEmail, requireReport } from "../reports/common";
+import { logError } from "../usage/log";
+import { emailTurn } from "./email";
 
 /** Something that happened on a repair that someone should hear about. */
 export type RepairEvent =
@@ -38,7 +40,8 @@ export type RepairEvent =
 
 type Audience = CasePartyRole | "school" | "operators" | { userId: string };
 
-type Note = { to: Audience[]; title: string; body: string };
+/** `turn`: this person acts next, so they also get an email when email is on. */
+type Note = { to: Audience[]; title: string; body: string; turn?: true };
 
 const check = (index: 0 | 1) => `Check ${index + 1}`;
 
@@ -59,6 +62,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
           to: ["contractor"],
           title: "The money is locked",
           body: "Ask for Check 1 when the materials are on site.",
+          turn: true,
         },
         {
           to: ["school"],
@@ -72,6 +76,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
           to: ["contractor"],
           title: `${check(event.index)} was not approved yet`,
           body: "The reviewer wrote what must be put right. Fix it and ask for the check again before its deadline.",
+          turn: true,
         },
         {
           to: ["school"],
@@ -85,6 +90,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
           to: ["operators"],
           title: "An objection needs your decision",
           body: `The school objected to ${check(event.index)}. Its money is frozen until you decide.`,
+          turn: true,
         },
         {
           to: ["funder", "contractor", "reviewer"],
@@ -121,6 +127,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
                 to: ["reviewer"],
                 title: `${check(event.index)} was asked for again`,
                 body: "The contractor says it is put right. It needs your visit.",
+                turn: true,
               },
             ]
           : [];
@@ -131,6 +138,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
             to: ["school"],
             title: "The contractor says the work is done",
             body: "Confirm the job is finished so the reviewer can check it. If the work is not right, do not confirm.",
+            turn: true,
           },
         ];
       }
@@ -140,6 +148,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
               to: ["reviewer"],
               title: "Check 1 needs your visit",
               body: "The contractor says the materials are on site.",
+              turn: true,
             },
           ]
         : [
@@ -147,6 +156,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
               to: ["operators"],
               title: "A repair needs a reviewer",
               body: "The contractor asked for Check 1 and no reviewer is assigned yet.",
+              turn: true,
             },
           ];
     case "reviewer_assigned":
@@ -158,6 +168,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
             event.waiting === 0 || event.waiting === 1
               ? `${check(event.waiting)} is ready for your visit now.`
               : "It is on your checks page. You will hear again when a check is ready for your visit.",
+          ...(event.waiting === 0 || event.waiting === 1 ? { turn: true as const } : {}),
         },
       ];
     case "school_confirmed_finished":
@@ -167,6 +178,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
               to: ["reviewer"],
               title: "Check 2 needs your visit",
               body: "The school confirmed the job is finished.",
+              turn: true,
             },
           ]
         : [
@@ -174,6 +186,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
               to: ["operators"],
               title: "A repair needs a reviewer",
               body: "The school confirmed the job is finished and no reviewer is assigned.",
+              turn: true,
             },
           ];
     case "check_signed":
@@ -193,6 +206,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
             event.index === 0
               ? "Ask for Check 2 when the work is done."
               : "Both checks are released. This repair is done on BonaWork.",
+          ...(event.index === 0 ? { turn: true as const } : {}),
         },
         {
           to: ["school", "funder"],
@@ -286,7 +300,7 @@ export async function notifyRepair(
     for (const note of notesFor(event, Boolean(reviewer))) {
       const userIds = await recipients(db, report, note.to);
       if (userIds.length === 0) continue;
-      await db
+      const added = await db
         .insert(schema.notifications)
         .values(
           userIds.map((userId) => ({
@@ -303,10 +317,19 @@ export async function notifyRepair(
         )
         .onConflictDoNothing({
           target: [schema.notifications.userId, schema.notifications.dedupeKey],
+        })
+        .returning({ userId: schema.notifications.userId });
+      if (note.turn) {
+        await emailTurn(db, {
+          userIds: added.map((row) => row.userId),
+          path: `/issues/${report.id}/escrow`,
+          dedupeKey: `${report.id}:${key}`,
+          now: options.now,
         });
+      }
     }
   } catch (error) {
-    console.error("[notifications] could not record a note:", error);
+    logError("notifications.repair", error);
   }
 }
 
@@ -339,7 +362,7 @@ export async function notifyAccount(
       body = "You can now work on repairs.";
     }
     if (userIds.length === 0) return;
-    await db
+    const added = await db
       .insert(schema.notifications)
       .values(
         userIds.map((userId) => ({
@@ -356,9 +379,15 @@ export async function notifyAccount(
       )
       .onConflictDoNothing({
         target: [schema.notifications.userId, schema.notifications.dedupeKey],
-      });
+      })
+      .returning({ userId: schema.notifications.userId });
+    await emailTurn(db, {
+      userIds: added.map((row) => row.userId),
+      path: input.type === "account_pending" ? "/operator/people" : "/account",
+      dedupeKey: `${input.type}:${input.accountId}`,
+    });
   } catch (error) {
-    console.error("[notifications] could not record an account note:", error);
+    logError("notifications.account", error);
   }
 }
 
