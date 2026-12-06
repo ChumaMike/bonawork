@@ -9,6 +9,7 @@ import { useSession } from "@/data/session";
 import type { GuidedDemo } from "@/features/demo/client";
 import type { DemoPerson, StepInfo } from "@/features/demo/steps";
 import { RealBench } from "@/features/repairs/real-bench";
+import { SchoolWorkspaceScreen } from "@/features/school/workspace-screen";
 import { Bench, CaseRail, CaseSummary, CaseTabs, RailList, RailRow } from "./bench";
 import {
   DEMO_SCHOOL,
@@ -59,7 +60,7 @@ function useBenchGate(person: DemoPerson) {
 export function SchoolBench() {
   const real = useRealAccount();
   if (real === "loading") return <PageLoading />;
-  return real ? <RealBench kind="school" /> : <DemoSchoolBench />;
+  return real ? <SchoolWorkspaceScreen /> : <DemoSchoolBench />;
 }
 
 function DemoSchoolBench() {
