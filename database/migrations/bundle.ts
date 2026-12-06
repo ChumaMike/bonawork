@@ -173,7 +173,7 @@ export const migrations: BundledMigration[] = [
   {
     "tag": "0008_adorable_red_ghost",
     "when": 1796117491120,
-    "hash": "801c6f86b73cac8d880bce81b35d48657b9c958f5b4864e1dcc01da9263f0eea",
+    "hash": "b9a7aae19e56c6c7c585c104b7672a9f6ab05971ca59ecffac2c3cd58336cdda",
     "statements": [
       "ALTER TABLE \"institutions\" ADD COLUMN \"sample\" boolean DEFAULT false NOT NULL;",
       "UPDATE \"institutions\" SET \"sample\" = true;"
@@ -250,6 +250,17 @@ export const migrations: BundledMigration[] = [
       "ALTER TABLE \"account_links\" ADD CONSTRAINT \"account_links_organisation_id_organisations_id_fk\" FOREIGN KEY (\"organisation_id\") REFERENCES \"public\".\"organisations\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"users\" ADD CONSTRAINT \"users_organisation_id_organisations_id_fk\" FOREIGN KEY (\"organisation_id\") REFERENCES \"public\".\"organisations\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "-- Every account that existed before approvals was made under the old rule and counts as approved.\nUPDATE \"users\" SET \"approved_at\" = \"created_at\";"
+    ]
+  },
+  {
+    "tag": "0014_sparkling_red_skull",
+    "when": 1796598578153,
+    "hash": "fc4fb2ed06c720368f8ac370f2991ed0685d553e16aeb3bc3c21cae87d2ddc3d",
+    "statements": [
+      "CREATE TABLE \"report_moderation\" (\n\t\"report_id\" uuid PRIMARY KEY NOT NULL,\n\t\"state\" text NOT NULL,\n\t\"public_title\" text,\n\t\"public_description\" text,\n\t\"public_location\" text,\n\t\"edited\" boolean DEFAULT false NOT NULL,\n\t\"decline_reason\" text,\n\t\"note\" text,\n\t\"decided_by\" uuid NOT NULL,\n\t\"decided_at\" text NOT NULL\n);",
+      "ALTER TABLE \"report_moderation\" ADD CONSTRAINT \"report_moderation_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"report_moderation\" ADD CONSTRAINT \"report_moderation_decided_by_users_id_fk\" FOREIGN KEY (\"decided_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "CREATE INDEX \"report_moderation_state_idx\" ON \"report_moderation\" USING btree (\"state\");"
     ]
   }
 ];
