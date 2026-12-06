@@ -10,15 +10,16 @@ import {
   Loading,
   PageShell,
 } from "@/components/ui/page";
-import { getApi } from "@/data/api";
-import { useQuery } from "@/data/use-query";
 import { useMessages } from "@/i18n";
+import { findSchools, usePages, useSettled } from "./api";
+import { MoreButton } from "./more-button";
 import { SchoolCard } from "./school-bits";
 
 export function SchoolsScreen() {
   const m = useMessages();
   const [text, setText] = useState(useSearchParams().get("q") ?? "");
-  const query = useQuery(`schools:${text}`, () => getApi().searchSchools(text));
+  const q = useSettled(text.trim());
+  const query = usePages(`schools:${q}`, (page) => findSchools(q, page));
 
   return (
     <PageShell
@@ -49,22 +50,23 @@ export function SchoolsScreen() {
     >
       {query.error ? (
         <LoadError onRetry={query.reload} />
-      ) : !query.data ? (
+      ) : !query.rows ? (
         <Loading />
-      ) : query.data.length === 0 ? (
+      ) : query.rows.length === 0 ? (
         <EmptyState>{m.schools.none}</EmptyState>
       ) : (
         <>
           <p aria-live="polite" className="mb-4 text-sm font-medium text-muted">
-            {m.schools.results(query.data.length)}
+            {m.schools.results(query.total)}
           </p>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {query.data.map((school) => (
+            {query.rows.map((school) => (
               <li key={school.id}>
                 <SchoolCard school={school} />
               </li>
             ))}
           </ul>
+          <MoreButton list={query} />
         </>
       )}
     </PageShell>

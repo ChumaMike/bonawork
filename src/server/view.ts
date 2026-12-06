@@ -117,8 +117,10 @@ export function toLedgerRecord(receipt: BlockchainReceipt | null): LedgerRecord 
 
 /* ---------------------------------- Schools --------------------------------- */
 
-export function toSchool(row: InstitutionRow): School {
+export function toSchool(row: InstitutionRow): School & { acceptsReports: boolean } {
   return {
+    // A real school gets reports only once it takes part.
+    acceptsReports: row.sample || row.participation === "participating",
     id: row.id,
     name: row.name,
     phase: PHASE_LABEL[row.phase],
@@ -367,8 +369,10 @@ export function toIssue(bundle: IssueBundle, viewerId: string | null): Issue & P
   };
 }
 
-export function toSubmissionReceipt(bundle: IssueBundle): SubmissionReceipt {
+export function toSubmissionReceipt(bundle: IssueBundle): SubmissionReceipt & Published {
   return {
+    publication: wordingFor(bundle.report, bundle.institution, bundle.moderation)
+      .publication,
     reference: bundle.report.reference,
     issueId: bundle.report.id,
     submittedAt: bundle.report.createdAt,

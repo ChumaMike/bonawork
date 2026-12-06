@@ -15,7 +15,6 @@ import {
   Loading,
   PageShell,
 } from "@/components/ui/page";
-import { getApi } from "@/data/api";
 import {
   ISSUE_CATEGORIES,
   ISSUE_STATUSES,
@@ -23,7 +22,8 @@ import {
   type IssueFilter,
   type IssueStatus,
 } from "@/data/types";
-import { useQuery } from "@/data/use-query";
+import { findIssues, usePages, useSettled } from "@/features/schools/api";
+import { MoreButton } from "@/features/schools/more-button";
 import { useMessages } from "@/i18n";
 
 const isStatus = (value: string | null): value is IssueStatus =>
@@ -41,13 +41,13 @@ export function FeedScreen() {
   const [sort, setSort] = useState<NonNullable<IssueFilter["sort"]>>("recent");
 
   const filter: IssueFilter = {
-    query: text,
+    query: useSettled(text),
     status: status || undefined,
     category: category || undefined,
     sort,
   };
-  const query = useQuery(`issues:${JSON.stringify(filter)}`, () =>
-    getApi().listIssues(filter),
+  const query = usePages(`issues:${JSON.stringify(filter)}`, (page) =>
+    findIssues(filter, page),
   );
   const filtered = Boolean(text || status || category);
 
@@ -164,13 +164,13 @@ export function FeedScreen() {
       <div className="mt-8">
         {query.error ? (
           <LoadError onRetry={query.reload} />
-        ) : !query.data ? (
+        ) : !query.rows ? (
           <Loading />
         ) : (
           <>
             <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
               <p aria-live="polite" className="text-sm font-medium text-muted">
-                {m.feed.results(query.data.length)}
+                {m.feed.results(query.total)}
               </p>
               {filtered ? (
                 <Button variant="quiet" size="sm" onClick={clear} className="px-0">
@@ -178,17 +178,18 @@ export function FeedScreen() {
                 </Button>
               ) : null}
             </div>
-            {query.data.length === 0 ? (
+            {query.rows.length === 0 ? (
               <EmptyState>{m.feed.none}</EmptyState>
             ) : (
               <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {query.data.map((issue) => (
+                {query.rows.map((issue) => (
                   <li key={issue.id}>
                     <IssueCard issue={issue} heading="h2" picture />
                   </li>
                 ))}
               </ul>
             )}
+            <MoreButton list={query} />
           </>
         )}
       </div>

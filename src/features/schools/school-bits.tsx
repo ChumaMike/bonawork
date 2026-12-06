@@ -51,7 +51,8 @@ export function SchoolCard({ school }: { school: School }) {
         </span>
         <span className="flex items-center gap-1 text-sm text-muted">
           <Icon name="mapPin" className="size-4 shrink-0" />
-          {school.town}, {school.province} · {m.schools.learners(school.learners)}
+          {school.town}, {school.province}
+          {school.learners ? ` · ${m.schools.learners(school.learners)}` : ""}
         </span>
         <span className="mt-auto pt-1">
           <ParticipationBadge school={school} />
