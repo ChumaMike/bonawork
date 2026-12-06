@@ -9,6 +9,7 @@ import {
   readGoogleState,
 } from "@/server/auth/google";
 import { createSessionToken, sessionCookie } from "@/server/auth/session";
+import { twoStepNeed } from "@/server/auth/two-step";
 import { getContext } from "@/server/context";
 import { HttpError } from "@/server/http";
 
@@ -62,7 +63,9 @@ export async function GET(request: Request): Promise<Response> {
         secure,
       ),
     );
-    headers.set("location", `${url.origin}/sign-in?go=1`);
+    // An operator gives their two-step code on the account page.
+    const next = (await twoStepNeed(ctx.db, user)) ? "/account" : "/sign-in?go=1";
+    headers.set("location", `${url.origin}${next}`);
     return new Response(null, { status: 302, headers });
   } catch (error) {
     if (!(error instanceof HttpError)) console.error("[google]", error);

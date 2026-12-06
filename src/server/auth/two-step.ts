@@ -51,7 +51,9 @@ export const stepAt = (now: number) => Math.floor(now / 1000 / STEP_SECONDS);
 
 const tidy = (code: string) => code.replace(/[\s-]/g, "").toUpperCase();
 const hashCode = (code: string) =>
-  createHash("sha256").update(`bona-recovery:${tidy(code)}`).digest("hex");
+  createHash("sha256")
+    .update(`bona-recovery:${tidy(code)}`)
+    .digest("hex");
 
 // -------------------------------------------------------------------- state
 

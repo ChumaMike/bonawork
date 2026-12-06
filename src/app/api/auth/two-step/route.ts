@@ -51,7 +51,8 @@ export const POST = route(async (request) => {
   if (body.action === "start") {
     return ok(await startTwoStep(ctx.db, user), 200, NO_STORE);
   }
-  if (!user.operator) throw new HttpError("forbidden", "Two-step login is for operators.");
+  if (!user.operator)
+    throw new HttpError("forbidden", "Two-step login is for operators.");
   const { recoveryCodes } = await checkTwoStep(ctx.db, {
     userId: user.id,
     code: body.code,

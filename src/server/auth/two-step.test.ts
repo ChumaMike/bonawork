@@ -3,7 +3,16 @@
  * once, and a lost phone is another operator's job.
  */
 import { eq } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import * as accountsRoute from "@/app/api/operator/accounts/route";
 import * as issueFiles from "@/app/api/issues/[id]/case-evidence/route";
@@ -13,7 +22,13 @@ import * as twoStepRoute from "@/app/api/auth/two-step/route";
 
 import { schema } from "../db";
 import { DEMO_CASE_REFERENCE } from "../seed";
-import { body, createTestWorld, jsonRequest, params, type TestWorld } from "../test/harness";
+import {
+  body,
+  createTestWorld,
+  jsonRequest,
+  params,
+  type TestWorld,
+} from "../test/harness";
 import { acceptInvite, createInvite } from "./accounts";
 import { seal, unseal } from "./secret-box";
 import { codeFor, stepAt, twoStepRequired } from "./two-step";
@@ -35,7 +50,9 @@ const accounts = async (who: Headers) =>
   (await accountsRoute.GET(jsonRequest("GET", "/api/operator/accounts", undefined, who)))
     .status;
 const userOf = async (email: string) =>
-  (await world.ctx.db.select().from(schema.users).where(eq(schema.users.email, email)))[0];
+  (
+    await world.ctx.db.select().from(schema.users).where(eq(schema.users.email, email))
+  )[0];
 const stored = async (email: string) => {
   const user = await userOf(email);
   const [row] = await world.ctx.db

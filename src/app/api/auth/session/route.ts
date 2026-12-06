@@ -8,6 +8,7 @@ import {
   recordFailedSignIn,
   recordSignIn,
 } from "@/server/auth/accounts";
+import { twoStepNeed } from "@/server/auth/two-step";
 import { verifyPassword } from "@/server/auth/password";
 import {
   createSessionToken,
@@ -46,7 +47,9 @@ export const GET = route(async (request) => {
 
 /**
  * Sign in with an email address and password. Five wrong passwords in a row
- * lock the account for a while; a suspended account cannot sign in.
+ * lock the account for a while; a suspended account cannot sign in. For an
+ * operator the reply has `twoStep`: they are signed in after
+ * `POST /api/auth/two-step`.
  */
 export const POST = route(async (request) => {
   const { email, password } = await parseJson(request, Credentials);
@@ -86,7 +89,8 @@ export const POST = route(async (request) => {
   }
   await recordSignIn(ctx.db, user);
   const token = createSessionToken(user.id, ctx.secret, Date.now(), user.sessionVersion);
-  return ok(toSession(sessionFor(user)), 200, {
+  const twoStep = await twoStepNeed(ctx.db, user);
+  return ok({ ...toSession(sessionFor(user)), ...(twoStep ? { twoStep } : {}) }, 200, {
     "set-cookie": sessionCookie(token, ctx.env.NODE_ENV === "production"),
   });
 });

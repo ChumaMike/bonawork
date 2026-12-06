@@ -18,9 +18,7 @@ const Body = z.object({ email: z.string().trim().toLowerCase().email() });
 export const POST = route(async (request) => {
   const scope = await begin(request);
   const server = cronAuthorised(request, scope.ctx.env.CRON_SECRET);
-  const actorId = server
-    ? null
-    : requireOperator(requireSession(scope.session)).actor.id;
+  const actorId = server ? null : requireOperator(requireSession(scope.session)).actor.id;
   const { email } = await parseJson(request, Body);
   const [user] = await scope.ctx.db
     .select({ id: schema.users.id, operator: schema.users.operator })

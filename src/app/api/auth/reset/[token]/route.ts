@@ -6,6 +6,7 @@ import {
   sessionFor,
   toSession,
 } from "@/server/auth/session";
+import { twoStepNeed } from "@/server/auth/two-step";
 import { getContext } from "@/server/context";
 import { HttpError, ok, parseJson, route } from "@/server/http";
 
@@ -21,7 +22,8 @@ export const GET = route<{ token: string }>(async (_request, { token }) => {
 
 /**
  * `POST /api/auth/reset/:token` — public. Body `{ password }`. Sets the new
- * password, clears any sign-in lock and signs the person in. Works once.
+ * password, clears any sign-in lock and signs the person in. Works once. An
+ * operator still needs their two-step code (`twoStep` in the reply).
  */
 export const POST = route<{ token: string }>(async (request, { token }) => {
   const body = await parseJson(request, Body);
@@ -30,7 +32,8 @@ export const POST = route<{ token: string }>(async (request, { token }) => {
   if (user.suspendedAt) {
     throw new HttpError("forbidden", "This account is suspended. Contact BonaWork.");
   }
-  return ok(toSession(sessionFor(user)), 200, {
+  const twoStep = await twoStepNeed(ctx.db, user);
+  return ok({ ...toSession(sessionFor(user)), ...(twoStep ? { twoStep } : {}) }, 200, {
     "set-cookie": sessionCookie(
       createSessionToken(user.id, ctx.secret, Date.now(), user.sessionVersion),
       ctx.env.NODE_ENV === "production",
