@@ -36,13 +36,18 @@ export const GET = route(async (request) => {
   );
   const needle = filter.query?.trim().toLowerCase();
   const summaries = bundles
-    .map((b) => toSummary(b, scope.viewerId))
+    // The public feed reads the same for everyone, so search never sees private words.
+    .map((b) => ({
+      ...toSummary(b, null),
+      endorsedByMe: scope.viewerId !== null && b.endorserIds.includes(scope.viewerId),
+    }))
     .filter(
       (s) =>
-        !needle ||
-        `${s.title} ${s.schoolName} ${s.schoolTown} ${s.reference} ${s.location}`
-          .toLowerCase()
-          .includes(needle),
+        s.publication !== "declined" &&
+        (!needle ||
+          `${s.title} ${s.schoolName} ${s.schoolTown} ${s.reference} ${s.location}`
+            .toLowerCase()
+            .includes(needle)),
     );
   summaries.sort((a, b) =>
     filter.sort === "most_affected"

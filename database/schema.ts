@@ -942,3 +942,45 @@ export type InvoiceRow = typeof invoices.$inferSelect;
 export type GoodsReceiptRow = typeof goodsReceipts.$inferSelect;
 export type MatchResultRow = typeof matchResults.$inferSelect;
 export type ReleaseInstructionRow = typeof releaseInstructions.$inferSelect;
+
+/* ---------------------- Tab 2: community and school ---------------------- */
+
+export const MODERATION_DECLINE_REASONS = [
+  "safeguarding",
+  "names_person",
+  "not_a_repair",
+  "duplicate",
+  "spam",
+] as const;
+export type ModerationDeclineReason = (typeof MODERATION_DECLINE_REASONS)[number];
+
+/**
+ * An operator's decision on what the public may read of a report at a real
+ * school. No row means nobody has decided: the wording stays private. The
+ * report's own text is never changed; approved wording is copied here.
+ */
+export const reportModeration = pgTable(
+  "report_moderation",
+  {
+    reportId: uuid("report_id")
+      .primaryKey()
+      .references(() => reports.id),
+    state: text("state").notNull().$type<"approved" | "declined">(),
+    /** What the public reads. Set when approved, null when declined. */
+    publicTitle: text("public_title"),
+    publicDescription: text("public_description"),
+    publicLocation: text("public_location"),
+    /** True when the public wording differs from the report's own. */
+    edited: boolean("edited").notNull().default(false),
+    declineReason: text("decline_reason").$type<ModerationDeclineReason>(),
+    /** The operator's own note. Operators only. */
+    note: text("note"),
+    decidedBy: uuid("decided_by")
+      .notNull()
+      .references(() => users.id),
+    decidedAt: text("decided_at").notNull(),
+  },
+  (t) => [index("report_moderation_state_idx").on(t.state)],
+);
+
+export type ReportModerationRow = typeof reportModeration.$inferSelect;

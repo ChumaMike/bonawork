@@ -13,10 +13,12 @@ import type {
   InstitutionRow,
   InterimProtectionRow,
   RepairClaimRow,
+  ReportModerationRow,
   ReportRow,
   UserRow,
 } from "../../../database/schema";
 import { HttpError } from "../http";
+import { moderationOf, originalReaders } from "./publication";
 
 export interface Actor {
   id: string;
@@ -113,6 +115,10 @@ export interface IssueBundle {
    * sees "disputed", whatever the stored status says.
    */
   disputed: boolean;
+  /** The operator's decision on the public wording; null while nobody decided. */
+  moderation: ReportModerationRow | null;
+  /** Accounts that may read the original wording and notes (`publication.ts`). */
+  readerIds: Set<string>;
 }
 
 /* --------------------------------- Lookups --------------------------------- */
@@ -212,6 +218,8 @@ export async function loadBundles(
     .orderBy(asc(schema.repairDisputes.openedAt));
   // The latest objection on each repair decides.
   const latestDispute = new Map(disputes.map((d) => [d.reportId, d.status]));
+  const moderation = await moderationOf(db, ids);
+  const readers = await originalReaders(db, reportRows, moderation);
   const reviewerIds = [...new Set(reviews.map((r) => r.reviewerId))];
   const reviewers = reviewerIds.length
     ? await db
@@ -251,6 +259,8 @@ export async function loadBundles(
     disputed: ["open", "refunded", "timed_out"].includes(
       latestDispute.get(report.id) ?? "",
     ),
+    moderation: moderation.get(report.id) ?? null,
+    readerIds: readers.get(report.id) ?? new Set(),
   }));
 }
 

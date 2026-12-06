@@ -8,6 +8,7 @@ import { and, eq, ne } from "drizzle-orm";
 import type { ReportCategory } from "@/shared";
 import type { ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
+import { wordingFor } from "./publication";
 
 const STOP_WORDS = new Set(
   "the and are has have with that this from they them there their were been for not but into near when since school".split(
@@ -47,8 +48,20 @@ export async function findSimilarReports(
   const wanted = new Set(words(input.text));
   if (wanted.size === 0) return [];
   const candidates = await db
-    .select()
+    .select({
+      report: schema.reports,
+      institution: schema.institutions,
+      moderation: schema.reportModeration,
+    })
     .from(schema.reports)
+    .innerJoin(
+      schema.institutions,
+      eq(schema.institutions.id, schema.reports.institutionId),
+    )
+    .leftJoin(
+      schema.reportModeration,
+      eq(schema.reportModeration.reportId, schema.reports.id),
+    )
     .where(
       and(
         eq(schema.reports.institutionId, input.institutionId),
@@ -56,7 +69,28 @@ export async function findSimilarReports(
       ),
     );
   return candidates
-    .map((report) => ({ report, score: scoreSimilarity(report, wanted, input.category) }))
+    .flatMap(({ report, institution, moderation }) => {
+      // Only public wording is compared. Comparing private text would tell
+      // anyone who types a name whether a hidden report contains it.
+      const { publication, title, description, location } = wordingFor(
+        report,
+        institution,
+        moderation,
+      );
+      if (publication === "declined") return [];
+      const text =
+        publication === "waiting"
+          ? { title, description: "", location: "" }
+          : { title, description, location };
+      const score = scoreSimilarity(
+        { ...text, category: report.category },
+        wanted,
+        input.category,
+      );
+      // A report still waiting may be the same problem: offer it by category.
+      const sameKind = publication === "waiting" && input.category === report.category;
+      return [{ report, score: sameKind ? Math.max(score, 1) : score }];
+    })
     .filter((c) => c.score >= 1)
     .sort(
       (a, b) => b.score - a.score || b.report.updatedAt.localeCompare(a.report.updatedAt),
