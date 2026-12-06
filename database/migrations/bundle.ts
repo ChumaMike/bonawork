@@ -271,5 +271,16 @@ export const migrations: BundledMigration[] = [
       "CREATE TABLE \"report_limits\" (\n\t\"window\" text NOT NULL,\n\t\"bucket\" text NOT NULL,\n\t\"count\" integer DEFAULT 0 NOT NULL,\n\tCONSTRAINT \"report_limits_window_bucket_pk\" PRIMARY KEY(\"window\",\"bucket\")\n);",
       "CREATE TABLE \"report_submissions\" (\n\t\"key\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"created_at\" text NOT NULL\n);"
     ]
+  },
+  {
+    "tag": "0016_secret_serpent_society",
+    "when": 1796599178934,
+    "hash": "b05ead8bc5564aa2558dde0c04667a521f9ec5f158f1f5aca3c884b6bdb3f00c",
+    "statements": [
+      "CREATE INDEX \"institutions_list_idx\" ON \"institutions\" USING btree (\"participation\",\"name\");",
+      "CREATE UNIQUE INDEX \"institutions_emis_idx\" ON \"institutions\" USING btree (ltrim(\"external_ref\", '0')) WHERE not \"institutions\".\"sample\" and \"institutions\".\"external_ref\" is not null;",
+      "CREATE INDEX \"reports_updated_idx\" ON \"reports\" USING btree (\"updated_at\");",
+      "CREATE INDEX \"reports_affected_idx\" ON \"reports\" USING btree (\"endorsement_count\",\"updated_at\");"
+    ]
   }
 ];
