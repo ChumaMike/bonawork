@@ -36,6 +36,8 @@ const EnvSchema = z
 
     /* Backend */
     DATABASE_URL: z.string().min(1).optional(),
+    /** Supabase's certificate (PEM text). Set: the database server is checked. */
+    DATABASE_CA_CERT: z.string().optional(),
     /** PGlite data directory used when DATABASE_URL is unset (`memory` = ephemeral). */
     PGLITE_DATA_DIR: z.string().min(1).default(".data/pglite"),
     AUTH_SECRET: z.string().min(32).optional(),
