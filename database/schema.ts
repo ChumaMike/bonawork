@@ -9,6 +9,7 @@
  * `case_events` is append-only: the application never updates or deletes a
  * row except to attach the ledger receipt once the write is anchored.
  */
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -87,7 +88,14 @@ export const institutions = pgTable(
     sample: boolean("sample").notNull().default(false),
     createdAt: isoNow(),
   },
-  (t) => [uniqueIndex("institutions_slug_idx").on(t.slug)],
+  (t) => [
+    uniqueIndex("institutions_slug_idx").on(t.slug),
+    index("institutions_list_idx").on(t.participation, t.name),
+    // One real school per EMIS number, with or without its leading zeros.
+    uniqueIndex("institutions_emis_idx")
+      .on(sql`ltrim(${t.externalRef}, '0')`)
+      .where(sql`not ${t.sample} and ${t.externalRef} is not null`),
+  ],
 );
 
 /* ---------------------------------- Users ---------------------------------- */
@@ -196,6 +204,8 @@ export const reports = pgTable(
   (t) => [
     uniqueIndex("reports_reference_idx").on(t.reference),
     index("reports_institution_idx").on(t.institutionId),
+    index("reports_updated_idx").on(t.updatedAt),
+    index("reports_affected_idx").on(t.endorsementCount, t.updatedAt),
   ],
 );
 

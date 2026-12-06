@@ -1,21 +1,18 @@
-import { asc } from "drizzle-orm";
+import { z } from "zod";
 import { getContext } from "@/server/context";
-import { schema } from "@/server/db";
 import { ok, queryOf, route } from "@/server/http";
+import { searchSchools } from "@/server/reports/search";
 import { toSchool } from "@/server/view";
 
-/** `GET /api/schools?q=` — public school search. */
+const Query = z.object({
+  q: z.string().optional(),
+  page: z.coerce.number().int().min(0).max(5_000).default(0),
+});
+
+/** `GET /api/schools?q=&page=` — public school search. `x-total-count` is the number found. */
 export const GET = route(async (request) => {
-  const needle = (queryOf(request).q ?? "").trim().toLowerCase();
+  const { q, page } = Query.parse(queryOf(request));
   const ctx = await getContext();
-  const rows = await ctx.db
-    .select()
-    .from(schema.institutions)
-    .orderBy(asc(schema.institutions.name));
-  const matched = needle
-    ? rows.filter((s) =>
-        `${s.name} ${s.town} ${s.district}`.toLowerCase().includes(needle),
-      )
-    : rows;
-  return ok(matched.map(toSchool));
+  const { rows, total } = await searchSchools(ctx.db, { text: q, page });
+  return ok(rows.map(toSchool), 200, { "x-total-count": String(total) });
 });
