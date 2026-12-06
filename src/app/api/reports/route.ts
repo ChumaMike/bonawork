@@ -2,9 +2,15 @@ import { z } from "zod";
 import { REPORT_CATEGORIES } from "@/shared";
 import { requirePermission } from "@/server/auth/session";
 import { checkUploads } from "@/server/evidence/validate";
-import { FormBoolean, ok, parseForm, route } from "@/server/http";
-import { GUEST_REPORTER, loadBundle } from "@/server/reports/common";
-import { createReport } from "@/server/reports/create";
+import { clientIp } from "@/server/demo/limits";
+import { FormBoolean, HttpError, ok, parseForm, route } from "@/server/http";
+import {
+  GUEST_REPORTER,
+  loadBundle,
+  requireInstitutionRow,
+} from "@/server/reports/common";
+import { createReport, findSubmission } from "@/server/reports/create";
+import { countGuestReport } from "@/server/reports/limits";
 import { begin, deps } from "@/server/request";
 import { toReportCategory, toSubmissionReceipt } from "@/server/view";
 
@@ -17,6 +23,10 @@ const Fields = z.object({
   anonymous: FormBoolean.default(false),
   /** Optional JSON: how the problem affects the learners. */
   impact: z.string().max(2000).optional(),
+  /** Made once per draft by the phone, so a retry never makes a second report. */
+  submissionKey: z.uuid().optional(),
+  /** The bot trap: a field people cannot see. Anything in it means a script. */
+  leave_empty: z.string().optional(),
 });
 
 const Impact = z
@@ -54,7 +64,24 @@ export const POST = route(async (request) => {
       ? scope.session.actor
       : requirePermission(scope.session, "report:create").actor;
   const { fields, files } = await parseForm(request, Fields);
+  if (fields.leave_empty) {
+    throw new HttpError("invalid_input", "The report was not sent. Reload the page.");
+  }
+  if (fields.submissionKey) {
+    const earlier = await findSubmission(scope.ctx.db, fields.submissionKey);
+    if (earlier) {
+      return ok(toSubmissionReceipt(await loadBundle(scope.ctx.db, earlier.id)));
+    }
+  }
   const uploads = await checkUploads(files);
+  if (!scope.session) {
+    const school = await requireInstitutionRow(scope.ctx.db, fields.schoolId);
+    await countGuestReport(scope.ctx.db, {
+      ip: clientIp(request),
+      secret: scope.ctx.secret,
+      institutionId: school.id,
+    });
+  }
   const report = await createReport(deps(scope.ctx), {
     actor,
     institutionIdOrSlug: fields.schoolId,
@@ -65,6 +92,7 @@ export const POST = route(async (request) => {
     anonymous: fields.anonymous,
     impact: parseImpact(fields.impact),
     uploads,
+    submissionKey: fields.submissionKey,
   });
   const bundle = await loadBundle(scope.ctx.db, report.id);
   return ok(toSubmissionReceipt(bundle), 201);

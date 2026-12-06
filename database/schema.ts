@@ -984,3 +984,28 @@ export const reportModeration = pgTable(
 );
 
 export type ReportModerationRow = typeof reportModeration.$inferSelect;
+
+/**
+ * How many signed-out reports came from one network address or went to one
+ * school in a window of time. An address is stored only as a keyed hash that
+ * changes every day, and rows are deleted after two days.
+ */
+export const reportLimits = pgTable(
+  "report_limits",
+  {
+    window: text("window").notNull(),
+    bucket: text("bucket").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.window, t.bucket] })],
+);
+
+/**
+ * The key a phone makes for one report. A second send with the same key gets
+ * the first report back instead of making another.
+ */
+export const reportSubmissions = pgTable("report_submissions", {
+  key: uuid("key").primaryKey(),
+  reportId: uuid("report_id").notNull(),
+  createdAt: text("created_at").notNull(),
+});
