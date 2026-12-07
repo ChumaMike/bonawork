@@ -10,11 +10,11 @@ committing and the contractor sees it before starting.
 
 ## Which way a repair is paid
 
-| Repair                  | Mode                                             |
-| ----------------------- | ------------------------------------------------ |
-| At a real school        | `bank`                                           |
-| Walk-through            | `escrow_sandbox` (test rand on Solana devnet)    |
-| Devnet tests            | `escrow_sandbox`, by a setting production ignores |
+| Repair           | Mode                                              |
+| ---------------- | ------------------------------------------------- |
+| At a real school | `bank`                                            |
+| Walk-through     | `escrow_sandbox` (test rand on Solana devnet)     |
+| Devnet tests     | `escrow_sandbox`, by a setting production ignores |
 
 The mode is fixed when the repair is funded. A repair with an escrow can never
 get a bank commitment, and the other way round, even if the setting changes.
@@ -24,24 +24,24 @@ get a bank commitment, and the other way round, even if the setting changes.
 Each repair has two checks, each with its own amount. These five names are the
 only payment states:
 
-| State                  | Meaning                                                        | Who moves it there                                   | Who acts next |
-| ---------------------- | -------------------------------------------------------------- | ---------------------------------------------------- | ------------- |
-| `committed`            | The funder accepted the terms. Nothing is due yet.             | funder                                               | see below     |
-| `payment_due`          | Signed, and the waiting time passed with no open objection.    | the clock                                            | funder        |
-| `funder_says_sent`     | The funder added a proof and a reference. It is not "paid".    | funder                                               | contractor    |
-| `contractor_confirmed` | The contractor says the full amount arrived.                   | contractor                                           | nobody        |
-| `problem_reported`     | It did not arrive, was too little, or the funder cannot pay yet. | contractor or funder                                | see below     |
+| State                  | Meaning                                                          | Who moves it there   | Who acts next |
+| ---------------------- | ---------------------------------------------------------------- | -------------------- | ------------- |
+| `committed`            | The funder accepted the terms. Nothing is due yet.               | funder               | see below     |
+| `payment_due`          | Signed, and the waiting time passed with no open objection.      | the clock            | funder        |
+| `funder_says_sent`     | The funder added a proof and a reference. It is not "paid".      | funder               | contractor    |
+| `contractor_confirmed` | The contractor says the full amount arrived.                     | contractor           | nobody        |
+| `problem_reported`     | It did not arrive, was too little, or the funder cannot pay yet. | contractor or funder | see below     |
 
 While a check is `committed`, its work has a stage of its own:
 
-| Work stage   | Meaning                                         | Who acts next                               |
-| ------------ | ----------------------------------------------- | ------------------------------------------- |
-| `waiting`    | The contractor has not asked for it             | contractor                                  |
-| `asked`      | Proof is added and the check is asked for       | reviewer (Check 2: the school says finished first) |
-| `fix_needed` | The reviewer did not approve it                 | contractor                                  |
-| `signed`     | The reviewer signed; the waiting time is running | nobody, or the school if it objects        |
-| `objected`   | The school objected                             | operator                                    |
-| `ended`      | This check will not be paid                     | nobody                                      |
+| Work stage   | Meaning                                          | Who acts next                                      |
+| ------------ | ------------------------------------------------ | -------------------------------------------------- |
+| `waiting`    | The contractor has not asked for it              | contractor                                         |
+| `asked`      | Proof is added and the check is asked for        | reviewer (Check 2: the school says finished first) |
+| `fix_needed` | The reviewer did not approve it                  | contractor                                         |
+| `signed`     | The reviewer signed; the waiting time is running | nobody, or the school if it objects                |
+| `objected`   | The school objected                              | operator                                           |
+| `ended`      | This check will not be paid                      | nobody                                             |
 
 ## The order
 
@@ -65,44 +65,44 @@ set while the school can still object.
 
 ## When it does not go to plan
 
-| What happened                              | What the code does                                                                                                       |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Withdrawal before work starts              | The funder, contractor or an operator ends it. The funder's seat opens and the repair can be funded again.                 |
-| Withdrawal after work starts               | The funder is refused, unless a check's deadline has passed and the contractor has not asked for it or not fixed it.       |
-| The repair must stop for another reason    | An operator with no part in it ends the checks that are not due yet, with a reason. A payment already due stays due.       |
-| The reviewer is slow                       | The contractor is not punished: a check that was asked for cannot be ended by the funder.                                  |
-| Objection before a check is asked for      | Refused: there is nothing to object to yet.                                                                              |
-| Objection after it is asked for            | The check is frozen. The reviewer cannot sign it.                                                                        |
-| Objection after signing, in the 48 hours   | The check is frozen. Payment does not become due.                                                                        |
-| Objection after the 48 hours               | Refused: the payment is already due. The school is told to contact BonaWork.                                              |
-| Deciding an objection                      | An operator with no part in the repair sends it back to the reviewer, or says the check is not owed. They cannot make a payment due. |
-| Nobody decides an objection                | It stays frozen and the operators are reminded. It never times out against either side.                                  |
-| Check 1 is ended or not owed               | Check 2 ends too.                                                                                                        |
-| Late payment                               | After 7 days it shows as late, and the funder, contractor and operators get one note. It stays `payment_due`.              |
-| The funder cannot pay yet                  | They say why (for example the account could not be confirmed). `problem_reported`; they can still pay.                   |
-| Part payment                               | The contractor enters what arrived. `problem_reported` until the rest arrives. Part payments add up.                     |
-| Too much was paid                          | `contractor_confirmed`, with the extra shown. The two settle it directly and the operators are told.                     |
-| The money did not arrive                   | `problem_reported`. If it arrives later the contractor confirms it. BonaWork never confirms for them.                     |
-| The money was taken back                   | The contractor reports it, even after confirming. `problem_reported`.                                                    |
-| The contractor does not answer             | After 7 days the contractor and operators get one note. Silence is never a confirmation.                                 |
-| The same proof twice                       | Refused, on this repair or any other (the file's fingerprint).                                                           |
-| The same request twice                     | Each request has an id. A repeat returns the current state and changes nothing.                                          |
-| Two requests at once                       | The repair is locked for each change, so the second sees the result of the first.                                        |
+| What happened                            | What the code does                                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Withdrawal before work starts            | The funder, contractor or an operator ends it. The funder's seat opens and the repair can be funded again.                           |
+| Withdrawal after work starts             | The funder is refused, unless a check's deadline has passed and the contractor has not asked for it or not fixed it.                 |
+| The repair must stop for another reason  | An operator with no part in it ends the checks that are not due yet, with a reason. A payment already due stays due.                 |
+| The reviewer is slow                     | The contractor is not punished: a check that was asked for cannot be ended by the funder.                                            |
+| Objection before a check is asked for    | Refused: there is nothing to object to yet.                                                                                          |
+| Objection after it is asked for          | The check is frozen. The reviewer cannot sign it.                                                                                    |
+| Objection after signing, in the 48 hours | The check is frozen. Payment does not become due.                                                                                    |
+| Objection after the 48 hours             | Refused: the payment is already due. The school is told to contact BonaWork.                                                         |
+| Deciding an objection                    | An operator with no part in the repair sends it back to the reviewer, or says the check is not owed. They cannot make a payment due. |
+| Nobody decides an objection              | It stays frozen and the operators are reminded. It never times out against either side.                                              |
+| Check 1 is ended or not owed             | Check 2 ends too.                                                                                                                    |
+| Late payment                             | After 7 days it shows as late, and the funder, contractor and operators get one note. It stays `payment_due`.                        |
+| The funder cannot pay yet                | They say why (for example the account could not be confirmed). `problem_reported`; they can still pay.                               |
+| Part payment                             | The contractor enters what arrived. `problem_reported` until the rest arrives. Part payments add up.                                 |
+| Too much was paid                        | `contractor_confirmed`, with the extra shown. The two settle it directly and the operators are told.                                 |
+| The money did not arrive                 | `problem_reported`. If it arrives later the contractor confirms it. BonaWork never confirms for them.                                |
+| The money was taken back                 | The contractor reports it, even after confirming. `problem_reported`.                                                                |
+| The contractor does not answer           | After 7 days the contractor and operators get one note. Silence is never a confirmation.                                             |
+| The same proof twice                     | Refused, on this repair or any other (the file's fingerprint).                                                                       |
+| The same request twice                   | Each request has an id. A repeat returns the current state and changes nothing.                                                      |
+| Two requests at once                     | The repair is locked for each change, so the second sees the result of the first.                                                    |
 
 ## Who may do what
 
 Every action is checked on the server: the account, its approval, its seat on
 this repair, the wall between real and test work, and the stage.
 
-| Action                                   | Only                                        |
-| ---------------------------------------- | ------------------------------------------- |
-| `commit`                                 | an approved funder, while no one is funding |
-| `start`, `ask`, `received`, `not_received` | the contractor named in the commitment    |
-| `reject`, `sign`                         | the reviewer an operator assigned           |
-| `object`                                 | the repair's own school                     |
-| `decide`                                 | an operator with no part in the repair      |
-| `sent`, `cannot_pay`                     | the funder who committed                    |
-| `end`                                    | as in the table above                       |
+| Action                                     | Only                                        |
+| ------------------------------------------ | ------------------------------------------- |
+| `commit`                                   | an approved funder, while no one is funding |
+| `start`, `ask`, `received`, `not_received` | the contractor named in the commitment      |
+| `reject`, `sign`                           | the reviewer an operator assigned           |
+| `object`                                   | the repair's own school                     |
+| `decide`                                   | an operator with no part in the repair      |
+| `sent`, `cannot_pay`                       | the funder who committed                    |
+| `end`                                      | as in the table above                       |
 
 Amounts and proofs of payment are for the school, funder, contractor and
 operators. The reviewer does not see references or proofs. The public history
@@ -147,12 +147,12 @@ never taken from the contractor's money.
 
 ## Settings
 
-| Name                            | Default | Meaning                                                              |
-| ------------------------------- | ------- | -------------------------------------------------------------------- |
-| `BONAWORK_REAL_SCHOOL_MODE`     | `bank`  | `escrow_sandbox` for devnet tests. Ignored on production.            |
-| `BONAWORK_BANK_PAY_DAYS`        | 7       | Days to pay once due. Fixed in each commitment.                      |
-| `BONAWORK_PILOT_CHALLENGE_SECONDS` | 172800 | The waiting time (48 hours), shared with the escrow.               |
-| `BONAWORK_FEE_ENABLED`, `BONAWORK_FEE_BPS` | off | The fee, in hundredths of a percent. Both are needed.        |
+| Name                                       | Default | Meaning                                                   |
+| ------------------------------------------ | ------- | --------------------------------------------------------- |
+| `BONAWORK_REAL_SCHOOL_MODE`                | `bank`  | `escrow_sandbox` for devnet tests. Ignored on production. |
+| `BONAWORK_BANK_PAY_DAYS`                   | 7       | Days to pay once due. Fixed in each commitment.           |
+| `BONAWORK_PILOT_CHALLENGE_SECONDS`         | 172800  | The waiting time (48 hours), shared with the escrow.      |
+| `BONAWORK_FEE_ENABLED`, `BONAWORK_FEE_BPS` | off     | The fee, in hundredths of a percent. Both are needed.     |
 
 ## Routes
 

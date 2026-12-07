@@ -401,11 +401,14 @@ export function SchoolBudget({
   issueText,
   budget,
   onSaved,
+  bank = false,
 }: {
   issueId: string;
   issueText: string;
   budget: RepairBudget | null;
   onSaved: () => void;
+  /** The funder pays straight from their bank: nothing is locked. */
+  bank?: boolean;
 }) {
   const [error, setError] = useState<EscrowApiError | null>(null);
   const [saved, setSaved] = useState(false);
@@ -451,8 +454,9 @@ export function SchoolBudget({
       <fieldset className="flex flex-col gap-3" data-testid="check-deadlines">
         <legend className="font-semibold">How long each check may take</legend>
         <p className="text-sm text-muted">
-          Counted in days from when the money is locked. A check that is not signed by its
-          deadline goes back to the funder. Set these before you confirm the job.
+          {bank
+            ? "Counted in days from when the contractor says they are starting. If the contractor misses a deadline, the funder may stop. Set these before you confirm the job."
+            : "Counted in days from when the money is locked. A check that is not signed by its deadline goes back to the funder. Set these before you confirm the job."}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="check1-days" label="Check 1 (materials on site), days">

@@ -17,6 +17,8 @@ import { useAudience } from "@/data/audience";
 import { useQuery } from "@/data/use-query";
 import type { CopilotInvoiceLine, ReviewRecord } from "@/features/agent/contracts";
 import { ReviewerCopilot } from "@/features/agent/reviewer-copilot";
+import { paymentsApi } from "@/features/payments/api";
+import { BankRepairScreen } from "@/features/payments/bank-screen";
 import {
   EscrowApiError,
   escrowApi,
@@ -90,6 +92,13 @@ export function EscrowReviewScreen() {
   const { issueId } = useParams<{ issueId: string }>();
   const search = useSearchParams();
   const asked = search.get("stage") === "1" ? 1 : search.get("stage") === "0" ? 0 : null;
+  const payments = useQuery(`payments:${issueId}`, () => paymentsApi.get(issueId));
+  if (payments.error) return <PageError onRetry={payments.reload} />;
+  if (payments.data === undefined) return <PageLoading />;
+  // In bank mode the reviewer signs on the repair's own page.
+  if (payments.data.mode === "bank") {
+    return <BankRepairScreen issueId={issueId} payments={payments} />;
+  }
   return (
     <>
       <PageHero

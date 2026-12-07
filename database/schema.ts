@@ -21,6 +21,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type {
   BlockchainReceipt,
   CaseEventType,
@@ -942,3 +943,149 @@ export type InvoiceRow = typeof invoices.$inferSelect;
 export type GoodsReceiptRow = typeof goodsReceipts.$inferSelect;
 export type MatchResultRow = typeof matchResults.$inferSelect;
 export type ReleaseInstructionRow = typeof releaseInstructions.$inferSelect;
+
+/* ----------------------------- Tab 4: bank payments ----------------------------- */
+
+export type BankPaymentState =
+  | "committed"
+  | "payment_due"
+  | "funder_says_sent"
+  | "contractor_confirmed"
+  | "problem_reported";
+
+export type BankWorkStage =
+  "waiting" | "asked" | "fix_needed" | "signed" | "objected" | "ended";
+
+/** Where one check stands. Changed only under a lock on its repair. */
+export type BankCheck = {
+  payment: BankPaymentState;
+  work: BankWorkStage;
+  /** How many times the contractor has asked for it. */
+  claims: number;
+  /** After this the funder may end a check the contractor has not asked for. */
+  deadline: string | null;
+  signedBy: string | null;
+  signedAt: string | null;
+  /** The school may object until then. */
+  objectUntil: string | null;
+  dueAt: string | null;
+  payBy: string | null;
+  sentAt: string | null;
+  problem: {
+    by: "funder" | "contractor";
+    kind: "cannot_pay" | "not_arrived" | "part";
+    at: string;
+  } | null;
+  /** One-time reminders already sent. */
+  reminded: ("late" | "silent" | "undecided")[];
+};
+
+/**
+ * A funder's commitment to pay a contractor straight from their own bank.
+ * BonaWork holds no money and stores no bank details. Everything agreed is
+ * copied here and does not change. `reopened`: ended before work started, so
+ * the repair could be funded again.
+ */
+export const bankCommitments = pgTable(
+  "bank_commitments",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    funderId: uuid("funder_id")
+      .notNull()
+      .references(() => users.id),
+    contractorId: uuid("contractor_id")
+      .notNull()
+      .references(() => users.id),
+    /** Whole cents: [Check 1, Check 2]. */
+    amounts: jsonb("amounts").notNull().$type<[number, number]>(),
+    feeBps: integer("fee_bps").notNull().default(0),
+    feeCents: integer("fee_cents").notNull().default(0),
+    challengeSeconds: integer("challenge_seconds").notNull(),
+    payDays: integer("pay_days").notNull(),
+    checkDays: jsonb("check_days").notNull().$type<[number, number]>(),
+    termsVersion: text("terms_version").notNull(),
+    offerHash: text("offer_hash").notNull(),
+    checks: jsonb("checks").notNull().$type<[BankCheck, BankCheck]>(),
+    startedAt: text("started_at"),
+    endedAt: text("ended_at"),
+    reopened: boolean("reopened").notNull().default(false),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("bank_commitments_live_idx")
+      .on(t.reportId)
+      .where(sql`${t.reopened} = false`),
+    index("bank_commitments_funder_idx").on(t.funderId),
+  ],
+);
+
+/** One EFT: what the funder says they sent, and what the contractor says arrived. */
+export const bankTransfers = pgTable(
+  "bank_transfers",
+  {
+    id: uuid("id").primaryKey(),
+    commitmentId: uuid("commitment_id")
+      .notNull()
+      .references(() => bankCommitments.id),
+    index: integer("index").notNull(),
+    /** Null when the contractor reported money the funder had not recorded. */
+    evidenceId: uuid("evidence_id").references(() => evidenceCommitments.id),
+    /** The proof's fingerprint. One proof can be used once, on any repair. */
+    evidenceDigest: text("evidence_digest"),
+    amountCents: integer("amount_cents").notNull(),
+    reference: text("reference"),
+    sentOn: text("sent_on"),
+    /** Null until the contractor answers; 0 when it did not arrive. */
+    receivedCents: integer("received_cents"),
+    answeredAt: text("answered_at"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("bank_transfers_digest_idx").on(t.evidenceDigest),
+    index("bank_transfers_commitment_idx").on(t.commitmentId),
+  ],
+);
+
+/** The hash-linked record of a repair's bank payments. Entries are only added. */
+export const bankPaymentEvents = pgTable(
+  "bank_payment_events",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    commitmentId: uuid("commitment_id").notNull(),
+    seq: integer("seq").notNull(),
+    kind: text("kind").notNull(),
+    index: integer("index"),
+    /** Null when the clock moved it. */
+    actorId: uuid("actor_id"),
+    at: text("at").notNull(),
+    /** Ids, amounts, fingerprints and salted hashes. Never names or words. */
+    payload: jsonb("payload").notNull().$type<Record<string, unknown>>(),
+    prevHash: text("prev_hash").notNull(),
+    hash: text("hash").notNull(),
+    /** The caller's id for this request, so a repeat changes nothing. */
+    requestId: uuid("request_id"),
+  },
+  (t) => [
+    uniqueIndex("bank_payment_events_seq_idx").on(t.reportId, t.seq),
+    uniqueIndex("bank_payment_events_request_idx").on(t.reportId, t.requestId),
+  ],
+);
+
+/** What someone wrote at a step. Private, and removable: the event keeps a salted hash. */
+export const bankNotes = pgTable("bank_notes", {
+  eventId: uuid("event_id")
+    .primaryKey()
+    .references(() => bankPaymentEvents.id),
+  text: text("text").notNull(),
+  salt: text("salt").notNull(),
+});
+
+export type BankCommitmentRow = typeof bankCommitments.$inferSelect;
+export type BankTransferRow = typeof bankTransfers.$inferSelect;
+export type BankPaymentEventRow = typeof bankPaymentEvents.$inferSelect;
