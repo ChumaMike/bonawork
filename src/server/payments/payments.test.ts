@@ -479,7 +479,7 @@ describe("the wrong person is refused", () => {
     }
   });
 
-  it("when reading: outsiders get the mode only, the reviewer no bank records", async () => {
+  it("when reading: outsiders get the mode and that someone committed, the reviewer no bank records", async () => {
     const id = await due();
     await pay(id, 0, (await check(id, 0)).amountCents, DUE);
     for (const actor of [
@@ -491,6 +491,7 @@ describe("the wrong person is refused", () => {
     ]) {
       expect(await see(id, actor, DUE)).toEqual({
         mode: "bank",
+        committed: true,
         offer: null,
         commitment: null,
         history: null,

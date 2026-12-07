@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import * as evidenceRoute from "@/app/api/issues/[id]/evidence/route";
 import * as reportsRoute from "@/app/api/reports/route";
@@ -210,6 +210,10 @@ beforeAll(async () => {
   contractor = await account({ role: "supplier" }, "contractor");
   reviewer = await account({ role: "independent_reviewer" }, "reviewer");
 }, 120_000);
+// These tests send more reports than one phone may in an hour.
+beforeEach(async () => {
+  await db.delete(schema.reportLimits);
+});
 afterAll(() => world.close());
 
 describe("a signed-out report", () => {
