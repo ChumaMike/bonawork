@@ -1089,3 +1089,83 @@ export const bankNotes = pgTable("bank_notes", {
 export type BankCommitmentRow = typeof bankCommitments.$inferSelect;
 export type BankTransferRow = typeof bankTransfers.$inferSelect;
 export type BankPaymentEventRow = typeof bankPaymentEvents.$inferSelect;
+
+/* ---------------- Tab 4: rand in and out through a partner (test mode) --------------- */
+
+/**
+ * One movement of test money. `deposit`, `to_token`, `to_rand` and `payout`
+ * happen at the partner; `lock`, `release` and `refund` happen on Solana.
+ */
+export type RandLegKind =
+  | "deposit"
+  | "to_token"
+  | "lock"
+  | "release"
+  | "refund"
+  | "to_rand"
+  | "payout";
+
+/** `wrong_amount`: it happened, but not for the amount asked. The route stops there. */
+export type RandLegState = "pending" | "done" | "failed" | "wrong_amount";
+
+export const randLegs = pgTable(
+  "rand_legs",
+  {
+    /** Also the partner's idempotency key, so a retry cannot move money twice. */
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    /** Groups one trip: money in for a repair, or money out for one check. */
+    trip: text("trip").notNull(),
+    kind: text("kind").notNull().$type<RandLegKind>(),
+    /** Whole cents asked for, and what really moved. */
+    amountCents: integer("amount_cents").notNull(),
+    actualCents: integer("actual_cents"),
+    feeCents: integer("fee_cents").notNull().default(0),
+    state: text("state").notNull().$type<RandLegState>(),
+    /** The partner's id, or the Solana signature. */
+    externalId: text("external_id"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("rand_legs_trip_idx").on(t.reportId, t.trip, t.kind),
+    uniqueIndex("rand_legs_external_idx").on(t.externalId),
+  ],
+);
+
+/** Double entry: the lines of one leg always add up to zero. */
+export const randEntries = pgTable(
+  "rand_entries",
+  {
+    legId: uuid("leg_id")
+      .notNull()
+      .references(() => randLegs.id),
+    account: text("account").notNull(),
+    /** Plus for money into the account, minus for money out. */
+    amountCents: integer("amount_cents").notNull(),
+    at: text("at").notNull(),
+  },
+  (t) => [uniqueIndex("rand_entries_leg_idx").on(t.legId, t.account)],
+);
+
+/** Webhooks already handled, so a repeat does nothing. */
+export const randNotices = pgTable("rand_notices", {
+  id: text("id").primaryKey(),
+  receivedAt: text("received_at").notNull(),
+});
+
+/** The sandbox partner's own books, kept apart from ours. */
+export const randSandbox = pgTable("rand_sandbox", {
+  key: uuid("key").primaryKey(),
+  externalId: text("external_id").notNull(),
+  kind: text("kind").notNull().$type<"deposit" | "to_token" | "to_rand" | "payout">(),
+  askedCents: integer("asked_cents").notNull(),
+  actualCents: integer("actual_cents").notNull(),
+  feeCents: integer("fee_cents").notNull(),
+  fails: boolean("fails").notNull(),
+  readyAt: text("ready_at").notNull(),
+});
+
+export type RandLegRow = typeof randLegs.$inferSelect;
