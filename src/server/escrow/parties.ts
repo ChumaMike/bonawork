@@ -249,6 +249,22 @@ export async function assignReviewer(
   await requireApproved(db, user.id);
   await requireSameWorld(db, report, { test: isTestEmail(user.email) });
   refuseOwnSchoolReviewer("reviewer", user, report);
+  const [conflict] = await db
+    .select({ id: schema.reviewerConflicts.id })
+    .from(schema.reviewerConflicts)
+    .where(
+      and(
+        eq(schema.reviewerConflicts.reportId, report.id),
+        eq(schema.reviewerConflicts.reviewerId, user.id),
+      ),
+    )
+    .limit(1);
+  if (conflict) {
+    throw new HttpError(
+      "conflict",
+      "This reviewer said they know someone on this repair. Choose another reviewer.",
+    );
+  }
 
   const existing = await findCaseParty(db, report.id, "reviewer");
   if (!existing) return seat(db, report, "reviewer", user.id, input.actor.id);
