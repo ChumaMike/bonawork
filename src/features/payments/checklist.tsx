@@ -51,10 +51,7 @@ export function readDraft(key: string): Draft | null {
 /** False when the phone would not keep it. */
 function writeDraft(key: string, draft: Draft): boolean {
   try {
-    localStorage.setItem(
-      PREFIX + key,
-      JSON.stringify({ ...draft, savedAt: Date.now() }),
-    );
+    localStorage.setItem(PREFIX + key, JSON.stringify({ ...draft, savedAt: Date.now() }));
     return true;
   } catch {
     return false;
