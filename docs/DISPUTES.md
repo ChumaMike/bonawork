@@ -14,7 +14,7 @@ and shows each person only the action that is theirs.
 | An objection has to be decided            | an operator with no part in the repair | The check goes back to the funder, or back to the reviewer for a fresh look. It can never be released by this decision. | program: `resolve_dispute`          |
 
 Two more outcomes happen by themselves, run by the keeper
-(`/api/cron/watchdog`):
+(`/api/health/jobs/watchdog`):
 
 - A check that is not signed by its deadline goes back to the funder.
 - An objection that nobody decides in time goes back to the funder.

@@ -1,6 +1,5 @@
 /**
- * The delivery log of Tab 1's emails, newest first. Read with plain SQL
- * because the table arrives with Tab 1's branch; null until it exists.
+ * The delivery log of emails, newest first. Null when the table does not exist.
  */
 import { sql } from "drizzle-orm";
 

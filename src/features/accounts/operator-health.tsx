@@ -10,7 +10,7 @@ import type { EmailLog } from "@/server/operator/email";
 import { Pager } from "./operator-paging";
 import { OperatorGate, OperatorHeading } from "./operator-screen";
 
-/** What `/api/health` answers. Tab 1's parts are missing until its branch joins. */
+/** What `/api/health` answers. */
 type Health = {
   status: string;
   database?: string;

@@ -159,6 +159,8 @@ never taken from the contractor's money.
 - `GET /api/issues/:id/payments`: the mode for anyone; the commitment, history
   and allowed actions for the repair's people; the offer for a funder.
 - `POST /api/issues/:id/payments`: `{ requestId, action, ... }`.
-- `GET /api/cron/payments`: marks payments due and sends the late notes.
+- `GET /api/health/jobs/payments`: once a day, marks payments due and sends the
+  late notes. Opening a repair or a work list also marks its payments due, so
+  nobody waits for the daily run (`settleDue`).
 
 The escrow's own routes refuse a repair in bank mode.

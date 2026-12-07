@@ -2,7 +2,8 @@
 
 Nobody signs themselves up. An operator makes a one-time invite link and sends
 it (WhatsApp, email); the person opens it, picks a password and gets the role
-the invite names. The platform sends no email yet.
+the invite names. The platform sends email only once it is switched on
+(`docs/RUNBOOK.md`).
 
 ## The first operator
 

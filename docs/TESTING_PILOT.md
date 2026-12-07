@@ -26,11 +26,19 @@ database tests time out.
 
 ## 2. `pnpm e2e:pilot`
 
-Four journeys against a local production build on an empty database, with
-the Solana devnet test keys. Three of them take three to five minutes each,
-because each release waits out a one-minute waiting time on devnet. They share one database
-and one operator account (`e2e/pilot/people.ts`).
+Journeys against a local production build on an empty database. Real schools are
+paid for by bank transfer, so run them twice, each time with a new database:
 
+| Run    | Server                                                  | Test                            | What runs                                               |
+| ------ | ------------------------------------------------------- | ------------------------------- | ------------------------------------------------------- |
+| Bank   | no Solana keys                                          | (default)                       | bank, accounts, widths                                  |
+| Escrow | devnet keys, `BONAWORK_REAL_SCHOOL_MODE=escrow_sandbox` | `PILOT_PAYMENTS=escrow_sandbox` | real-repair, exceptions, walk-through, accounts, widths |
+
+- `e2e/pilot/bank.spec.ts`: a signed-out person reports from a phone while the
+  connection drops twice; an operator approves the wording; quote, commitment,
+  both checks, both payments and the printed report. Then an objection, a
+  payment that never arrives, the wrong person at each step, and repeated
+  requests.
 - `e2e/pilot/accounts.spec.ts`: in the browser, the operator adds an
   organisation and invites its administrator; the administrator invites a
   colleague, whose account waits and cannot fund a repair; the operator

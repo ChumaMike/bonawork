@@ -21,8 +21,9 @@ take a day. To run one now:
 curl -H "x-cron-secret: $CRON_SECRET" https://<site>/api/health/jobs/watchdog
 ```
 
-The jobs are `ledger`, `watchdog` (releases and refunds that are due) and
-`email` (emails to try again). `?deep=1` with the same header also tests
+The jobs are `ledger`, `watchdog` (walk-through releases and refunds that are
+due), `email` (emails to try again) and `payments` (bank payments that are due,
+and late notes). `?deep=1` with the same header also tests
 storage and counts emails that did not arrive.
 
 Nothing calls you when the site goes down. Until a monitoring service is
@@ -96,8 +97,9 @@ Practise this once before the pilot starts.
 2. The database does not roll back. New versions only add tables and columns,
    so the previous version keeps working. If a release ever removes or renames
    one, its notes must say so, and you need a backup from before it.
-3. **Do not roll back past the two-step login release** without thinking: the
-   older version lets operators in with only a password.
+3. **Never roll back to a version from before the pilot release.** It does not
+   have the pilot's access rules. If no later version is good, pause the project
+   in Vercel instead.
 
 ## When something goes wrong
 
@@ -147,8 +149,7 @@ open its dashboard and resume it.
 
 Each error is one line of JSON: where it happened, the kind of error and its
 code. Error messages are left out because they can hold names or email
-addresses. Two older places still log the full error (`src/server/http.ts` and
-`src/server/escrow/exceptions.ts`) until they are changed to use `logError`.
+addresses.
 
 ## Email
 
