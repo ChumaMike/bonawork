@@ -2,9 +2,6 @@
 
 import { useParams } from "next/navigation";
 import { useEffect } from "react";
-import { EvidenceList } from "@/components/evidence-list";
-import { LedgerChip } from "@/components/ledger-state";
-import { ProofButton } from "@/components/proof/proof-button";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
@@ -16,6 +13,8 @@ import { useQuery } from "@/data/use-query";
 import { useMessages } from "@/i18n";
 import { formatDate } from "@/lib/format";
 import { rememberReference } from "../track/recent";
+import type { Sent } from "./send";
+import { nextSteps } from "./sent-panel";
 
 /** "Share" uses the phone's own share sheet; elsewhere it copies the link and says so. */
 function ShareButton({ receipt }: { receipt: SubmissionReceipt }) {
@@ -46,8 +45,7 @@ function ShareButton({ receipt }: { receipt: SubmissionReceipt }) {
 
 /**
  * What a person sees right after sending a report: a slip to keep, like the
- * one from a clinic or a shop, and three lines on what happens next. The
- * technical record sits behind "Show proof".
+ * one from a clinic or a shop, and three lines on what happens next.
  */
 export function ReceiptScreen() {
   const m = useMessages();
@@ -96,10 +94,7 @@ export function ReceiptScreen() {
           data-testid="receipt-card"
           className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium text-muted">{r.reference}</p>
-            <LedgerChip record={receipt.ledger} />
-          </div>
+          <p className="text-sm font-medium text-muted">{r.reference}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2">
             <p
               data-testid="receipt-reference"
@@ -156,7 +151,7 @@ export function ReceiptScreen() {
             {r.nextTitle}
           </h2>
           <ol className="mt-4 flex flex-col gap-3">
-            {r.next.map((line, index) => (
+            {nextSteps((receipt as Sent).publication).map((line, index) => (
               <li key={line} className="flex gap-3">
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-medium text-brand-strong">
                   {index + 1}
@@ -167,31 +162,11 @@ export function ReceiptScreen() {
           </ol>
         </section>
 
-        <div className="flex flex-wrap items-center gap-x-1">
-          <ProofButton
-            issueId={receipt.issueId}
-            recordId={receipt.issueId}
-            label={r.proofLabel}
-            ledger={receipt.ledger}
-            withDocument
-            reportId={receipt.issueId}
-            className="-ml-3"
-          />
-        </div>
-
-        {receipt.evidence.length > 0 ? (
-          <details className="rounded-2xl border border-line bg-surface px-5 py-1 shadow-card">
-            <summary className="flex min-h-12 cursor-pointer items-center font-medium">
-              {r.evidenceTitle} ({receipt.evidence.length})
-            </summary>
-            <div className="pb-4">
-              <EvidenceList issueId={receipt.issueId} items={receipt.evidence} />
-              <p className="mt-3 text-sm text-muted">{r.keepFiles}</p>
-            </div>
-          </details>
-        ) : (
-          <p className="text-sm text-muted">{r.evidenceNone}</p>
-        )}
+        <p className="text-sm text-muted">
+          {receipt.evidence.length === 0
+            ? "No photos were added."
+            : `Photos added: ${receipt.evidence.length}. They are not public.`}
+        </p>
 
         <p className="flex items-start gap-2 text-sm font-medium">
           <Icon name="alert" className="mt-0.5 size-4 shrink-0 text-danger" />

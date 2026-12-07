@@ -8,6 +8,12 @@ import type { InstitutionRow, ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import type { Actor } from "../reports/common";
 import {
+  isSafetyConcern,
+  moderationOf,
+  originalReaders,
+  wordingFor,
+} from "../reports/publication";
+import {
   gateFor,
   latestMatch,
   loadOrderStates,
@@ -131,11 +137,28 @@ export async function listWorkQueue(db: Db, actor: Actor): Promise<WorkQueueItem
     .from(schema.institutions)
     .where(inArray(schema.institutions.id, institutionIds));
   const byId = new Map<string, InstitutionRow>(institutions.map((i) => [i.id, i]));
-  return items
+  // Test accounts work only on sample schools, real accounts only on real ones.
+  const ours = items.filter(
+    ({ report }) => byId.get(report.institutionId)?.sample === Boolean(actor.test),
+  );
+  const reports = ours.map((i) => i.report);
+  const moderation = await moderationOf(
+    db,
+    reports.map((r) => r.id),
+  );
+  const readers = await originalReaders(db, reports, moderation);
+  return ours
+    .filter(({ report, state }) => state || !isSafetyConcern(moderation.get(report.id)))
     .map(({ report, state, picked }) => ({
       issueId: report.id,
       reference: report.reference,
-      title: report.title,
+      title: readers.get(report.id)?.has(actor.id)
+        ? report.title
+        : wordingFor(
+            report,
+            byId.get(report.institutionId)!,
+            moderation.get(report.id) ?? null,
+          ).title,
       schoolName: byId.get(report.institutionId)?.name ?? "",
       workOrderId: state?.order.id ?? null,
       stage: state ? stageOf(state) : null,

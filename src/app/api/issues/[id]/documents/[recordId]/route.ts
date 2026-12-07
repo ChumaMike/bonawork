@@ -11,6 +11,7 @@ import type { AuthenticatedSession } from "@/server/auth/session";
 import { schema, type Db } from "@/server/db";
 import { HttpError, ok, route } from "@/server/http";
 import { isUuid, requireReport } from "@/server/reports/common";
+import { mayReadDocument } from "@/server/reports/publication";
 import { begin, requireWorld } from "@/server/request";
 
 /**
@@ -19,6 +20,8 @@ import { begin, requireWorld } from "@/server/request";
  * For a report / protection / claim / review record: the salted
  * `CommitmentDocument` behind its on-chain commitment, plus the receipt.
  * For an evidence record: `{ kind: "evidence", digest, receipt }`.
+ * At a real school the document holds private wording, so its body follows
+ * `mayReadDocument`.
  *
  * Finance documents (work order, invoice, goods receipt, match result,
  * release decision) hold amounts, line detail and supplier references. Their
@@ -61,12 +64,10 @@ export const GET = route<{ id: string; recordId: string }>(
         ? await financeReceipt(db, report.id, recordId, finance, event)
         : await receiptFor(db, found.type, recordId, report.receipt);
       const head = { kind: found.type, recordId, commitment: found.commitment };
-      if (
-        finance &&
-        !(await mayReadFinanceDocument(db, scope.session, report, finance))
-      ) {
-        return ok({ ...head, receipt });
-      }
+      const allowed = finance
+        ? await mayReadFinanceDocument(db, scope.session, report, finance)
+        : await mayReadDocument(db, report, found.type, scope.viewerId);
+      if (!allowed) return ok({ ...head, receipt });
       const [body] = await db
         .select({ document: schema.commitmentDocuments.document })
         .from(schema.commitmentDocuments)

@@ -35,6 +35,23 @@ import {
   matchOutcomeOfNote,
 } from "./procurement/notes";
 import type { IssueBundle } from "./reports/common";
+import {
+  PUBLIC_PROTECTION_TEXT,
+  publicEventText,
+  wordingFor,
+  type Publication,
+} from "./reports/publication";
+
+/* ------------------------------ Who reads what ------------------------------ */
+
+/** Whether this viewer reads the report as written, or only what is public. */
+const readsOriginal = (bundle: IssueBundle, viewerId: string | null): boolean =>
+  bundle.institution.sample || (viewerId !== null && bundle.readerIds.has(viewerId));
+
+/** Where the public wording stands, sent beside each issue at a real school. */
+export interface Published {
+  publication: Publication;
+}
 
 /* --------------------------------- Vocabularies ----------------------------- */
 
@@ -100,8 +117,10 @@ export function toLedgerRecord(receipt: BlockchainReceipt | null): LedgerRecord 
 
 /* ---------------------------------- Schools --------------------------------- */
 
-export function toSchool(row: InstitutionRow): School {
+export function toSchool(row: InstitutionRow): School & { acceptsReports: boolean } {
   return {
+    // A real school gets reports only once it takes part.
+    acceptsReports: row.sample || row.participation === "participating",
     id: row.id,
     name: row.name,
     phase: PHASE_LABEL[row.phase],
@@ -121,7 +140,12 @@ export function toSchoolProfile(
   row: InstitutionRow,
   bundles: IssueBundle[],
 ): SchoolProfile {
-  const own = bundles.filter((b) => b.report.institutionId === row.id);
+  // A report an operator declined to publish is in no public list or count.
+  const own = bundles.filter(
+    (b) =>
+      b.report.institutionId === row.id &&
+      wordingFor(b.report, b.institution, b.moderation).publication !== "declined",
+  );
   return {
     ...toSchool(row),
     stats: {
@@ -133,7 +157,7 @@ export function toSchoolProfile(
       .flatMap((b) =>
         toTimeline(b).map((event) => ({
           issueId: b.report.id,
-          issueTitle: b.report.title,
+          issueTitle: wordingFor(b.report, b.institution, b.moderation).title,
           event,
         })),
       )
@@ -197,14 +221,22 @@ function timelineType(event: CaseEventRow): TimelineEventType {
  * finance step may be public except what `toPublicTrail` builds. This also
  * keeps them out of a school's `latestUpdates`.
  */
-export function toTimeline(bundle: IssueBundle): TimelineEvent[] {
+export function toTimeline(
+  bundle: IssueBundle,
+  viewerId: string | null = null,
+): TimelineEvent[] {
+  const original = readsOriginal(bundle, viewerId);
   return bundle.events
     .filter((event) => !isFinanceEventType(event.type))
     .map((event) => ({
       id: event.id,
       type: timelineType(event) as TimelineEventType,
-      // For a decline the note is the public reason itself.
-      note: event.statusTo === "rejected" ? (event.reason ?? event.note) : event.note,
+      // For a decline the note is the school's reason itself.
+      note: !original
+        ? publicEventText(event)
+        : event.statusTo === "rejected"
+          ? (event.reason ?? event.note)
+          : event.note,
       actor: ACTOR_ROLE_FOR[event.actorRole],
       occurredAt: event.occurredAt,
       ledger: toLedgerRecord(event.receipt),
@@ -262,7 +294,7 @@ export function authorityFor(bundle: IssueBundle): ResponsibleAuthority {
   };
 }
 
-function reviewFor(bundle: IssueBundle): IndependentReview | null {
+function reviewFor(bundle: IssueBundle, original: boolean): IndependentReview | null {
   const claim = bundle.claims.at(-1);
   if (!claim) return null;
   const review = bundle.reviews.find((r) => r.claimId === claim.id);
@@ -271,7 +303,7 @@ function reviewFor(bundle: IssueBundle): IndependentReview | null {
       state: review.outcome,
       reviewerLabel: bundle.labels[review.reviewerId] ?? "Independent reviewer",
       assignedAt: claim.createdAt,
-      note: review.findings,
+      note: original ? review.findings : null,
     };
   }
   if (bundle.report.status === "repair_claimed") {
@@ -285,8 +317,13 @@ function reviewFor(bundle: IssueBundle): IndependentReview | null {
   return null;
 }
 
-export function toSummary(bundle: IssueBundle, viewerId: string | null): IssueSummary {
+export function toSummary(
+  bundle: IssueBundle,
+  viewerId: string | null,
+): IssueSummary & Published {
   const { report, institution } = bundle;
+  const wording = wordingFor(report, institution, bundle.moderation);
+  const shown = readsOriginal(bundle, viewerId) ? report : wording;
   return {
     id: report.id,
     reference: report.reference,
@@ -294,8 +331,9 @@ export function toSummary(bundle: IssueBundle, viewerId: string | null): IssueSu
     schoolName: institution.name,
     schoolTown: institution.town,
     category: toIssueCategory(report.category),
-    title: report.title,
-    location: report.location,
+    title: shown.title,
+    location: shown.location,
+    publication: wording.publication,
     // An open objection, or one that ended in a refund, shows as disputed.
     status: (bundle.disputed
       ? "disputed"
@@ -309,29 +347,37 @@ export function toSummary(bundle: IssueBundle, viewerId: string | null): IssueSu
   };
 }
 
-export function toIssue(bundle: IssueBundle, viewerId: string | null): Issue {
+export function toIssue(bundle: IssueBundle, viewerId: string | null): Issue & Published {
+  const original = readsOriginal(bundle, viewerId);
   const protection = bundle.protections.at(-1);
   return {
     ...toSummary(bundle, viewerId),
-    description: bundle.report.description,
+    description: original
+      ? bundle.report.description
+      : wordingFor(bundle.report, bundle.institution, bundle.moderation).description,
     authority: authorityFor(bundle),
     interimProtection: protection
-      ? { description: protection.measure, recordedAt: protection.createdAt }
+      ? {
+          description: original ? protection.measure : PUBLIC_PROTECTION_TEXT,
+          recordedAt: protection.createdAt,
+        }
       : null,
-    review: reviewFor(bundle),
-    timeline: toTimeline(bundle),
+    review: reviewFor(bundle, original),
+    timeline: toTimeline(bundle, viewerId),
     evidence: bundle.evidence.map(toEvidenceItem),
     publicTrail: toPublicTrail(bundle),
   };
 }
 
-export function toSubmissionReceipt(bundle: IssueBundle): SubmissionReceipt {
+export function toSubmissionReceipt(bundle: IssueBundle): SubmissionReceipt & Published {
   return {
+    publication: wordingFor(bundle.report, bundle.institution, bundle.moderation)
+      .publication,
     reference: bundle.report.reference,
     issueId: bundle.report.id,
     submittedAt: bundle.report.createdAt,
     schoolName: bundle.institution.name,
-    title: bundle.report.title,
+    title: wordingFor(bundle.report, bundle.institution, bundle.moderation).title,
     evidence: bundle.evidence.filter((e) => e.purpose === "problem").map(toEvidenceItem),
     ledger: toLedgerRecord(bundle.report.receipt),
   };

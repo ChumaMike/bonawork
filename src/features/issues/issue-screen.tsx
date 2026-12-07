@@ -33,6 +33,7 @@ import { useMessages, type Messages } from "@/i18n";
 import { timeAgo } from "@/lib/format";
 import { EscrowCard } from "../escrow/escrow-card";
 import { PublicTrail, StaffTrail } from "../procurement/money-trail";
+import type { ListedIssue } from "../schools/api";
 import { FundRepair } from "./fund-repair";
 
 type TabId = "summary" | "timeline" | "trail" | "proof";
@@ -93,6 +94,7 @@ export function IssueScreen() {
   }
 
   const issue = query.data;
+  const { publication } = issue as ListedIssue;
   const report = issue.timeline.find((event) => event.type === "reported");
   const declined =
     issue.status === "declined"
@@ -134,10 +136,12 @@ export function IssueScreen() {
             {issue.status === "repair_claimed" ? (
               <span className="font-medium">{m.status.notVerifiedYet}</span>
             ) : null}
-            <span>
-              <Icon name="mapPin" className="size-4 shrink-0" />
-              {issue.location}
-            </span>
+            {issue.location ? (
+              <span>
+                <Icon name="mapPin" className="size-4 shrink-0" />
+                {issue.location}
+              </span>
+            ) : null}
           </>
         }
       />
@@ -162,6 +166,22 @@ export function IssueScreen() {
 
           <TabPanel id="summary" idPrefix={TABS} active={tab === "summary"}>
             <div className="flex flex-col gap-5">
+              {publication === "waiting" || publication === "declined" ? (
+                <Notice
+                  icon="eye"
+                  title={
+                    publication === "waiting"
+                      ? "The wording is not public yet"
+                      : "The wording is not public"
+                  }
+                >
+                  <p data-testid="publication-state">
+                    {publication === "waiting"
+                      ? "BonaWork checks each report before the public can read it. Until then the public sees the school, the kind of problem, the date and the number."
+                      : "The public sees only the school, the kind of problem, the date and the number."}
+                  </p>
+                </Notice>
+              ) : null}
               {/* The review notice says the same thing with more detail, so only one is shown. */}
               {issue.review ? (
                 <ReviewNotice review={issue.review} m={m} />

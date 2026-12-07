@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   computeCommitment,
   newSalt,
@@ -21,6 +21,7 @@ import {
   nextReference,
   nowIso,
   requireInstitutionRow,
+  requireSameWorld,
   type Actor,
 } from "./common";
 import { attachEvidence } from "./evidence";
@@ -36,11 +37,27 @@ export interface CreateReportInput {
   /** Optional answers about the learners. Not part of the commitment. */
   impact?: LearnerImpact | null;
   uploads: CheckedUpload[];
+  /** Made once per draft by the phone; a repeat returns the first report. */
+  submissionKey?: string;
   /* Seeding only. */
   at?: IsoDateTime;
   id?: string;
   reference?: string;
   anchorMode?: AnchorMode;
+}
+
+/** One fixed number for the lock that hands out references one at a time. */
+const REFERENCE_LOCK = 7_240_918;
+
+/** The report an earlier send with this key made, if any. */
+export async function findSubmission(db: Db, key: string): Promise<ReportRow | null> {
+  const [row] = await db
+    .select({ report: schema.reports })
+    .from(schema.reportSubmissions)
+    .innerJoin(schema.reports, eq(schema.reports.id, schema.reportSubmissions.reportId))
+    .where(eq(schema.reportSubmissions.key, key))
+    .limit(1);
+  return row?.report ?? null;
 }
 
 /**
@@ -65,6 +82,17 @@ export async function createReport(
         : "Only a community reporter or the school itself can open a report.",
     );
   }
+  // Signed in: a test account reports only at sample schools, a real one only
+  // at real schools. Seeding sets `at` and runs as the platform.
+  if (input.actor.id && !input.at) {
+    await requireSameWorld(deps.db, { institutionId: institution.id }, input.actor);
+  }
+  if (!institution.sample && institution.participation !== "participating") {
+    throw new HttpError(
+      "conflict",
+      "This school has not joined BonaWork, so nobody there would get the report. Tell the school, or phone the Department of Basic Education on 0800 202 933.",
+    );
+  }
   const id = input.id ?? newId();
   const document: ReportDocument = {
     type: "report",
@@ -79,6 +107,22 @@ export async function createReport(
   const commitment = await computeCommitment(document);
 
   return deps.db.transaction(async (tx) => {
+    if (input.submissionKey) {
+      // A second send waits here for the first to finish, then finds its report.
+      const [mine] = await tx
+        .insert(schema.reportSubmissions)
+        .values({ key: input.submissionKey, reportId: id, createdAt: at })
+        .onConflictDoNothing()
+        .returning();
+      if (!mine) {
+        const earlier = await findSubmission(tx, input.submissionKey);
+        if (earlier) return earlier;
+      }
+    }
+    // Two reports sent together must not take the same reference.
+    if (!input.reference) {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${REFERENCE_LOCK})`);
+    }
     const report: ReportRow = {
       id,
       reference: input.reference ?? (await nextReference(tx, at)),

@@ -1,66 +1,67 @@
-"use client";
-
-import { useSyncExternalStore } from "react";
-import type { IssueCategory, School } from "@/data/types";
+import type { IssueCategory, LearnerImpact } from "@/data/types";
+import type { ListedSchool } from "@/features/schools/api";
+import type { Sent } from "./send";
 
 /**
  * What a half-written report keeps on this phone, so a dropped connection or
- * a closed tab does not lose the typing. Files cannot be stored and are asked
- * for again.
+ * a closed tab does not lose it. Photos are in `photo-store.ts`.
  */
-export interface StoredDraft {
-  school: School | null;
+export interface Draft {
+  /** Sent with the report, so sending it again never makes a second one. */
+  key: string;
+  /** Set once the person said the report is about something broken. */
+  broken?: boolean;
+  step: number;
+  school: ListedSchool | null;
   category: IssueCategory | "";
-  title: string;
+  text: string;
   location: string;
-  description: string;
   anonymous: boolean;
-  /** The screen the person was on. */
-  screen: number;
+  impact: LearnerImpact;
+  /** Set once the report arrived and only photos are left to send. */
+  sent: Sent | null;
+  savedAt: number;
 }
 
-const KEY = "bona:report-draft";
+const KEY = "bona:report-draft-2";
+/** A draft can name a place or a problem, so it does not stay on a shared phone for long. */
+const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
 
-/** The draft found when the report screen opened; `undefined` until read. */
-let initial: StoredDraft | null | undefined;
-const listeners = new Set<() => void>();
+/** `crypto.randomUUID` is missing on plain http and on older phones. */
+function newKey(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = [...b].map((n) => n.toString(16).padStart(2, "0")).join("");
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
 
-function read(): StoredDraft | null {
+export const emptyDraft = (): Draft => ({
+  key: newKey(),
+  step: 0,
+  school: null,
+  category: "",
+  text: "",
+  location: "",
+  anonymous: false,
+  impact: {},
+  sent: null,
+  savedAt: 0,
+});
+
+export function readDraft(): Draft | null {
   try {
     const raw = window.localStorage.getItem(KEY);
-    if (!raw) return null;
-    const stored = JSON.parse(raw) as StoredDraft;
-    return stored.title || stored.description || stored.location || stored.category
-      ? stored
-      : null;
+    const draft = raw ? (JSON.parse(raw) as Draft) : null;
+    return draft?.key && Date.now() - draft.savedAt < KEEP_MS ? draft : null;
   } catch {
     return null;
   }
 }
 
-function getInitial(): StoredDraft | null {
-  if (initial === undefined) initial = read();
-  return initial;
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-/** The draft that was waiting when the screen opened. Null on the server and when there is none. */
-export function useInitialDraft(): StoredDraft | null {
-  return useSyncExternalStore(subscribe, getInitial, () => null);
-}
-
-/** Forget the opening draft so the next visit reads the store again. */
-export function forgetInitialDraft() {
-  initial = undefined;
-}
-
-export function saveDraft(draft: StoredDraft) {
+export function saveDraft(draft: Draft) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(draft));
+    window.localStorage.setItem(KEY, JSON.stringify({ ...draft, savedAt: Date.now() }));
   } catch {
     // Private mode or a full store: the form still works, it just forgets on reload.
   }
@@ -72,6 +73,4 @@ export function clearDraft() {
   } catch {
     // Nothing to clear.
   }
-  initial = null;
-  listeners.forEach((listener) => listener());
 }

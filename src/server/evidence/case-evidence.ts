@@ -42,6 +42,7 @@ import {
   type Actor,
 } from "../reports/common";
 import type { EvidencePurpose } from "../reports/evidence";
+import { isSafetyConcern, moderationOf, originalReaders } from "../reports/publication";
 import type { EvidenceStore } from "./store";
 import type { CheckedUpload } from "./validate";
 
@@ -148,6 +149,14 @@ export async function requireEvidenceReader(
   actor: Actor,
 ): Promise<Standing> {
   await requireSameWorld(db, report, actor);
+  // A safeguarding report's photos follow the same rule as its words.
+  const moderation = await moderationOf(db, [report.id]);
+  if (isSafetyConcern(moderation.get(report.id))) {
+    const readers = await originalReaders(db, [report], moderation);
+    if (!readers.get(report.id)?.has(actor.id)) {
+      throw new HttpError("forbidden", "The files of this report are closed.");
+    }
+  }
   const standing = await standingOf(db, report, actor);
   if (standing.school || standing.seat || standing.oversight) return standing;
   if (actor.role === "independent_reviewer" && (await isSampleRepair(db, report))) {

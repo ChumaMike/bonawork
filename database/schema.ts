@@ -9,6 +9,7 @@
  * `case_events` is append-only: the application never updates or deletes a
  * row except to attach the ledger receipt once the write is anchored.
  */
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -87,7 +88,14 @@ export const institutions = pgTable(
     sample: boolean("sample").notNull().default(false),
     createdAt: isoNow(),
   },
-  (t) => [uniqueIndex("institutions_slug_idx").on(t.slug)],
+  (t) => [
+    uniqueIndex("institutions_slug_idx").on(t.slug),
+    index("institutions_list_idx").on(t.participation, t.name),
+    // One real school per EMIS number, with or without its leading zeros.
+    uniqueIndex("institutions_emis_idx")
+      .on(sql`ltrim(${t.externalRef}, '0')`)
+      .where(sql`not ${t.sample} and ${t.externalRef} is not null`),
+  ],
 );
 
 /* ---------------------------------- Users ---------------------------------- */
@@ -196,6 +204,8 @@ export const reports = pgTable(
   (t) => [
     uniqueIndex("reports_reference_idx").on(t.reference),
     index("reports_institution_idx").on(t.institutionId),
+    index("reports_updated_idx").on(t.updatedAt),
+    index("reports_affected_idx").on(t.endorsementCount, t.updatedAt),
   ],
 );
 
@@ -1075,3 +1085,103 @@ export const jobRuns = pgTable("job_runs", {
 export type EmailMessageRow = typeof emailMessages.$inferSelect;
 export type TwoStepLoginRow = typeof twoStepLogins.$inferSelect;
 export type DataRequestRow = typeof dataRequests.$inferSelect;
+
+/* ---------------------- Tab 2: community and school ---------------------- */
+
+export const MODERATION_DECLINE_REASONS = [
+  "safeguarding",
+  "names_person",
+  "not_a_repair",
+  "duplicate",
+  "spam",
+] as const;
+export type ModerationDeclineReason = (typeof MODERATION_DECLINE_REASONS)[number];
+
+/**
+ * An operator's decision on what the public may read of a report at a real
+ * school. No row means nobody has decided: the wording stays private. The
+ * report's own text is never changed; approved wording is copied here.
+ */
+export const reportModeration = pgTable(
+  "report_moderation",
+  {
+    reportId: uuid("report_id")
+      .primaryKey()
+      .references(() => reports.id),
+    state: text("state").notNull().$type<"approved" | "declined">(),
+    /** What the public reads. Set when approved, null when declined. */
+    publicTitle: text("public_title"),
+    publicDescription: text("public_description"),
+    publicLocation: text("public_location"),
+    /** True when the public wording differs from the report's own. */
+    edited: boolean("edited").notNull().default(false),
+    declineReason: text("decline_reason").$type<ModerationDeclineReason>(),
+    /** A safety concern the school itself may not read: it may be about its staff. */
+    hiddenFromSchool: boolean("hidden_from_school").notNull().default(false),
+    /** The operator's own note. Operators only. */
+    note: text("note"),
+    decidedBy: uuid("decided_by")
+      .notNull()
+      .references(() => users.id),
+    decidedAt: text("decided_at").notNull(),
+  },
+  (t) => [index("report_moderation_state_idx").on(t.state)],
+);
+
+export type ReportModerationRow = typeof reportModeration.$inferSelect;
+
+export const SAFETY_SERVICES = [
+  "police",
+  "social_development",
+  "child_protection",
+] as const;
+export type SafetyService = (typeof SAFETY_SERVICES)[number];
+
+/**
+ * Who an operator phoned about a safety concern (a report declined as
+ * `safeguarding`). The concern is open until a call is recorded.
+ */
+export const safetyCalls = pgTable(
+  "safety_calls",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    service: text("service").notNull().$type<SafetyService>(),
+    phonedAt: text("phoned_at").notNull(),
+    caseNumber: text("case_number").notNull(),
+    recordedBy: uuid("recorded_by")
+      .notNull()
+      .references(() => users.id),
+    recordedAt: text("recorded_at").notNull(),
+  },
+  (t) => [index("safety_calls_report_idx").on(t.reportId)],
+);
+
+export type SafetyCallRow = typeof safetyCalls.$inferSelect;
+
+/**
+ * How many signed-out reports came from one network address or went to one
+ * school in a window of time. An address is stored only as a keyed hash that
+ * changes every day, and rows are deleted after two days.
+ */
+export const reportLimits = pgTable(
+  "report_limits",
+  {
+    window: text("window").notNull(),
+    bucket: text("bucket").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.window, t.bucket] })],
+);
+
+/**
+ * The key a phone makes for one report. A second send with the same key gets
+ * the first report back instead of making another.
+ */
+export const reportSubmissions = pgTable("report_submissions", {
+  key: uuid("key").primaryKey(),
+  reportId: uuid("report_id").notNull(),
+  createdAt: text("created_at").notNull(),
+});

@@ -26,6 +26,8 @@ import type { IssueStatus, IssueSummary } from "@/data/types";
 import { useQuery } from "@/data/use-query";
 import { useMessages } from "@/i18n";
 import { formatDate, timeAgo } from "@/lib/format";
+import { findIssues, usePages, type ListedSchool } from "./api";
+import { MoreButton } from "./more-button";
 import { ParticipationBadge } from "./school-bits";
 
 type GroupKey = "open" | "awaiting" | "disputed" | "verified" | "declined";
@@ -66,8 +68,8 @@ export function SchoolScreen() {
   const audience = useAudience();
   const { schoolId } = useParams<{ schoolId: string }>();
   const school = useQuery(`school:${schoolId}`, () => getApi().getSchool(schoolId));
-  const issues = useQuery(`school-issues:${schoolId}`, () =>
-    getApi().listIssues({ schoolId, sort: "most_affected" }),
+  const issues = usePages(`school-issues:${schoolId}`, (page) =>
+    findIssues({ schoolId, sort: "most_affected" }, page),
   );
 
   if (school.error) return <PageError onRetry={school.reload} />;
@@ -82,6 +84,7 @@ export function SchoolScreen() {
 
   const s = school.data;
   const participating = s.participation === "participating";
+  const takesReports = (s as ListedSchool).acceptsReports !== false;
   const reportHref = `/report?school=${s.id}`;
   const stats = [
     { label: m.school.statsOpen, value: s.stats.open, tone: STATUS_TONE.reported },
@@ -111,14 +114,16 @@ export function SchoolScreen() {
               <Icon name="mapPin" className="size-4" />
               {s.town}, {s.province}
             </span>
-            <span>
-              <Icon name="users" className="size-4" />
-              {m.schools.learners(s.learners)}
-            </span>
+            {s.learners ? (
+              <span>
+                <Icon name="users" className="size-4" />
+                {m.schools.learners(s.learners)}
+              </span>
+            ) : null}
           </>
         }
       >
-        {audience.status === "ready" && audience.community ? (
+        {audience.status === "ready" && audience.community && takesReports ? (
           <div className="vl-pagehero-actions">
             <Link href={reportHref} className="vl-btn vl-btn-white">
               <Icon name="plus" className="size-5" />
@@ -169,13 +174,13 @@ export function SchoolScreen() {
             </h2>
             {issues.error ? (
               <LoadError onRetry={issues.reload} />
-            ) : !issues.data ? (
+            ) : !issues.rows ? (
               <Loading lines={2} />
-            ) : issues.data.length === 0 ? (
+            ) : issues.rows.length === 0 ? (
               <EmptyState title={m.school.issuesNone} icon="list" />
             ) : (
               <div className="flex flex-col gap-8">
-                {groupIssues(issues.data).map((group) => (
+                {groupIssues(issues.rows).map((group) => (
                   <section
                     key={group.key}
                     aria-labelledby={`group-${group.key}`}
@@ -199,6 +204,7 @@ export function SchoolScreen() {
                     </ul>
                   </section>
                 ))}
+                <MoreButton list={issues} />
               </div>
             )}
           </section>
@@ -213,7 +219,11 @@ export function SchoolScreen() {
             <div className="flex flex-col gap-4 pb-5">
               <ParticipationBadge school={s} />
               <p className="text-muted">
-                {participating ? m.schools.participatingHelp : m.schools.invitedHelp}
+                {participating
+                  ? m.schools.participatingHelp
+                  : takesReports
+                    ? m.schools.invitedHelp
+                    : "This school is listed but has not joined BonaWork. It does not get reports yet."}
                 {s.participatingSince
                   ? ` ${m.schools.since(formatDate(s.participatingSince))}.`
                   : ""}
@@ -223,7 +233,9 @@ export function SchoolScreen() {
                 <dt className="text-muted">{m.school.phase}</dt>
                 <dd className="font-semibold">{s.phase}</dd>
                 <dt className="text-muted">{m.school.learners}</dt>
-                <dd className="font-semibold">{s.learners.toLocaleString("en-ZA")}</dd>
+                <dd className="font-semibold">
+                  {s.learners ? s.learners.toLocaleString("en-ZA") : "Not known"}
+                </dd>
                 <dt className="text-muted">{m.school.district}</dt>
                 <dd className="font-semibold">{s.district}</dd>
               </dl>
