@@ -19,7 +19,7 @@ import {
   type SentStep,
   type TrancheIndex,
 } from "./escrow-service";
-import { BonaProgramFailure } from "./rpc";
+import { BonaProgramFailure, SolanaOutcomeUnknownError } from "./rpc";
 
 export type KeeperAction = "release" | "refund" | "none";
 
@@ -94,10 +94,14 @@ export type WatchdogOptions = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Errors that will not change by trying again. */
+/**
+ * Errors that trying again now will not change. An unknown outcome waits for
+ * the next run, which reads the chain first.
+ */
 function isFinal(error: unknown): boolean {
   return (
     error instanceof BonaProgramFailure ||
+    error instanceof SolanaOutcomeUnknownError ||
     error instanceof GuardianRejectedError ||
     error instanceof EscrowStateError
   );

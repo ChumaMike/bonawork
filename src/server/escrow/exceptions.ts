@@ -330,6 +330,29 @@ export async function openCaseDispute(
   return { id, sent };
 }
 
+/** Refuses an operator who is seated on the repair or attached to its school. */
+export async function requireNoPart(
+  db: Db,
+  report: ReportRow,
+  actor: Actor,
+): Promise<void> {
+  for (const role of ["funder", "contractor", "reviewer"] as CasePartyRole[]) {
+    const seat = await findCaseParty(db, report.id, role);
+    if (seat?.userId === actor.id) {
+      throw new HttpError(
+        "forbidden",
+        "You have a part in this repair, so you cannot decide it.",
+      );
+    }
+  }
+  if (actor.institutionId && actor.institutionId === report.institutionId) {
+    throw new HttpError(
+      "forbidden",
+      "You are attached to this repair's school, so you cannot decide it.",
+    );
+  }
+}
+
 /**
  * An operator with no part in the repair decides an objection: `refund`
  * returns that check's money to the funder; `recheck` sends the check back to
@@ -350,22 +373,7 @@ export async function decideCaseDispute(
   }
   const { report, row } = await requireEscrow(deps.db, input.reportIdOrReference);
   await requireSameWorld(deps.db, report, input.actor);
-  // Never someone with a part in this repair.
-  for (const role of ["funder", "contractor", "reviewer"] as CasePartyRole[]) {
-    const seat = await findCaseParty(deps.db, report.id, role);
-    if (seat?.userId === input.actor.id) {
-      throw new HttpError(
-        "forbidden",
-        "You have a part in this repair, so you cannot decide it.",
-      );
-    }
-  }
-  if (input.actor.institutionId && input.actor.institutionId === report.institutionId) {
-    throw new HttpError(
-      "forbidden",
-      "You are attached to this repair's school, so you cannot decide it.",
-    );
-  }
+  await requireNoPart(deps.db, report, input.actor);
   const dispute = await openDisputeRow(deps.db, report.id, input.index);
   if (!dispute || checkStates(row).checks[input.index].state !== "disputed") {
     throw new HttpError(

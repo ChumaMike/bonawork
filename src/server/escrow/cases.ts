@@ -60,6 +60,7 @@ import type {
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
 import type { EvidenceStore } from "../evidence/store";
+import { paymentMode } from "../payments/mode";
 import { isSampleInstitution, requireReport, type Actor } from "../reports/common";
 import { submitVerification } from "../reports/review";
 import { ReviewRecordSchema, type ReviewRecord } from "@/features/agent/contracts";
@@ -252,6 +253,13 @@ export async function createCaseEscrow(
   const report = await requireReport(deps.db, input.reportIdOrReference);
   const existing = await findEscrowCase(deps.db, report.id);
   if (existing) return existing;
+  // Bank mode has no escrow: the funder keeps the money and pays directly.
+  if ((await paymentMode(deps.db, report)) !== "escrow_sandbox") {
+    throw new HttpError(
+      "conflict",
+      "The funder pays the contractor straight from their bank on this repair. No money is locked.",
+    );
+  }
   // A real repair runs on the pilot's times, not on what the browser sent:
   // the waiting time after a sign-off, how long an objection may stay
   // undecided, and the deadlines the school set when it confirmed the job.
@@ -309,7 +317,8 @@ export async function createCaseEscrow(
     JSON.stringify({
       reportId: report.id,
       reference: report.reference,
-      title: report.title,
+      // The salted commitment, never the wording: a short title could be guessed.
+      commitment: report.commitment,
       amounts: [materials.toString(), completion.toString()],
       challengeSeconds: input.terms.challengeSeconds,
       payees: payees.map((p) => p.address),
