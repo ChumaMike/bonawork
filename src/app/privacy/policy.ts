@@ -13,8 +13,8 @@ export const COMPANY: Record<
   "registeredName" | "registrationNumber" | "address" | "informationOfficer" | "contact",
   string | null
 > = {
-  registeredName: null,
-  registrationNumber: null,
+  registeredName: "Skhokho Laboratory (Pty) Ltd, trading as Skhokho Labs",
+  registrationNumber: "2026/223118/07",
   address: null,
   informationOfficer: null,
   contact: null,
