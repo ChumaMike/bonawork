@@ -120,6 +120,13 @@
       "when": 1796599178934,
       "tag": "0016_secret_serpent_society",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796609154078,
+      "tag": "0017_public_spacker_dave",
+      "breakpoints": true
     }
   ]
 }

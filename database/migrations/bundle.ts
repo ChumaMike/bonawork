@@ -282,5 +282,17 @@ export const migrations: BundledMigration[] = [
       "CREATE INDEX \"reports_updated_idx\" ON \"reports\" USING btree (\"updated_at\");",
       "CREATE INDEX \"reports_affected_idx\" ON \"reports\" USING btree (\"endorsement_count\",\"updated_at\");"
     ]
+  },
+  {
+    "tag": "0017_public_spacker_dave",
+    "when": 1796609154078,
+    "hash": "5fd20280369bdc9b9fbe569bbf05ce17ad37eba5d9581ffc41be583232b5f177",
+    "statements": [
+      "CREATE TABLE \"safety_calls\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"service\" text NOT NULL,\n\t\"phoned_at\" text NOT NULL,\n\t\"case_number\" text NOT NULL,\n\t\"recorded_by\" uuid NOT NULL,\n\t\"recorded_at\" text NOT NULL\n);",
+      "ALTER TABLE \"report_moderation\" ADD COLUMN \"hidden_from_school\" boolean DEFAULT false NOT NULL;",
+      "ALTER TABLE \"safety_calls\" ADD CONSTRAINT \"safety_calls_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"safety_calls\" ADD CONSTRAINT \"safety_calls_recorded_by_users_id_fk\" FOREIGN KEY (\"recorded_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "CREATE INDEX \"safety_calls_report_idx\" ON \"safety_calls\" USING btree (\"report_id\");"
+    ]
   }
 ];
