@@ -7,9 +7,9 @@ import { Container, Notice, PageHero, PageLoading } from "@/components/ui/page";
 import { useWorkShell } from "@/components/work-shell";
 import { getApi } from "@/data/api";
 import { useAudience } from "@/data/audience";
+import { useSession } from "@/data/session";
 import { useQuery, type QueryState } from "@/data/use-query";
-import type { ReviewRecord } from "@/features/agent/contracts";
-import { ReviewerCopilot } from "@/features/agent/reviewer-copilot";
+import type { ChecklistRequest, ReviewRecord } from "@/features/agent/contracts";
 import { escrowApi, formatCents, type RepairBudget } from "@/features/escrow/api";
 import { SchoolBudget } from "@/features/escrow/escrow-screen";
 import { Step, type StepState } from "@/features/escrow/step";
@@ -21,6 +21,7 @@ import {
 import { fileUrl, formatWhen } from "@/features/evidence/upload";
 import { repairsApi } from "@/features/repairs/api";
 import type { CheckView, Commitment, PaymentsView, Transfer } from "./api";
+import { BankChecklist, forgetDraft, readDraft } from "./checklist";
 import {
   CommitForm,
   NoteForm,
@@ -185,10 +186,22 @@ export function BankReview({
   issue: { reference: string; createdAt: string };
   onDone: (view: PaymentsView) => void;
 }) {
-  const [review, setReview] = useState<ReviewRecord | null>(null);
-  const { act, busy, error } = useAct(issueId, onDone);
-  const unfinished = review?.items.some((i) => i.result === "not_checked") ?? false;
-  const failed = review?.items.some((i) => i.result === "fail") ?? false;
+  const { session } = useSession();
+  // One draft per person, check and round: a new round starts a new checklist.
+  const draftKey = [
+    session?.user.id,
+    issueId,
+    deal.committedAt,
+    index,
+    deal.checks[index].claims,
+  ].join(":");
+  const [draft, setDraft] = useState(() => readDraft(draftKey));
+  const { act, busy, error } = useAct(issueId, (view) => {
+    forgetDraft(draftKey);
+    onDone(view);
+  });
+  const unfinished = draft?.rows.some((i) => i.result === "not_checked") ?? false;
+  const failed = draft?.rows.some((i) => i.result === "fail") ?? false;
   const lines = (budget?.lines ?? [])
     .filter((l) => index === 1 || l.kind === "material")
     .map((l, i) => ({
@@ -198,21 +211,48 @@ export function BankReview({
       unitPriceCents: l.unitPriceCents,
     }));
   const files = deal.evidence[index];
+  const request: ChecklistRequest = {
+    milestone:
+      index === 0
+        ? "The delivered materials match the job."
+        : "The work is finished and working.",
+    stage: index === 0 ? "materials" : "completion",
+    lines,
+    priceFlags: [],
+  };
+  function sign() {
+    if (!draft) return;
+    const review: ReviewRecord = {
+      version: 1,
+      caseRef: issue.reference,
+      stage: request.stage,
+      milestone: request.milestone,
+      items: draft.rows.map(({ id, text, lineId, origin, result, note }) => ({
+        id,
+        text,
+        lineId,
+        origin,
+        result,
+        note,
+      })),
+      photoWarnings: draft.warnings,
+      reviewedAt: new Date().toISOString(),
+    };
+    void act({ action: "sign", index, review, evidence: files });
+  }
   return (
     <div className="flex flex-col gap-4" data-testid="bank-review">
-      <ReviewerCopilot
+      <h3 className="text-lg font-semibold">
+        Check {index + 1}: {index === 0 ? "materials on site" : "work done"}
+      </h3>
+      <BankChecklist
+        draftKey={draftKey}
+        draft={draft}
+        onChange={setDraft}
+        request={request}
+        files={files}
         caseRef={issue.reference}
         caseOpenedAt={issue.createdAt}
-        request={{
-          milestone:
-            index === 0
-              ? "The delivered materials match the job."
-              : "The work is finished and working.",
-          stage: index === 0 ? "materials" : "completion",
-          lines,
-          priceFlags: [],
-        }}
-        onFinish={(finished) => setReview(finished.record)}
       />
       <p className="text-sm text-muted">
         Your signature covers the checklist and the {files.length}{" "}
@@ -231,13 +271,7 @@ export function BankReview({
           {error}
         </p>
       ) : null}
-      <Button
-        loading={busy}
-        disabled={!review || failed || unfinished}
-        onClick={() =>
-          review && void act({ action: "sign", index, review, evidence: files })
-        }
-      >
+      <Button loading={busy} disabled={!draft || failed || unfinished} onClick={sign}>
         Sign Check {index + 1}
       </Button>
     </div>

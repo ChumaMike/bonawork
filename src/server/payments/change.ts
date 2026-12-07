@@ -125,6 +125,8 @@ export async function record(
     requestId: entry.requestId ?? null,
   };
   await c.tx.insert(schema.bankPaymentEvents).values(event);
+  // "Waiting for X, N days" counts from here, so a reminder must not restart it.
+  if (!entry.kind.startsWith("reminded_")) await touch(c.tx, c.report.id, event.at);
   if (sealed && entry.text) {
     await c.tx
       .insert(schema.bankNotes)
@@ -168,7 +170,6 @@ export async function publicLine(c: Change, actor: Actor, text: string): Promise
     occurredAt: iso(c.now),
     note: text,
   });
-  await touch(c.tx, c.report.id, iso(c.now));
 }
 
 /**
