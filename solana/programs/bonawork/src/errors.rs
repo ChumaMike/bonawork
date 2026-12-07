@@ -61,4 +61,8 @@ pub enum BonaError {
     // New variants go at the end so existing error numbers never change.
     #[msg("The reviewer cannot be replaced while a tranche is verified or disputed")]
     ReviewerChangeBlocked,
+    #[msg("This is more than one repair may hold")]
+    EscrowTooLarge,
+    #[msg("This token has a feature that could move, block or shrink escrowed money")]
+    UnsafeMint,
 }

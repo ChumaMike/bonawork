@@ -48,6 +48,8 @@ export const BONA_ERRORS = [
     "ReviewerChangeBlocked",
     "The reviewer cannot be replaced while a check is verified or disputed.",
   ],
+  ["EscrowTooLarge", "This is more than one repair may hold."],
+  ["UnsafeMint", "This token has a feature that is not safe for escrow."],
 ] as const;
 
 export type BonaErrorName = (typeof BONA_ERRORS)[number][0];

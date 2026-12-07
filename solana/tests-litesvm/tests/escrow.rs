@@ -1292,3 +1292,130 @@ fn t32_sweep_twice_is_harmless() {
     w.settle(&c, 1, 20);
     assert_eq!(w.balance(ata(&w.contractor.pubkey(), &w.mint)), MATERIALS + COMPLETION);
 }
+
+// ---- changes for real money: two-step keys, limits and token rules ----
+
+const ADMIN_ROLE: u8 = 0;
+const DISPUTE_ROLE: u8 = 2;
+
+fn pending(role: u8) -> Address {
+    pda(&[b"authority", &[role]])
+}
+
+fn propose(w: &mut World, admin: &Keypair, role: u8, new_key: &Address) -> Result<(), String> {
+    let ix = Instruction {
+        program_id: program(),
+        accounts: vec![mws(admin.pubkey()), ro(w.config()), mw(pending(role)), ro(addr(SYSTEM_PROGRAM))],
+        data: data("propose_authority", &(role, new_key.to_bytes())),
+    };
+    send(&mut w.svm, &w.fee, &[ix], &[admin])
+}
+
+fn accept(w: &mut World, new_key: &Keypair, role: u8) -> Result<(), String> {
+    let ix = Instruction {
+        program_id: program(),
+        accounts: vec![
+            mws(new_key.pubkey()),
+            mw(w.config()),
+            mw(pending(role)),
+            ro(pda(&[b"reviewer", new_key.pubkey().as_ref()])),
+        ],
+        data: data("accept_authority", &role),
+    };
+    send(&mut w.svm, &w.fee, &[ix], &[new_key])
+}
+
+#[test]
+fn t33_a_platform_key_changes_only_when_both_sides_sign() {
+    let mut w = World::new();
+    let admin = w.admin.insecure_clone();
+    let stranger = w.stranger.insecure_clone();
+    let new_admin = Keypair::new();
+    sol(&mut w.svm, &stranger.pubkey());
+    expect_err(propose(&mut w, &stranger, ADMIN_ROLE, &stranger.pubkey()), "Unauthorized");
+    propose(&mut w, &admin, ADMIN_ROLE, &new_admin.pubkey()).unwrap();
+    // Nothing changed yet, and nobody else can accept.
+    w.set_reviewer(Address::new_from_array(h(77)), true).unwrap();
+    expect_err(accept(&mut w, &stranger, ADMIN_ROLE), "Unauthorized");
+    accept(&mut w, &new_admin, ADMIN_ROLE).unwrap();
+    // The old key has no power left; the new one does.
+    expect_err(w.set_reviewer(Address::new_from_array(h(78)), true), "Unauthorized");
+    sol(&mut w.svm, &new_admin.pubkey());
+    w.admin = new_admin;
+    w.set_reviewer(Address::new_from_array(h(78)), true).unwrap();
+}
+
+#[test]
+fn t34_platform_keys_stay_different_and_are_never_reviewers() {
+    let mut w = World::new();
+    let admin = w.admin.insecure_clone();
+    for key in [w.matcher.pubkey(), w.disputer.pubkey(), admin.pubkey(), Address::new_from_array([0; 32])] {
+        expect_err(propose(&mut w, &admin, DISPUTE_ROLE, &key), "InvalidRoleAssignment");
+    }
+    let reviewer = w.reviewer.insecure_clone();
+    propose(&mut w, &admin, DISPUTE_ROLE, &reviewer.pubkey()).unwrap();
+    expect_err(accept(&mut w, &reviewer, DISPUTE_ROLE), "InvalidRoleAssignment");
+}
+
+#[test]
+fn t35_a_proposal_can_be_cancelled_and_dies_with_its_admin() {
+    let mut w = World::new();
+    let admin = w.admin.insecure_clone();
+    let next = Keypair::new();
+    propose(&mut w, &admin, DISPUTE_ROLE, &next.pubkey()).unwrap();
+    let cancel = Instruction {
+        program_id: program(),
+        accounts: vec![mws(admin.pubkey()), ro(w.config()), mw(pending(DISPUTE_ROLE))],
+        data: data("cancel_authority", &DISPUTE_ROLE),
+    };
+    send(&mut w.svm, &w.fee, &[cancel], &[&admin]).unwrap();
+    expect_err(accept(&mut w, &next, DISPUTE_ROLE), "AccountNotInitialized");
+
+    propose(&mut w, &admin, DISPUTE_ROLE, &next.pubkey()).unwrap();
+    let new_admin = Keypair::new();
+    propose(&mut w, &admin, ADMIN_ROLE, &new_admin.pubkey()).unwrap();
+    accept(&mut w, &new_admin, ADMIN_ROLE).unwrap();
+    expect_err(accept(&mut w, &next, DISPUTE_ROLE), "Unauthorized");
+}
+
+#[test]
+fn t36_existing_escrows_keep_their_dispute_key() {
+    let mut w = World::new();
+    let admin = w.admin.insecure_clone();
+    let school = w.school.insecure_clone();
+    let old = w.disputer.insecure_clone();
+    let c = w.funded_case(1);
+    let new = Keypair::new();
+    propose(&mut w, &admin, DISPUTE_ROLE, &new.pubkey()).unwrap();
+    accept(&mut w, &new, DISPUTE_ROLE).unwrap();
+    w.claim(&c, 0, 0, 10).unwrap();
+    w.verify(&c, 0, 1, 10).unwrap();
+    w.dispute_as(&c, 0, &school, 1).unwrap();
+    expect_err(w.resolve_as(&c, 0, &new, true, 0), "Unauthorized");
+    w.resolve_as(&c, 0, &old, true, 0).unwrap();
+}
+
+#[test]
+fn t37_a_recheck_deadline_is_at_most_thirty_days_away() {
+    let mut w = World::new();
+    let school = w.school.insecure_clone();
+    let disputer = w.disputer.insecure_clone();
+    let c = w.funded_case(1);
+    w.claim(&c, 0, 0, 10).unwrap();
+    w.verify(&c, 0, 1, 10).unwrap();
+    w.dispute_as(&c, 0, &school, 1).unwrap();
+    let latest = w.now() + 30 * 86_400;
+    expect_err(w.resolve_as(&c, 0, &disputer, false, latest + 1), "InvalidDeadline");
+    w.resolve_as(&c, 0, &disputer, false, latest).unwrap();
+}
+
+#[test]
+fn t38_one_repair_holds_at_most_r100_000() {
+    let mut w = World::new();
+    let cap = 100_000 * 100; // cents: the test token has 2 decimals
+    let mut args = w.default_args(1);
+    args.amounts = [cap, 1];
+    expect_err(w.create(&args).map(|_| ()), "EscrowTooLarge");
+    args.amounts = [cap - 1, 1];
+    w.create(&args).unwrap();
+}

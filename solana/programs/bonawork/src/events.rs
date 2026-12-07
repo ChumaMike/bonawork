@@ -1,3 +1,4 @@
+use crate::state::AuthorityRole;
 use anchor_lang::prelude::*;
 
 #[event]
@@ -82,4 +83,17 @@ pub struct SurplusSwept {
     pub escrow: Pubkey,
     pub amount: u64,
     pub caller: Pubkey,
+}
+
+#[event]
+pub struct AuthorityProposed {
+    pub role: AuthorityRole,
+    pub new_key: Pubkey,
+}
+
+#[event]
+pub struct AuthorityChanged {
+    pub role: AuthorityRole,
+    pub old_key: Pubkey,
+    pub new_key: Pubkey,
 }

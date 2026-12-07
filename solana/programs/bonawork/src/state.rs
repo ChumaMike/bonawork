@@ -4,6 +4,7 @@ pub const CONFIG_SEED: &[u8] = b"config";
 pub const REVIEWER_SEED: &[u8] = b"reviewer";
 pub const ESCROW_SEED: &[u8] = b"escrow";
 pub const TRANCHE_SEED: &[u8] = b"tranche";
+pub const AUTHORITY_SEED: &[u8] = b"authority";
 
 /// Every escrow has exactly two tranches: 0 = materials delivered, 1 = repair completed.
 pub const TRANCHE_COUNT: u8 = 2;
@@ -24,6 +25,25 @@ pub struct Config {
     pub max_challenge_seconds: u32,
     /// Stops new escrows only. Existing escrows keep working.
     pub paused: bool,
+    pub bump: u8,
+}
+
+/// The platform keys that can be replaced, in two steps.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, InitSpace, Debug)]
+pub enum AuthorityRole {
+    Admin,
+    Match,
+    Dispute,
+}
+
+/// A new platform key the admin named and that has not signed yet. Its own account, so
+/// the layout of `Config` does not change.
+#[account]
+#[derive(InitSpace)]
+pub struct PendingAuthority {
+    pub role: AuthorityRole,
+    pub new_key: Pubkey,
+    pub proposed_by: Pubkey,
     pub bump: u8,
 }
 

@@ -13,14 +13,16 @@
 
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
-use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
+use anchor_spl::token_interface::{self, Mint, TokenAccount, TokenInterface, TransferChecked};
 
 pub mod errors;
 pub mod events;
+pub mod mint_rules;
 pub mod state;
 
 use errors::BonaError;
 use events::*;
+use mint_rules::require_safe_mint;
 use state::*;
 
 declare_id!("5LkegW1dBfTL1Xiw2n15Rt99ZVcG4uipCjDH9bMiyEGY");
@@ -37,6 +39,13 @@ pub const ADMIN: Pubkey = Pubkey::new_from_array([
     234, 74, 108, 99, 226, 156, 82, 10, 190, 245, 80, 123, 19, 46, 197, 249, 149, 71, 118, 174,
     190, 190, 123, 146, 66, 30, 234, 105, 20, 70, 210, 44,
 ]);
+
+/// The most one escrow may hold, in whole rand. It is in the code, not in the config,
+/// so a stolen admin key cannot raise it: only a program upgrade can.
+pub const MAX_ESCROW_RAND: u64 = 100_000;
+/// The furthest a dispute decision may move a verification deadline, so the dispute
+/// key cannot lock money away by naming a date years ahead.
+pub const MAX_RECHECK_SECONDS: i64 = 30 * 86_400;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct ConfigArgs {
@@ -82,6 +91,7 @@ pub mod bonawork {
             args.min_challenge_seconds > 0 && args.min_challenge_seconds <= args.max_challenge_seconds,
             BonaError::InvalidChallengeDuration
         );
+        require_safe_mint(&ctx.accounts.mint.to_account_info())?;
         let config = &mut ctx.accounts.config;
         config.admin = ctx.accounts.admin.key();
         config.mint = ctx.accounts.mint.key();
@@ -96,6 +106,53 @@ pub mod bonawork {
 
     pub fn set_paused(ctx: Context<AdminConfig>, paused: bool) -> Result<()> {
         ctx.accounts.config.paused = paused;
+        Ok(())
+    }
+
+    /// Step 1 of changing a platform key: the admin names the new one. Nothing changes
+    /// yet, and naming another key replaces the first. Escrows that already exist keep
+    /// the match and dispute keys they were created with.
+    pub fn propose_authority(
+        ctx: Context<ProposeAuthority>,
+        role: AuthorityRole,
+        new_key: Pubkey,
+    ) -> Result<()> {
+        check_new_authority(&ctx.accounts.config, &new_key)?;
+        let pending = &mut ctx.accounts.pending;
+        pending.role = role;
+        pending.new_key = new_key;
+        pending.proposed_by = ctx.accounts.admin.key();
+        pending.bump = ctx.bumps.pending;
+        emit!(AuthorityProposed { role, new_key });
+        Ok(())
+    }
+
+    /// Step 2: the new key signs, which proves somebody holds it. A mistyped address
+    /// can therefore never take over.
+    pub fn accept_authority(ctx: Context<AcceptAuthority>, role: AuthorityRole) -> Result<()> {
+        let new_key = ctx.accounts.new_key.key();
+        // The config may have changed since it was proposed.
+        check_new_authority(&ctx.accounts.config, &new_key)?;
+        // A proposal made by a replaced admin does not outlive that admin.
+        require_keys_eq!(
+            ctx.accounts.pending.proposed_by,
+            ctx.accounts.config.admin,
+            BonaError::Unauthorized
+        );
+        // A reviewer can never become a platform key.
+        require!(ctx.accounts.reviewer_record.data_is_empty(), BonaError::InvalidRoleAssignment);
+        let config = &mut ctx.accounts.config;
+        let old_key = match role {
+            AuthorityRole::Admin => std::mem::replace(&mut config.admin, new_key),
+            AuthorityRole::Match => std::mem::replace(&mut config.match_authority, new_key),
+            AuthorityRole::Dispute => std::mem::replace(&mut config.dispute_authority, new_key),
+        };
+        emit!(AuthorityChanged { role, old_key, new_key });
+        Ok(())
+    }
+
+    /// The admin withdraws a proposal that was not accepted yet.
+    pub fn cancel_authority(_ctx: Context<CancelAuthority>, _role: AuthorityRole) -> Result<()> {
         Ok(())
     }
 
@@ -155,6 +212,12 @@ pub mod bonawork {
         let total = args.amounts[0]
             .checked_add(args.amounts[1])
             .ok_or(BonaError::ArithmeticOverflow)?;
+        let cap = 10u64
+            .checked_pow(u32::from(ctx.accounts.mint.decimals))
+            .and_then(|unit| unit.checked_mul(MAX_ESCROW_RAND))
+            .ok_or(BonaError::ArithmeticOverflow)?;
+        require!(total <= cap, BonaError::EscrowTooLarge);
+        require_safe_mint(&ctx.accounts.mint.to_account_info())?;
 
         require!(args.funding_deadline > now, BonaError::InvalidDeadline);
         require!(
@@ -221,6 +284,9 @@ pub mod bonawork {
     /// Anyone may call this once the vault holds the agreed amount.
     pub fn activate_funding(ctx: Context<ActivateFunding>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
+        // Checked again: a mint with no supply can be closed and made again with other rules.
+        // Once the vault holds tokens the supply is not zero, so it stays as checked here.
+        require_safe_mint(&ctx.accounts.mint.to_account_info())?;
         let escrow = &mut ctx.accounts.escrow;
         require!(!escrow.funded, BonaError::AlreadyFunded);
         require!(!escrow.cancelled, BonaError::EscrowCancelled);
@@ -244,6 +310,7 @@ pub mod bonawork {
         if amount > 0 {
             pay_from_vault(
                 escrow,
+                ctx.accounts.token_program.key(),
                 ctx.accounts.vault.to_account_info(),
                 ctx.accounts.mint.to_account_info(),
                 ctx.accounts.funder_ata.to_account_info(),
@@ -390,6 +457,7 @@ pub mod bonawork {
                 let amount = ctx.accounts.tranche.amount;
                 pay_from_vault(
                     &ctx.accounts.escrow,
+                    ctx.accounts.token_program.key(),
                     ctx.accounts.vault.to_account_info(),
                     ctx.accounts.mint.to_account_info(),
                     ctx.accounts.funder_ata.to_account_info(),
@@ -400,7 +468,11 @@ pub mod bonawork {
                 emit!(TrancheRefunded { escrow: escrow_key, index, amount });
             }
             DisputeOutcome::RequireReverification => {
-                require!(new_verification_deadline > now, BonaError::InvalidDeadline);
+                let latest = now.checked_add(MAX_RECHECK_SECONDS).ok_or(BonaError::ArithmeticOverflow)?;
+                require!(
+                    new_verification_deadline > now && new_verification_deadline <= latest,
+                    BonaError::InvalidDeadline
+                );
                 let tranche = &mut ctx.accounts.tranche;
                 tranche.revision = tranche.revision.checked_add(1).ok_or(BonaError::ArithmeticOverflow)?;
                 tranche.state = TrancheState::Claimed;
@@ -445,6 +517,7 @@ pub mod bonawork {
 
         pay_from_vault(
             escrow,
+            ctx.accounts.token_program.key(),
             ctx.accounts.vault.to_account_info(),
             ctx.accounts.mint.to_account_info(),
             ctx.accounts.payee_ata.to_account_info(),
@@ -526,6 +599,7 @@ pub mod bonawork {
         }
         pay_from_vault(
             escrow,
+            ctx.accounts.token_program.key(),
             ctx.accounts.vault.to_account_info(),
             ctx.accounts.mint.to_account_info(),
             ctx.accounts.funder_ata.to_account_info(),
@@ -584,6 +658,7 @@ pub mod bonawork {
         let index = tranche.index;
         pay_from_vault(
             escrow,
+            ctx.accounts.token_program.key(),
             ctx.accounts.vault.to_account_info(),
             ctx.accounts.mint.to_account_info(),
             ctx.accounts.funder_ata.to_account_info(),
@@ -595,6 +670,18 @@ pub mod bonawork {
         emit!(TrancheRefunded { escrow: escrow_key, index, amount });
         Ok(())
     }
+}
+
+/// The admin, match and dispute keys must stay three different, real keys.
+fn check_new_authority(config: &Config, new_key: &Pubkey) -> Result<()> {
+    require!(
+        *new_key != Pubkey::default()
+            && *new_key != config.admin
+            && *new_key != config.match_authority
+            && *new_key != config.dispute_authority,
+        BonaError::InvalidRoleAssignment
+    );
+    Ok(())
 }
 
 fn set_up_tranche(
@@ -644,6 +731,7 @@ fn record_refund(escrow: &mut Account<Escrow>, tranche: &mut Account<Tranche>, n
 /// Moves tokens out of the vault, signed by the escrow account itself.
 fn pay_from_vault<'info>(
     escrow: &Account<'info, Escrow>,
+    token_program: Pubkey,
     vault: AccountInfo<'info>,
     mint: AccountInfo<'info>,
     to: AccountInfo<'info>,
@@ -653,9 +741,9 @@ fn pay_from_vault<'info>(
     let bump = [escrow.bump];
     let seeds: &[&[u8]] = &[ESCROW_SEED, escrow.funder.as_ref(), escrow.case_hash.as_ref(), &bump];
     let signer_seeds = &[seeds];
-    token::transfer_checked(
+    token_interface::transfer_checked(
         CpiContext::new_with_signer(
-            token::ID,
+            token_program,
             TransferChecked { from: vault, mint, to, authority: escrow.to_account_info() },
             signer_seeds,
         ),
@@ -672,7 +760,7 @@ pub struct InitializeConfig<'info> {
     pub admin: Signer<'info>,
     #[account(init, payer = admin, space = 8 + Config::INIT_SPACE, seeds = [CONFIG_SEED], bump)]
     pub config: Box<Account<'info, Config>>,
-    pub mint: Box<Account<'info, Mint>>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
     pub system_program: Program<'info, System>,
 }
 
@@ -681,6 +769,56 @@ pub struct AdminConfig<'info> {
     pub admin: Signer<'info>,
     #[account(mut, seeds = [CONFIG_SEED], bump = config.bump, has_one = admin @ BonaError::Unauthorized)]
     pub config: Box<Account<'info, Config>>,
+}
+
+#[derive(Accounts)]
+#[instruction(role: AuthorityRole)]
+pub struct ProposeAuthority<'info> {
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = admin @ BonaError::Unauthorized)]
+    pub config: Box<Account<'info, Config>>,
+    #[account(
+        init_if_needed,
+        payer = admin,
+        space = 8 + PendingAuthority::INIT_SPACE,
+        seeds = [AUTHORITY_SEED, &[role as u8]],
+        bump
+    )]
+    pub pending: Box<Account<'info, PendingAuthority>>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(role: AuthorityRole)]
+pub struct AcceptAuthority<'info> {
+    /// The proposed key. The proposal's rent comes back to it.
+    #[account(mut)]
+    pub new_key: Signer<'info>,
+    #[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]
+    pub config: Box<Account<'info, Config>>,
+    #[account(
+        mut,
+        close = new_key,
+        has_one = new_key @ BonaError::Unauthorized,
+        seeds = [AUTHORITY_SEED, &[role as u8]],
+        bump = pending.bump
+    )]
+    pub pending: Box<Account<'info, PendingAuthority>>,
+    /// CHECK: must be empty, which shows the new key was never a reviewer.
+    #[account(seeds = [REVIEWER_SEED, new_key.key().as_ref()], bump)]
+    pub reviewer_record: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+#[instruction(role: AuthorityRole)]
+pub struct CancelAuthority<'info> {
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = admin @ BonaError::Unauthorized)]
+    pub config: Box<Account<'info, Config>>,
+    #[account(mut, close = admin, seeds = [AUTHORITY_SEED, &[role as u8]], bump = pending.bump)]
+    pub pending: Box<Account<'info, PendingAuthority>>,
 }
 
 #[derive(Accounts)]
@@ -749,9 +887,9 @@ pub struct CreateEscrow<'info> {
         associated_token::authority = escrow,
         associated_token::token_program = token_program
     )]
-    pub vault: Box<Account<'info, TokenAccount>>,
-    pub mint: Box<Account<'info, Mint>>,
-    pub token_program: Program<'info, Token>,
+    pub vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
+    pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
 }
@@ -769,10 +907,10 @@ pub struct ActivateFunding<'info> {
         associated_token::authority = escrow,
         associated_token::token_program = token_program
     )]
-    pub vault: Box<Account<'info, TokenAccount>>,
+    pub vault: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(address = escrow.mint @ BonaError::InvalidMint)]
-    pub mint: Box<Account<'info, Mint>>,
-    pub token_program: Program<'info, Token>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
+    pub token_program: Interface<'info, TokenInterface>,
 }
 
 #[derive(Accounts)]
@@ -791,9 +929,9 @@ pub struct CancelUnfunded<'info> {
         associated_token::authority = escrow,
         associated_token::token_program = token_program
     )]
-    pub vault: Box<Account<'info, TokenAccount>>,
+    pub vault: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(address = escrow.mint @ BonaError::InvalidMint)]
-    pub mint: Box<Account<'info, Mint>>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
     /// CHECK: only used as the owner of the refund token account; bound to the escrow.
     #[account(address = escrow.funder @ BonaError::Unauthorized)]
     pub funder: UncheckedAccount<'info>,
@@ -804,8 +942,8 @@ pub struct CancelUnfunded<'info> {
         associated_token::authority = funder,
         associated_token::token_program = token_program
     )]
-    pub funder_ata: Box<Account<'info, TokenAccount>>,
-    pub token_program: Program<'info, Token>,
+    pub funder_ata: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
 }
@@ -892,9 +1030,9 @@ pub struct ResolveDispute<'info> {
         associated_token::authority = escrow,
         associated_token::token_program = token_program
     )]
-    pub vault: Box<Account<'info, TokenAccount>>,
+    pub vault: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(address = escrow.mint @ BonaError::InvalidMint)]
-    pub mint: Box<Account<'info, Mint>>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
     /// CHECK: owner of the refund token account; bound to the escrow.
     #[account(address = escrow.funder @ BonaError::Unauthorized)]
     pub funder: UncheckedAccount<'info>,
@@ -905,8 +1043,8 @@ pub struct ResolveDispute<'info> {
         associated_token::authority = funder,
         associated_token::token_program = token_program
     )]
-    pub funder_ata: Box<Account<'info, TokenAccount>>,
-    pub token_program: Program<'info, Token>,
+    pub funder_ata: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
 }
@@ -935,9 +1073,9 @@ pub struct ReleaseTranche<'info> {
         associated_token::authority = escrow,
         associated_token::token_program = token_program
     )]
-    pub vault: Box<Account<'info, TokenAccount>>,
+    pub vault: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(address = escrow.mint @ BonaError::InvalidMint)]
-    pub mint: Box<Account<'info, Mint>>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
     /// CHECK: owner of the payout token account; must be this tranche's payee fixed in the
     /// escrow at creation, so no caller can redirect it.
     #[account(address = escrow.payee_for(tranche.index) @ BonaError::Unauthorized)]
@@ -949,8 +1087,8 @@ pub struct ReleaseTranche<'info> {
         associated_token::authority = payee,
         associated_token::token_program = token_program
     )]
-    pub payee_ata: Box<Account<'info, TokenAccount>>,
-    pub token_program: Program<'info, Token>,
+    pub payee_ata: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
 }
@@ -1003,9 +1141,9 @@ pub struct SweepSurplus<'info> {
         associated_token::authority = escrow,
         associated_token::token_program = token_program
     )]
-    pub vault: Box<Account<'info, TokenAccount>>,
+    pub vault: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(address = escrow.mint @ BonaError::InvalidMint)]
-    pub mint: Box<Account<'info, Mint>>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
     /// CHECK: owner of the refund token account; bound to the escrow.
     #[account(address = escrow.funder @ BonaError::Unauthorized)]
     pub funder: UncheckedAccount<'info>,
@@ -1016,8 +1154,8 @@ pub struct SweepSurplus<'info> {
         associated_token::authority = funder,
         associated_token::token_program = token_program
     )]
-    pub funder_ata: Box<Account<'info, TokenAccount>>,
-    pub token_program: Program<'info, Token>,
+    pub funder_ata: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
 }
@@ -1047,9 +1185,9 @@ pub struct RefundExpired<'info> {
         associated_token::authority = escrow,
         associated_token::token_program = token_program
     )]
-    pub vault: Box<Account<'info, TokenAccount>>,
+    pub vault: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(address = escrow.mint @ BonaError::InvalidMint)]
-    pub mint: Box<Account<'info, Mint>>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
     /// CHECK: owner of the refund token account; bound to the escrow.
     #[account(address = escrow.funder @ BonaError::Unauthorized)]
     pub funder: UncheckedAccount<'info>,
@@ -1060,8 +1198,8 @@ pub struct RefundExpired<'info> {
         associated_token::authority = funder,
         associated_token::token_program = token_program
     )]
-    pub funder_ata: Box<Account<'info, TokenAccount>>,
-    pub token_program: Program<'info, Token>,
+    pub funder_ata: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
 }
