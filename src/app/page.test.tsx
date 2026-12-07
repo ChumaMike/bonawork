@@ -156,7 +156,7 @@ describe("home page", () => {
     fireEvent.click(money);
     expect(money).toHaveAttribute("aria-expanded", "true");
     expect(faq.getByRole("region", { name: "Does any money move?" })).toHaveTextContent(
-      "No real money moves yet.",
+      "BonaWork never holds that money.",
     );
 
     fireEvent.click(questions[0]);

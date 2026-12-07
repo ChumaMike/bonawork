@@ -351,7 +351,7 @@ export const landingPage = {
       },
       {
         q: "Does any money move?",
-        a: "Test rand only. The escrow on Solana devnet holds test rand and releases it to the supplier and the contractor after each check. No real money moves yet.",
+        a: "In the walk-through it is test rand: an escrow on Solana devnet holds it and releases it after each check. At a real school the funder pays the contractor straight from their bank after each check. BonaWork never holds that money.",
       },
       {
         q: "Who is the independent reviewer?",
@@ -410,6 +410,6 @@ export const landingPage = {
       },
     ],
     newTab: "opens in a new tab",
-    testnet: "Test network only. No real money moves.",
+    testnet: "BonaWork does not hold or move real money.",
   },
 };

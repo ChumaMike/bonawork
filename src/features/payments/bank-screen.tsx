@@ -1,9 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Container, Notice, PageHero, PageLoading } from "@/components/ui/page";
+import {
+  Container,
+  Notice,
+  PageError,
+  PageHero,
+  PageLoading,
+} from "@/components/ui/page";
 import { useWorkShell } from "@/components/work-shell";
 import { getApi } from "@/data/api";
 import { useAudience } from "@/data/audience";
@@ -541,16 +547,24 @@ export function BankRepairScreen({
   const role = audience.status === "ready" ? audience.role : null;
   const shell = useWorkShell();
   const issue = useQuery(`issue:${issueId}`, () => getApi().getIssue(issueId));
-  const budget = useQuery(`budget:${issueId}`, () =>
-    escrowApi.budget(issueId).catch(() => null),
-  );
+  const budget = useQuery(`budget:${issueId}`, () => escrowApi.budget(issueId));
   const evidence = useCaseEvidence(issueId);
-  if (!payments.data || budget.data === undefined) return <PageLoading />;
+  const steps = useRef<HTMLOListElement>(null);
+  const [saved, setSaved] = useState("");
+  if (budget.error) return <PageError onRetry={budget.reload} />;
+  // The payment reference and the checklist both come from the report.
+  if (issue.error) return <PageError onRetry={issue.reload} />;
+  if (!payments.data || budget.data === undefined || !issue.data) return <PageLoading />;
 
   const { offer, commitment: deal, history } = payments.data;
   const b = budget.data;
   const title = issue.data?.title ?? "Repair";
-  const done = payments.setData;
+  const done = (view: PaymentsView) => {
+    payments.setData(view);
+    // The form that was sent is gone: say so, and start again at the steps.
+    setSaved("Saved. The steps show who acts next.");
+    steps.current?.focus();
+  };
   const reload = () => {
     payments.reload();
     issue.reload();
@@ -558,7 +572,16 @@ export function BankRepairScreen({
 
   const body = (
     <div className="flex flex-col gap-8">
-      <ol className="flex flex-col" data-testid="bank-steps">
+      <p role="status" className="sr-only">
+        {saved}
+      </p>
+      <ol
+        ref={steps}
+        tabIndex={-1}
+        aria-label="The steps of this repair"
+        className="flex flex-col outline-none"
+        data-testid="bank-steps"
+      >
         <Step
           testId="step-job"
           title="Job and prices"
@@ -608,17 +631,29 @@ export function BankRepairScreen({
         <Step
           testId="step-commitment"
           title="The funder's commitment"
-          state={deal ? (deal.started ? "done" : "now") : b ? "now" : "later"}
+          state={
+            deal
+              ? deal.started
+                ? "done"
+                : "now"
+              : payments.data.committed
+                ? "done"
+                : b
+                  ? "now"
+                  : "later"
+          }
           summary={
             deal
               ? deal.started
                 ? `The funder committed to pay ${formatCents(deal.totalCents)}. The contractor has started.`
                 : `The funder committed to pay ${formatCents(deal.totalCents)}. The contractor reads the terms next.`
-              : offer
-                ? "Waiting for a funder to commit."
-                : b
-                  ? "Waiting for the school to name a contractor and a funder to commit."
-                  : "Comes after the job and prices."
+              : payments.data.committed
+                ? "A funder has committed to pay. Only the people on this repair see the details."
+                : offer
+                  ? "Waiting for a funder to commit."
+                  : b
+                    ? "Waiting for the school to name a contractor and a funder to commit."
+                    : "Comes after the job and prices."
           }
         >
           {offer ? (

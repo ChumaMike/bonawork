@@ -10,6 +10,7 @@
  *
  * No Solana step is needed: the refusals happen before any transaction.
  */
+import { randomUUID } from "node:crypto";
 import {
   expect,
   request as playwrightRequest,
@@ -17,7 +18,7 @@ import {
   type APIRequestContext,
 } from "@playwright/test";
 
-import { SECRET, data, makeTeam, openRepair, status } from "./people";
+import { BANK, SECRET, data, makeTeam, openRepair, status } from "./people";
 
 const PASSWORD = `pilot-${Math.random().toString(36).slice(2)}-${Date.now()}`;
 
@@ -206,13 +207,24 @@ test("organisations, approval and signing out everywhere", async ({
     "notifications",
   );
   expect(notes.items.some((n) => n.kind === "account_approved")).toBe(true);
-  // Approved, the funder gets past the approval check. The seat is still open,
-  // so only the missing Solana step would follow; a wrong amount shows it got that far.
+  // Approved, the funder gets past the approval check. A wrong offer (bank) or
+  // amount (escrow) shows it got that far.
   expect(
     await status(
-      await colleague.post(at("/escrow/fund"), { data: { materials: 0, completion: 0 } }),
+      BANK
+        ? await colleague.post(at("/payments"), {
+            data: {
+              action: "commit",
+              offerHash: "0".repeat(64),
+              understood: true,
+              requestId: randomUUID(),
+            },
+          })
+        : await colleague.post(at("/escrow/fund"), {
+            data: { materials: 0, completion: 0 },
+          }),
     ),
-  ).toBe(422);
+  ).toBe(BANK ? 409 : 422);
 
   // ---- 5. Signing out everywhere --------------------------------------------
   const phone = await context();

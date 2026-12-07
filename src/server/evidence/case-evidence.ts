@@ -19,8 +19,6 @@
  */
 import { asc, eq } from "drizzle-orm";
 
-import { can } from "@/shared";
-
 import {
   EVIDENCE_DOCUMENTS,
   type CasePartyRole,
@@ -37,6 +35,7 @@ import {
   findReport,
   nowIso,
   requireReport,
+  requireSampleRoom,
   requireSameWorld,
   touch,
   type Actor,
@@ -112,7 +111,21 @@ export type Standing = {
   seat: CasePartyRole | null;
   /** A district official or operator: reads, never adds. */
   oversight: boolean;
+  /**
+   * A safety concern on work under way: its people reach the files of the two
+   * checks, so a payment can still be proved, and nothing about the problem.
+   */
+  checksOnly?: boolean;
 };
+
+/** Whether someone with this standing may open this file. */
+export const mayOpen = (
+  standing: Standing,
+  evidence: Pick<EvidenceRow, "document" | "purpose" | "milestone">,
+): boolean =>
+  // The reviewer has no business with bank documents.
+  !(standing.seat === "reviewer" && documentOf(evidence) === "payment_document") &&
+  !(standing.checksOnly && (evidence.milestone ?? null) === null);
 
 export async function standingOf(
   db: Db,
@@ -125,11 +138,9 @@ export async function standingOf(
     if (row && actorUserId(actor) === row.userId) seat = role;
   }
   return {
-    // The school's own staff who may read evidence (not every attached role).
-    school:
-      Boolean(actor.institutionId) &&
-      actor.institutionId === report.institutionId &&
-      can(actor.role, "evidence:read"),
+    // Being attached to a school is not enough: a reviewer can be, so that they
+    // are never given its repairs.
+    school: isSchoolOf(actor, report),
     seat,
     oversight:
       actor.role === "district_official" &&
@@ -147,6 +158,8 @@ export async function requireEvidenceReader(
   db: Db,
   report: ReportRow,
   actor: Actor,
+  /** `checks`: the caller shows only what `mayOpen` allows. */
+  input: { checks?: boolean } = {},
 ): Promise<Standing> {
   await requireSameWorld(db, report, actor);
   // A safeguarding report's photos follow the same rule as its words.
@@ -154,6 +167,10 @@ export async function requireEvidenceReader(
   if (isSafetyConcern(moderation.get(report.id))) {
     const readers = await originalReaders(db, [report], moderation);
     if (!readers.get(report.id)?.has(actor.id)) {
+      const { seat } = await standingOf(db, report, actor);
+      if (seat && !actor.test && input.checks) {
+        return { seat, school: false, oversight: false, checksOnly: true };
+      }
       throw new HttpError("forbidden", "The files of this report are closed.");
     }
   }
@@ -280,6 +297,7 @@ export async function addCaseEvidence(
         throw new HttpError("invalid_input", "A correction is one file.");
       }
     }
+    await requireSampleRoom(tx, report, existing.length);
     const digests = new Set(existing.map((row) => row.digest));
     let version = existing.reduce((max, row) => Math.max(max, row.version), 0);
     const rows: EvidenceRow[] = [];
@@ -364,7 +382,9 @@ export async function listCaseEvidence(
   input: { reportIdOrReference: string; actor: Actor },
 ): Promise<CaseEvidence> {
   const report = await requireReport(db, input.reportIdOrReference);
-  const standing = await requireEvidenceReader(db, report, input.actor);
+  const standing = await requireEvidenceReader(db, report, input.actor, {
+    checks: true,
+  });
   const rows = await db
     .select({
       evidence: schema.evidenceCommitments,
@@ -385,11 +405,7 @@ export async function listCaseEvidence(
   }
   const viewer = actorUserId(input.actor);
   const items = rows
-    // The reviewer has no business with bank documents.
-    .filter(
-      ({ evidence }) =>
-        !(standing.seat === "reviewer" && documentOf(evidence) === "payment_document"),
-    )
+    .filter(({ evidence }) => mayOpen(standing, evidence))
     .map(({ evidence, label, removedAt }) => ({
       id: evidence.id,
       version: evidence.version,

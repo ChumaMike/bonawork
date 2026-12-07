@@ -44,6 +44,29 @@ export const GUEST_REPORTER: Actor = {
 /** The account to attribute a write to; `null` for a signed-out visitor. */
 export const actorUserId = (actor: Actor): string | null => actor.id || null;
 
+/** Waits for any other change to this report that takes the same lock. */
+export async function lockReport(tx: Db, reportId: string): Promise<void> {
+  await tx
+    .select({ id: schema.reports.id })
+    .from(schema.reports)
+    .where(eq(schema.reports.id, reportId))
+    .for("update");
+}
+
+/** How many files one walk-through repair can hold: its accounts are open to anyone. */
+const MAX_SAMPLE_FILES = 40;
+
+export async function requireSampleRoom(
+  db: Db,
+  report: ReportRow,
+  held: number,
+): Promise<void> {
+  if (held < MAX_SAMPLE_FILES) return;
+  if (await isSampleInstitution(db, report.institutionId)) {
+    throw new HttpError("conflict", "This walk-through repair has enough files.");
+  }
+}
+
 /** The walk-through's test accounts all have addresses ending `.demo`. */
 export const isTestEmail = (email: string | undefined | null): boolean =>
   email?.endsWith(".demo") ?? false;

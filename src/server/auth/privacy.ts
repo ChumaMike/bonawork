@@ -9,7 +9,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 
 import { POLICY_VERSION } from "@/app/privacy/policy";
 
@@ -378,6 +378,31 @@ export async function eraseForRequest(
         `This person is still on repair ${busy.reference}. Finish it or replace them first.`,
       );
     }
+    // The report is already verified when the last bank payment falls due.
+    const deals = await tx
+      .select()
+      .from(schema.bankCommitments)
+      .where(
+        and(
+          eq(schema.bankCommitments.reopened, false),
+          or(
+            eq(schema.bankCommitments.funderId, userId),
+            eq(schema.bankCommitments.contractorId, userId),
+          ),
+        ),
+      );
+    if (
+      deals.some((deal) =>
+        deal.checks.some(
+          (c) => c.payment !== "contractor_confirmed" && c.work !== "ended",
+        ),
+      )
+    ) {
+      throw new HttpError(
+        "conflict",
+        "A bank payment this person is part of is not finished. Finish or stop that repair first.",
+      );
+    }
     await tx
       .update(schema.users)
       .set({
@@ -392,6 +417,19 @@ export async function eraseForRequest(
         sessionVersion: sql`${schema.users.sessionVersion} + 1`,
       })
       .where(eq(schema.users.id, userId));
+    // An unused invite must not outlive the address it was locked to.
+    await tx
+      .update(schema.accountLinks)
+      .set({ revokedAt: isoAt(input.now) })
+      .where(
+        and(
+          isNull(schema.accountLinks.usedAt),
+          or(
+            eq(schema.accountLinks.createdBy, userId),
+            eq(schema.accountLinks.email, user.email),
+          ),
+        ),
+      );
     await tx
       .update(schema.accountLinks)
       .set({ email: null, note: null })

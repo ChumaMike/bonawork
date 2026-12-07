@@ -167,18 +167,22 @@ export async function originalReaders(
     const readers = out.get(report.id)!;
     if (report.reporterId) readers.add(report.reporterId);
     const decision = moderation.get(report.id) ?? null;
-    const hidden = isSafetyConcern(decision) && decision!.hiddenFromSchool;
+    const safety = isSafetyConcern(decision);
+    const hidden = safety && decision!.hiddenFromSchool;
     for (const person of people) {
       const own = person.institutionId === report.institutionId;
       const oversight =
         person.operator ||
-        (person.role === "district_official" && (!person.institutionId || own));
+        // A safety concern is for the operators, not every district official.
+        (!safety &&
+          person.role === "district_official" &&
+          (!person.institutionId || own));
       const school = person.role === "school_admin" && own;
       if (oversight || (school && !hidden)) readers.add(person.id);
       // A school account that opened the report itself still follows the rule above.
       else if (school) readers.delete(person.id);
     }
-    if (isSafetyConcern(decision)) continue;
+    if (safety) continue;
     for (const seat of seats) if (seat.reportId === report.id) readers.add(seat.userId);
   }
   return out;

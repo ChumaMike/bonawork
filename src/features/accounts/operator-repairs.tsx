@@ -208,7 +208,7 @@ function RepairRow({
           and decide.
         </p>
       ) : (
-        <p className="text-sm">{stageText(repair, "funder")}</p>
+        <p className="text-sm">{stageText(repair, "operator")}</p>
       )}
       {waiting ? <p className="text-sm font-semibold">{waiting}</p> : null}
       <p className="text-sm text-muted">

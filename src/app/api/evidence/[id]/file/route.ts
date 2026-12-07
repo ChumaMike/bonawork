@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { requireSession } from "@/server/auth/session";
 import { schema } from "@/server/db";
-import { documentOf, requireEvidenceReader } from "@/server/evidence/case-evidence";
+import { mayOpen, requireEvidenceReader } from "@/server/evidence/case-evidence";
 import { findRemoval } from "@/server/evidence/removal";
 import { HttpError, route } from "@/server/http";
 import { isUuid } from "@/server/reports/common";
@@ -29,9 +29,11 @@ export const GET = route<{ id: string }>(async (request, { id }) => {
     .from(schema.reports)
     .where(eq(schema.reports.id, evidence.reportId))
     .limit(1);
-  const standing = await requireEvidenceReader(scope.ctx.db, report, session.actor);
-  if (standing.seat === "reviewer" && documentOf(evidence) === "payment_document") {
-    throw new HttpError("forbidden", "Payment documents are not part of a review.");
+  const standing = await requireEvidenceReader(scope.ctx.db, report, session.actor, {
+    checks: true,
+  });
+  if (!mayOpen(standing, evidence)) {
+    throw new HttpError("forbidden", "This file is not part of your work.");
   }
   if (await findRemoval(scope.ctx.db, evidence.id)) {
     throw new HttpError("not_found", "BonaWork removed this file. Its record is kept.");

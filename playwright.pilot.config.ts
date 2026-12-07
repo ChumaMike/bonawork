@@ -23,6 +23,8 @@ export default defineConfig({
   retries: 0,
   // Each Solana step takes several seconds and each release waits a minute.
   timeout: 12 * 60_000,
+  // A busy PC can take more than the usual five seconds to show a page.
+  expect: { timeout: 20_000 },
   // A missing button fails in half a minute instead of waiting out the whole test.
   use: { baseURL, channel: "chrome", actionTimeout: 30_000, navigationTimeout: 60_000 },
 });

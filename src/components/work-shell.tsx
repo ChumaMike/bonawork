@@ -71,8 +71,8 @@ function useOperatorCounts(on: boolean): OperatorCounts {
         });
       fetch("/api/reports/moderation", { credentials: "same-origin" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((body: { data?: { waiting?: number } } | null) => {
-          const reports = body?.data?.waiting;
+        .then((body: { data?: { waiting: number; safetyOpen: number } } | null) => {
+          const reports = body?.data && body.data.waiting + body.data.safetyOpen;
           if (live && reports !== undefined) setCounts((now) => ({ ...now, reports }));
         })
         .catch(() => {

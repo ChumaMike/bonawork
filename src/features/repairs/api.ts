@@ -126,7 +126,7 @@ const CHECK_NAME = {
 } as const;
 
 /** Where the repair stands, said to the person looking at it. */
-export function stageText(repair: MyRepair, kind: BenchKind): string {
+export function stageText(repair: MyRepair, kind: BenchKind | "operator"): string {
   const check = repair.check ? CHECK_NAME[repair.check] : "";
   const total = repair.totalCents === null ? "the money" : rand(repair.totalCents);
   const money = repair.bank ? "The funder has committed." : "The money is locked.";

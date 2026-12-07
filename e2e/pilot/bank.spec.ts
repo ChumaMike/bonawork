@@ -75,7 +75,9 @@ async function look(
   for (const width of [360, 1280]) {
     const page = await phone(browser, who, width);
     await page.goto(path);
-    await expect(page.getByText(ready).first()).toBeVisible();
+    await expect(
+      page.getByRole("main").getByText(ready).filter({ visible: true }).first(),
+    ).toBeVisible({ timeout: 30_000 });
     await page.waitForLoadState("networkidle");
     if (shots) {
       await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });

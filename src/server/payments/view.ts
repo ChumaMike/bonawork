@@ -9,11 +9,7 @@ import type {
   ReportRow,
 } from "../../../database/schema";
 import { schema, type Db } from "../db";
-import {
-  requireEvidenceReader,
-  standingOf,
-  type Standing,
-} from "../evidence/case-evidence";
+import { requireEvidenceReader, type Standing } from "../evidence/case-evidence";
 import { HttpError } from "../http";
 import { requireReport } from "../reports/common";
 import { findCommitment, transfersOf, type PaymentActor } from "./change";
@@ -140,6 +136,8 @@ export type TransferView = {
 
 export type PaymentsView = {
   mode: PaymentMode;
+  /** For everyone: a funder has committed by bank. Says nothing about who or how much. */
+  committed: boolean;
   /** For a funder, while nobody has committed and the repair is ready. */
   offer: Offer | null;
   /** For the repair's own people. Null for everyone else. */
@@ -182,14 +180,12 @@ const PRIVATE_KINDS = new Set(["sent", "cannot_pay", "received", "not_received"]
 async function standingFor(db: Db, report: ReportRow, actor: PaymentActor | null) {
   if (!actor) return null;
   try {
-    return await requireEvidenceReader(db, report, actor);
+    // A safety concern closes the report's words and problem photos, not the
+    // money owed on work already under way. Nothing here shows either.
+    return await requireEvidenceReader(db, report, actor, { checks: true });
   } catch (error) {
     if (!(error instanceof HttpError) || error.code !== "forbidden") throw error;
-    // A safety concern closes the report's files and words, not the money owed
-    // on work already under way. Nothing here shows either.
-    if (actor.test) return null;
-    const { seat } = await standingOf(db, report, actor);
-    return seat ? { seat, school: false, oversight: false } : null;
+    return null;
   }
 }
 
@@ -242,9 +238,15 @@ export async function loadPayments(
   const { actor } = input;
   const report = await requireReport(db, input.reportIdOrReference);
   const mode = await paymentMode(db, report);
-  const empty: PaymentsView = { mode, offer: null, commitment: null, history: null };
+  const row = mode === "bank" ? await findCommitment(db, report.id) : null;
+  const empty: PaymentsView = {
+    mode,
+    committed: row !== null && !row.endedAt,
+    offer: null,
+    commitment: null,
+    history: null,
+  };
   if (mode !== "bank" || !actor) return empty;
-  const row = await findCommitment(db, report.id);
   const standing = await standingFor(db, report, actor);
   const offer = !row && actor.role === "buyer" && !actor.test;
   const view: PaymentsView = {

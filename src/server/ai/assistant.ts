@@ -163,7 +163,10 @@ async function schoolIssues(db: Db, g: Grounding, limit = 8): Promise<IssueSumma
     db,
     rows.filter((row) => !shown.has(row.id)),
   );
-  return bundles.map((b) => toSummary(b, null));
+  // A declined report is on no public list, so it is not listed here either.
+  return bundles
+    .filter((b) => b.moderation?.state !== "declined")
+    .map((b) => toSummary(b, null));
 }
 
 /** Collect everything the answer may be based on. */

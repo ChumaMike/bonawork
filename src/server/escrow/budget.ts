@@ -12,7 +12,12 @@ import { computeBudget, SCOUT_MAX_PARTS } from "@/features/agent/contracts";
 import type { RepairBudgetLine, RepairBudgetRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
-import { isSampleInstitution, requireReport, type Actor } from "../reports/common";
+import {
+  isSampleInstitution,
+  lockReport,
+  requireReport,
+  type Actor,
+} from "../reports/common";
 import { checkTerms } from "./cases";
 import { requireNoFunding } from "./parties";
 import { DEFAULT_CHECK_DAYS, checkDaysProblem, readPilotTimings } from "./timings";
@@ -93,8 +98,6 @@ export async function confirmRepairBudget(
       "Only this school's staff can confirm its repair budget.",
     );
   }
-  // Once money is locked or promised the funder agreed to these prices.
-  await requireNoFunding(db, report.id);
   const days = {
     check1Days: input.check1Days ?? DEFAULT_CHECK_DAYS.check1Days,
     check2Days: input.check2Days ?? DEFAULT_CHECK_DAYS.check2Days,
@@ -116,9 +119,15 @@ export async function confirmRepairBudget(
     confirmedAt: new Date().toISOString(),
     ...days,
   };
-  await db
-    .insert(schema.repairBudgets)
-    .values(row)
-    .onConflictDoUpdate({ target: schema.repairBudgets.reportId, set: row });
+  await db.transaction(async (tx) => {
+    // Once money is locked or promised the funder agreed to these prices. A
+    // commitment takes the same lock, so it and this never cross.
+    await lockReport(tx, report.id);
+    await requireNoFunding(tx, report.id);
+    await tx
+      .insert(schema.repairBudgets)
+      .values(row)
+      .onConflictDoUpdate({ target: schema.repairBudgets.reportId, set: row });
+  });
   return view(row, await isSampleInstitution(db, report.institutionId));
 }

@@ -1,3 +1,5 @@
+import { ButtonLink } from "@/components/ui/button";
+
 /** What does not belong in a report, and who to phone instead. Numbers checked 7 December 2026. */
 const LINES = [
   { name: "Childline (free, 24 hours)", number: "116" },
@@ -9,14 +11,18 @@ export function SafetyNumbers() {
   return (
     <ul className="flex flex-col">
       {LINES.map((line) => (
-        <li key={line.number} className="flex flex-wrap items-center gap-x-2 text-sm">
+        <li
+          key={line.number}
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5 text-sm"
+        >
           {line.name}
-          <a
+          <ButtonLink
             href={`tel:${line.number.replaceAll(" ", "")}`}
-            className="inline-flex min-h-11 items-center text-base font-semibold text-brand-strong underline"
+            variant="secondary"
+            aria-label={`Call ${line.name} on ${line.number}`}
           >
-            {line.number}
-          </a>
+            Call {line.number}
+          </ButtonLink>
         </li>
       ))}
     </ul>

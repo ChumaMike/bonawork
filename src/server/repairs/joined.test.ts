@@ -14,12 +14,14 @@ import type { ReviewRecord } from "@/features/agent/contracts";
 
 import { migrations } from "../../../database/migrations/bundle";
 import { acceptInvite, createInvite, type AccountActor } from "../auth/accounts";
+import { addOrganisation } from "../auth/organisations";
+import { createDataRequest, eraseForRequest } from "../auth/privacy";
 import { sessionFor } from "../auth/session";
 import { applyMigrations, schema, type Db } from "../db";
 import { confirmRepairBudget } from "../escrow/budget";
 import { listMyRepairs } from "../escrow/mine";
 import { assignContractor, assignReviewer } from "../escrow/parties";
-import { addCaseEvidence } from "../evidence/case-evidence";
+import { addCaseEvidence, listCaseEvidence } from "../evidence/case-evidence";
 import { checkUploads } from "../evidence/validate";
 import { listNotifications } from "../notifications";
 import { countNeedsOperator, operatorRepairPage } from "../operator/repairs";
@@ -36,9 +38,10 @@ import {
   type PaymentDeps,
 } from "../payments";
 import { decideQuote, listQuotes, sendQuote } from "../quotes";
-import { startAssessment } from "../reports/admin";
+import { declineReport, startAssessment } from "../reports/admin";
 import { requireReport } from "../reports/common";
 import { decidePublication } from "../reports/moderation";
+import { moderationOf, originalReaders } from "../reports/publication";
 import {
   body,
   createTestWorld,
@@ -389,6 +392,107 @@ describe("a safety concern", () => {
     expect(hidden.commitment).toBeNull();
     const row = (await listMyRepairs(db, funder)).find((r) => r.id === id);
     expect(row?.title).toBe("Water problem");
+  });
+});
+
+describe("access rules where the parts meet", () => {
+  it("does not let the school decline a repair a funder has committed to", async () => {
+    const id = await committed();
+    await expect(
+      declineReport(deps, { reportIdOrReference: id, actor: school, reason: "No." }),
+    ).rejects.toThrow(/cannot be declined/);
+    const open = (await report()).sent.issueId;
+    await declineReport(deps, {
+      reportIdOrReference: open,
+      actor: school,
+      reason: "No.",
+    });
+  });
+
+  it("gives a reviewer attached to a school none of its files or payments", async () => {
+    const id = await committed();
+    const attached = await account(
+      { role: "independent_reviewer", institutionId: schoolId },
+      "attached",
+    );
+    expect(attached.institutionId).toBe(schoolId);
+    const asked = { reportIdOrReference: id, actor: attached };
+    await expect(listCaseEvidence(db, asked)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    const view = await loadPayments(db, asked);
+    expect(view.commitment).toBeNull();
+    expect(view.committed).toBe(true);
+    await expect(listQuotes(db, asked)).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("lets only an operator attach a reviewer to a school", async () => {
+    const organisation = await addOrganisation(db, {
+      actor: operator,
+      kind: "reviewer",
+      name: "Joined Reviewers",
+    });
+    const lead = await account(
+      { role: "independent_reviewer", organisationId: organisation.id, orgAdmin: true },
+      "lead",
+    );
+    const colleague = await account(
+      {
+        role: "independent_reviewer",
+        organisationId: organisation.id,
+        institutionId: schoolId,
+      },
+      "colleague",
+      lead,
+    );
+    expect(colleague.institutionId).toBeNull();
+  });
+
+  it("keeps a safety concern from district officials who are not operators", async () => {
+    const official = await account({ role: "district_official" }, "official");
+    const { sent } = await report();
+    const row = await requireReport(db, sent.issueId);
+    const readers = async () =>
+      (await originalReaders(db, [row], await moderationOf(db, [row.id]))).get(row.id)!;
+    expect((await readers()).has(official.id)).toBe(true);
+    await markSafety(row.id);
+    expect((await readers()).has(official.id)).toBe(false);
+    expect((await readers()).has(operator.id)).toBe(true);
+  });
+
+  it("opens only the checks' files to the people of a safety concern under way", async () => {
+    const id = await askedForCheck1();
+    await addCaseEvidence(deps, {
+      reportIdOrReference: id,
+      actor: school,
+      document: "problem",
+      milestone: null,
+      uploads: await checkUploads([png(`problem ${id}`)]),
+    });
+    const milestones = async (who: AccountActor) =>
+      (await listCaseEvidence(db, { reportIdOrReference: id, actor: who })).items.map(
+        (i) => i.milestone,
+      );
+    expect(await milestones(funder)).toEqual([0, null]);
+    await markSafety(id);
+    expect(await milestones(funder)).toEqual([0]);
+    expect(await milestones(reviewer)).toEqual([0]);
+    await expect(milestones(school)).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("does not delete an account while its bank payment is open", async () => {
+    const id = await committed();
+    // As it stands when the last payment falls due.
+    await db.update(schema.reports).set({ status: "verified" });
+    const request = await createDataRequest(db, {
+      actor: funder,
+      kind: "delete",
+      details: "",
+    });
+    await expect(
+      eraseForRequest(db, { actor: operator, id: request.id }),
+    ).rejects.toThrow(/bank payment/);
+    expect((await requireReport(db, id)).status).toBe("verified");
   });
 });
 

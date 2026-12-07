@@ -8,13 +8,21 @@ import { Thumb } from "./photo-picker";
 import { sendPhoto, type Sent } from "./send";
 
 /** What happens after a report, by whether its wording is public yet. */
-export const nextSteps = (publication: Sent["publication"]): string[] => [
-  "The school can read your report now. It decides what to do next.",
-  publication === "waiting"
-    ? "BonaWork checks the wording before the public can read it. Until then people see only the school, the kind of problem, the date and your number."
-    : "Your report is public.",
-  "A repair counts as done only after an independent reviewer has checked it.",
-];
+export const nextSteps = (publication: Sent["publication"]): string[] => {
+  if (publication === "declined") {
+    return [
+      "BonaWork did not publish the words of this report.",
+      "If someone is being hurt or is in danger, phone the police on 10111 or Childline on 116.",
+    ];
+  }
+  return [
+    "The school can read your report now. It decides what to do next.",
+    publication === "waiting"
+      ? "BonaWork checks the wording before the public can read it. Until then people see only the school, the kind of problem, the date and your number."
+      : "Your report is public.",
+    "A repair counts as done only after an independent reviewer has checked it.",
+  ];
+};
 
 /** The report arrived: its number, the photos still going, and what happens next. */
 export function SentPanel({
@@ -33,6 +41,7 @@ export function SentPanel({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
+  const [hadPhotos] = useState(photos.length > 0);
   const [failed, setFailed] = useState<ReadonlyMap<File, string>>(new Map());
 
   useEffect(() => {
@@ -103,6 +112,12 @@ export function SentPanel({
           account to follow the report.
         </p>
       </div>
+      <p
+        role="status"
+        className={hadPhotos && photos.length === 0 ? "font-medium" : "sr-only"}
+      >
+        {hadPhotos && photos.length === 0 ? "All your photos were sent." : ""}
+      </p>
       {photos.length > 0 ? (
         <section aria-label="Photos still to send" className="flex flex-col gap-3">
           <ul className="flex flex-col gap-3">

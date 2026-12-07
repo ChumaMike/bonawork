@@ -25,6 +25,7 @@ import { requireNotCommitted } from "../payments/mode";
 import {
   isSampleInstitution,
   isTestEmail,
+  lockReport,
   requireReport,
   requireSameWorld,
   type Actor,
@@ -331,17 +332,21 @@ export async function assignContractor(
   }
   await requireSameWorld(db, report, { test: isTestEmail(user.email) });
 
-  const existing = await findCaseParty(db, report.id, "contractor");
-  if (existing?.userId !== user.id) await refuseSafetyConcern(db, report);
-  if (!existing) return seat(db, report, "contractor", user.id, actor.id);
-  if (existing.userId === user.id) return existing;
+  return db.transaction(async (tx) => {
+    // A funder's commitment takes the same lock, so it and this never cross.
+    await lockReport(tx, report.id);
+    const existing = await findCaseParty(tx, report.id, "contractor");
+    if (existing?.userId !== user.id) await refuseSafetyConcern(tx, report);
+    if (!existing) return seat(tx, report, "contractor", user.id, actor.id);
+    if (existing.userId === user.id) return existing;
 
-  await requireNoFunding(db, report.id);
-  await db
-    .update(schema.caseParties)
-    .set({ userId: user.id, assignedBy: actor.id, createdAt: new Date().toISOString() })
-    .where(eq(schema.caseParties.id, existing.id));
-  return { ...existing, userId: user.id, assignedBy: actor.id };
+    await requireNoFunding(tx, report.id);
+    await tx
+      .update(schema.caseParties)
+      .set({ userId: user.id, assignedBy: actor.id, createdAt: new Date().toISOString() })
+      .where(eq(schema.caseParties.id, existing.id));
+    return { ...existing, userId: user.id, assignedBy: actor.id };
+  });
 }
 
 /** The repair's school, and nobody else's, may change its escrow's reviewer. */

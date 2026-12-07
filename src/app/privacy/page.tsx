@@ -97,9 +97,8 @@ export default function Page() {
           before real schools use BonaWork.
         </p>
         <p>
-          Some steps of a repair are also written to Solana, a public record that nobody
-          can change or delete. Only fingerprints, reference codes, amounts and times go
-          there, never names, words or photos.
+          Nothing about a repair at a real school is written to a public blockchain. The
+          walk-through uses one, with made-up repairs.
         </p>
       </Section>
 

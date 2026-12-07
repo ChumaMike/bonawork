@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SafetyNumbers } from "./safety-notice";
 
@@ -16,14 +16,20 @@ export function AboutStep({
   onDanger: () => void;
 }) {
   const [danger, setDanger] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button that was pressed is gone, so a screen reader starts at the new heading.
+  function show(next: boolean) {
+    setDanger(next);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
   if (danger) {
     return (
-      <section
-        aria-live="polite"
-        data-testid="danger-help"
-        className="flex flex-col gap-4"
-      >
-        <h1 className="text-3xl font-semibold tracking-[-0.035em]">
+      <section data-testid="danger-help" className="flex flex-col gap-4">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-3xl font-semibold tracking-[-0.035em] outline-none"
+        >
           Phone someone who can help now
         </h1>
         <p>
@@ -35,11 +41,7 @@ export function AboutStep({
           <SafetyNumbers />
         </div>
         <p className="text-sm text-muted">BonaWork did not save or send anything.</p>
-        <Button
-          variant="secondary"
-          className="self-start"
-          onClick={() => setDanger(false)}
-        >
+        <Button variant="secondary" className="self-start" onClick={() => show(false)}>
           Back
         </Button>
       </section>
@@ -47,7 +49,13 @@ export function AboutStep({
   }
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-3xl font-semibold tracking-[-0.035em]">What is this about?</h1>
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="text-3xl font-semibold tracking-[-0.035em] outline-none"
+      >
+        What is this about?
+      </h1>
       <button
         type="button"
         className={`${choice} border-line-strong hover:border-ink`}
@@ -61,7 +69,7 @@ export function AboutStep({
         className={`${choice} border-danger`}
         onClick={() => {
           onDanger();
-          setDanger(true);
+          show(true);
         }}
       >
         <span className="text-lg font-semibold">Someone is being hurt or in danger</span>

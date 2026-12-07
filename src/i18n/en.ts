@@ -58,7 +58,7 @@ export const en = {
     account: "Account",
     language: "Language",
     languageNote: "English only for now. More languages are planned.",
-    footerNote: `${PRODUCT} for Schools. Sample schools and people while we run on the Solana devnet test network.`,
+    footerNote: `${PRODUCT} for Schools. The walk-through uses sample schools, made-up people and test money.`,
     askAssistant: "Ask Bona AI",
     myReports: "My reports",
     atSchool: (school: string) => `At ${school}`,

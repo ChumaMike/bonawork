@@ -32,6 +32,7 @@ import { useQuery } from "@/data/use-query";
 import { useMessages, type Messages } from "@/i18n";
 import { timeAgo } from "@/lib/format";
 import { EscrowCard } from "../escrow/escrow-card";
+import { paymentsApi } from "../payments/api";
 import { PublicTrail, StaffTrail } from "../procurement/money-trail";
 import type { ListedIssue } from "../schools/api";
 import { FundRepair } from "./fund-repair";
@@ -71,6 +72,7 @@ export function IssueScreen() {
   const m = useMessages();
   const { issueId } = useParams<{ issueId: string }>();
   const query = useQuery(`issue:${issueId}`, () => getApi().getIssue(issueId));
+  const payments = useQuery(`payments:${issueId}`, () => paymentsApi.get(issueId));
   const [tab, setTab] = useState<TabId>("summary");
   const audience = useAudience();
   const staffRole = audience.community ? null : audience.role;
@@ -347,10 +349,14 @@ export function IssueScreen() {
             )}
           </Card>
 
-          <FundRepair issue={issue} audience={audience} />
+          {/* Until it is known how this repair is paid for, the page says neither. */}
+          {payments.data?.mode === "escrow_sandbox" ? (
+            <FundRepair issue={issue} audience={audience} />
+          ) : null}
 
-          {issue.status !== "declined" ? (
+          {issue.status !== "declined" && payments.data ? (
             <EscrowCard
+              bank={payments.data.mode === "bank"}
               issueId={issue.id}
               role={audience.status === "ready" ? audience.role : null}
             />

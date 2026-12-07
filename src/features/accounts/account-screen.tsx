@@ -10,6 +10,7 @@ import {
   type TwoStepState,
 } from "@/app/privacy/api";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { PageError } from "@/components/ui/page";
 import { CopyButton } from "@/components/ui/copy-button";
 import { VerifyQr } from "@/components/verify-qr";
 import { setSessionFromServer, signOut, useSession } from "@/data/session";
@@ -26,6 +27,9 @@ import {
 } from "./api";
 import { control } from "./form";
 
+/** Moves a screen reader to a heading that replaces the form the person just sent. */
+const focusOnShow = (element: HTMLElement | null) => element?.focus();
+
 /**
  * `/account`: who you are on BonaWork, your organisation if you have one, and
  * signing out of every device. An organisation's administrator also sees
@@ -40,6 +44,8 @@ export function AccountScreen() {
   const [error, setError] = useState<string | null>(null);
   const signedIn = Boolean(session);
   const [twoStep, setTwoStep] = useState<TwoStepState | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const router = useRouter();
 
   // An operator who gave only a password is not signed in yet, so ask either way.
@@ -48,11 +54,11 @@ export function AccountScreen() {
     privacyApi
       .twoStep()
       .then((next) => live && setTwoStep(next))
-      .catch(() => live && setTwoStep({ need: null, on: false, operator: false }));
+      .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
-  }, [signedIn]);
+  }, [signedIn, attempt]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -70,6 +76,16 @@ export function AccountScreen() {
     };
   }, [signedIn]);
 
+  if (failed) {
+    return (
+      <PageError
+        onRetry={() => {
+          setFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (status === "loading" || !twoStep) {
     return (
       <div className="page-wrap py-10">
@@ -127,6 +143,20 @@ export function AccountScreen() {
         </p>
         <p className="text-muted">{ROLE_DOES[user.role]}</p>
       </header>
+
+      {user.operator ? (
+        <nav aria-label="More operator pages" className="flex flex-wrap gap-3 lg:hidden">
+          <ButtonLink href="/notifications" variant="secondary" size="sm">
+            Notifications
+          </ButtonLink>
+          <ButtonLink href="/operator/activity" variant="secondary" size="sm">
+            Activity
+          </ButtonLink>
+          <ButtonLink href="/operator/health" variant="secondary" size="sm">
+            Email and system
+          </ButtonLink>
+        </nav>
+      ) : null}
 
       {user.test ? null : <Policies />}
 
@@ -353,7 +383,11 @@ function TwoStep({ setUp }: { setUp: boolean }) {
   if (recovery) {
     return (
       <>
-        <h1 className="text-3xl leading-tight font-bold tracking-[-0.04em]">
+        <h1
+          ref={focusOnShow}
+          tabIndex={-1}
+          className="text-3xl leading-tight font-bold tracking-[-0.04em] outline-none"
+        >
           Save your recovery codes
         </h1>
         <p className="text-muted">
@@ -503,7 +537,8 @@ function Policies() {
   );
 }
 
-const policyLink = "font-semibold text-brand-strong underline";
+const policyLink =
+  "inline-flex min-h-11 items-center font-semibold text-brand-strong underline";
 
 export function PolicyLinks() {
   return (

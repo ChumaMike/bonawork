@@ -187,8 +187,9 @@ export async function createInvite(
   if (NEEDS_SCHOOL.includes(invite.role)) {
     if (!institutionId)
       throw new HttpError("invalid_input", "Choose the school this person works at.");
-  } else if (invite.role !== "independent_reviewer") {
-    // Funders, contractors, reporters and district officials belong to no school.
+  } else if (invite.role !== "independent_reviewer" || (actor && !actor.operator)) {
+    // Funders, contractors, reporters and district officials belong to no school,
+    // and only an operator can attach a reviewer to one.
     institutionId = null;
   }
   if (institutionId) {

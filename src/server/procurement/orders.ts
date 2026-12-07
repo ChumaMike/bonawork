@@ -16,7 +16,14 @@ import {
 import type { UserRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
-import { appendEvent, newId, nowIso, requireReport, touch } from "../reports/common";
+import {
+  appendEvent,
+  isSampleInstitution,
+  newId,
+  nowIso,
+  requireReport,
+  touch,
+} from "../reports/common";
 import { FINANCE_EVENT_NOTE } from "./notes";
 import {
   anchorFinance,
@@ -88,6 +95,12 @@ export async function approveWorkOrder(
     const report = await requireReport(tx, input.reportIdOrReference);
     await lockReport(tx, report.id);
     requireInstitutionAccess(actor, report.institutionId);
+    if (!(await isSampleInstitution(tx, report.institutionId))) {
+      throw new HttpError(
+        "conflict",
+        "Real repairs are funded on their own page, not with a work order.",
+      );
+    }
     if (!ORDERABLE.includes(report.status)) {
       throw new HttpError(
         "invalid_transition",

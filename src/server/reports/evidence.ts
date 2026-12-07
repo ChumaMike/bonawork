@@ -17,6 +17,7 @@ import {
   appendEvent,
   nowIso,
   requireReport,
+  requireSampleRoom,
   touch,
   type Actor,
 } from "./common";
@@ -56,6 +57,7 @@ export async function attachEvidence(
     })
     .from(schema.evidenceCommitments)
     .where(eq(schema.evidenceCommitments.reportId, input.report.id));
+  await requireSampleRoom(tx, input.report, existing.length);
   const digests = new Set(existing.map((e) => e.digest));
   let version = existing.reduce((max, e) => Math.max(max, e.version), 0);
   const rows: EvidenceRow[] = [];

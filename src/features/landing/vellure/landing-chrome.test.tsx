@@ -201,9 +201,9 @@ describe("the site's footer", () => {
     expect(text).toContain(
       "A report is not protection. A repair claim is not verification.",
     );
-    expect(text).toContain("Test network only. No real money moves.");
+    expect(text).toContain("BonaWork does not hold or move real money.");
     expect(text).toContain(
-      "BonaWork for Schools. Sample schools and people while we run on the Solana devnet test network.",
+      "BonaWork for Schools. The walk-through uses sample schools, made-up people and test money.",
     );
     expect(text).not.toMatch(/\bpaid\b|\bresolved\b|BonaBlock/i);
     // It does not say where it was built, and does not label its pictures.

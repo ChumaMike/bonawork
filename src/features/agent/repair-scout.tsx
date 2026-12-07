@@ -275,7 +275,7 @@ export function RepairScout({
             </Button>
             {confirmed ? (
               <p className="text-sm text-muted" role="status">
-                Confirmed by you. Nothing is funded until a funder fills the escrow.
+                You confirmed these prices. Nothing is funded yet.
               </p>
             ) : null}
           </div>

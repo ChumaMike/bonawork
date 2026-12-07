@@ -19,12 +19,14 @@ import {
 } from "@/shared";
 import type { ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
+import { fundingStarted } from "../escrow/parties";
 import type { EvidenceStore } from "../evidence/store";
 import type { CheckedUpload } from "../evidence/validate";
 import { HttpError } from "../http";
 import { anchor, type AnchorMode, type AnchorSpec } from "./anchor";
 import {
   appendEvent,
+  lockReport,
   newId,
   nowIso,
   requireReport,
@@ -136,6 +138,14 @@ export async function declineReport(deps: Deps, input: BaseInput & { reason: str
   return deps.db.transaction(async (tx) => {
     const report = await requireOwnReport(tx, input);
     requireMove(input.actor, report, "rejected");
+    // Declining closes the repair's files, so it would strand work under way.
+    await lockReport(tx, report.id);
+    if (await fundingStarted(tx, report.id)) {
+      throw new HttpError(
+        "conflict",
+        "A funder has committed to this repair, so it cannot be declined. Ask BonaWork to stop it.",
+      );
+    }
     await setStatus(tx, report.id, "rejected", at);
     await appendEvent(tx, {
       reportId: report.id,

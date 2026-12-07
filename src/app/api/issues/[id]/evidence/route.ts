@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { requirePermission } from "@/server/auth/session";
+import { requireAssignedReviewer } from "@/server/escrow/parties";
 import { isSampleCase } from "@/server/evidence/case-evidence";
 import {
   UPLOAD_PASS_HEADER,
@@ -24,8 +25,8 @@ const Fields = z.object({
  * At a real school, a signed-out visitor needs the upload pass they got when
  * they made the report (header `x-upload-pass`), and a signed-in reporter can
  * only add to their own report. Either may add problem photos only, five in
- * total. On a walk-through repair anyone may add a photo, as before. Staff
- * purposes need the matching signed-in role.
+ * total. On a walk-through repair anyone may add a photo, up to the same five.
+ * Staff purposes need the matching signed-in role.
  */
 export const POST = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
@@ -36,8 +37,11 @@ export const POST = route<{ id: string }>(async (request, { id }) => {
   const report = await findReport(scope.ctx.db, id);
   if (!report) throw new HttpError("not_found", `Unknown report: ${id}`);
   const sample = await isSampleCase(scope.ctx.db, id);
-  const limited = !sample && actor.role === "reporter";
-  if (limited) {
+  const limited = actor.role === "reporter";
+  if (actor.role === "independent_reviewer") {
+    await requireAssignedReviewer(scope.ctx.db, { reportIdOrReference: id, actor });
+  }
+  if (limited && !sample) {
     const allowed = scope.session
       ? report.reporterId === scope.session.actor.id
       : checkUploadPass(

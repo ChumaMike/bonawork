@@ -74,7 +74,12 @@ export const POST = route(async (request) => {
     if (earlier) {
       return ok({
         ...toSubmissionReceipt(await loadBundle(scope.ctx.db, earlier.id)),
-        uploadPass: issueUploadPass(earlier.id, Date.now(), scope.ctx.secret),
+        uploadPass: issueUploadPass(
+          earlier.id,
+          // Counted from the report, so sending again never renews it.
+          Date.parse(earlier.createdAt),
+          scope.ctx.secret,
+        ),
       });
     }
   }
