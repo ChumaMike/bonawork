@@ -1,24 +1,15 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { FilePicker } from "@/components/file-picker";
 import { Photo } from "@/components/media/photo";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { PageLoading } from "@/components/ui/page";
-import { ApiError, getApi } from "@/data/api";
 import { useAudience } from "@/data/audience";
 import { useSession } from "@/data/session";
-import { useQuery } from "@/data/use-query";
-import {
-  ISSUE_CATEGORIES,
-  type EvidenceUpload,
-  type IssueCategory,
-  type LearnerImpact,
-} from "@/data/types";
+import type { LearnerImpact } from "@/data/types";
 import { demoActions, refreshGuided } from "@/features/demo/client";
-import { useMessages } from "@/i18n";
 import { DEMO_SCHOOL } from "./fixtures";
 import { useLive } from "./live";
 
@@ -282,23 +273,22 @@ export function ReportBench() {
     }
     return <SchoolReport />;
   }
-  if (audience.role && !audience.community) {
-    return (
-      <Frame school="Report a problem">
-        <h1 className="text-3xl font-semibold tracking-[-0.035em]">
-          Reports come from the school community
-        </h1>
-        <p className="text-muted">
-          You are signed in as staff. Sign out, or switch to Nomvula (the school) or the
-          public, to report a problem.
-        </p>
-        <ButtonLink href="/sign-in" className="self-start">
-          Switch person
-        </ButtonLink>
-      </Frame>
-    );
-  }
-  return <CommunityReport />;
+  const test = session?.user.test;
+  return (
+    <Frame school="Report a problem">
+      <h1 className="text-3xl font-semibold tracking-[-0.035em]">
+        Reports come from the school community
+      </h1>
+      <p className="text-muted">
+        {test
+          ? "You are signed in as staff. Sign out, or switch to Nomvula (the school) or the public, to report a problem."
+          : "This account is for work on repairs. Sign out to report something broken."}
+      </p>
+      <ButtonLink href={test ? "/sign-in" : "/account"} className="self-start">
+        {test ? "Switch person" : "Go to my account"}
+      </ButtonLink>
+    </Frame>
+  );
 }
 
 /** The school finishes the demo case's report: its note and the learner answers. */
@@ -388,132 +378,6 @@ function SchoolReport() {
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button size="lg" loading={busy} disabled={!note.trim()} onClick={send}>
-          Send the report
-        </Button>
-        <span className="text-sm text-muted">No price is set here.</span>
-      </div>
-    </Frame>
-  );
-}
-
-/** Anyone in the school community reports a problem. */
-function CommunityReport() {
-  const m = useMessages();
-  const router = useRouter();
-  const preset = useSearchParams().get("school");
-  const schools = useQuery("report-schools", () => getApi().searchSchools(""));
-  const [schoolId, setSchoolId] = useState<string>("");
-  const [category, setCategory] = useState<IssueCategory | "">("");
-  const [text, setText] = useState("");
-  const [evidence, setEvidence] = useState<EvidenceUpload[]>([]);
-  const [impact, setImpact] = useState<LearnerImpact>({});
-  const [anonymous, setAnonymous] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const list = schools.data ?? [];
-  const chosenId = schoolId || preset || "";
-  const school = list.find((s) => s.id === chosenId || s.name === chosenId) ?? null;
-
-  async function send() {
-    if (!school) return setError("Choose the school.");
-    if (!category) return setError("Choose what kind of problem it is.");
-    if (text.trim().length < 3) return setError("Say what is broken in a sentence.");
-    setBusy(true);
-    setError(null);
-    const description = text.trim();
-    const title = (description.split(/(?<=[.!?])\s/)[0] ?? description).slice(0, 140);
-    try {
-      const receipt = await getApi().submitReport({
-        schoolId: school.id,
-        category,
-        title: title.length >= 3 ? title : description.slice(0, 140),
-        description,
-        location: "",
-        anonymous,
-        evidence,
-        impact: cleanImpact(impact),
-      });
-      router.push(`/receipts/${receipt.reference}`);
-    } catch (caught) {
-      const refused =
-        caught instanceof ApiError &&
-        (caught.code === "unauthenticated" || caught.code === "forbidden");
-      setError(
-        refused
-          ? "This account cannot report a problem. Sign out and try again."
-          : "The report was not sent. Try again.",
-      );
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Frame school={school?.name ?? "Report a problem"}>
-      <h1 className="text-3xl font-semibold tracking-[-0.035em] sm:text-3xl">
-        What is broken?
-      </h1>
-      <label className="flex flex-col gap-2 font-semibold">
-        Which school?
-        <select
-          value={school?.id ?? ""}
-          onChange={(e) => setSchoolId(e.target.value)}
-          className="h-12 rounded-xl border border-line-strong bg-surface px-3 font-normal"
-        >
-          <option value="">
-            {schools.loading ? "Loading schools…" : "Choose a school"}
-          </option>
-          {list.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}, {s.town}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="flex flex-col gap-2" role="group" aria-labelledby="kind-label">
-        <span id="kind-label" className="font-semibold">
-          What kind of problem?
-        </span>
-        <div className="flex flex-wrap gap-2">
-          {ISSUE_CATEGORIES.map((c) => (
-            <Chip key={c} on={category === c} onClick={() => setCategory(c)}>
-              {m.category[c]}
-            </Chip>
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-col gap-2">
-        <span className="font-semibold">Photos</span>
-        <FilePicker value={evidence} onChange={setEvidence} />
-      </div>
-      <label className="flex flex-col gap-2 font-semibold">
-        In one or two sentences
-        <textarea
-          rows={3}
-          value={text}
-          maxLength={5000}
-          placeholder="Two of the four girls' toilets leak and cannot be flushed."
-          onChange={(e) => setText(e.target.value)}
-          className="rounded-xl border border-line-strong px-3.5 py-3 font-normal leading-normal"
-        />
-      </label>
-      <ImpactFields value={impact} onChange={setImpact} />
-      <label className="flex items-center gap-3">
-        <input
-          type="checkbox"
-          checked={anonymous}
-          onChange={(e) => setAnonymous(e.target.checked)}
-          className="size-5 accent-[var(--color-brand)]"
-        />
-        Leave my name off the report
-      </label>
-      {error ? (
-        <p role="alert" className="font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button size="lg" loading={busy} onClick={send}>
           Send the report
         </Button>
         <span className="text-sm text-muted">No price is set here.</span>

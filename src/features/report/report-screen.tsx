@@ -29,12 +29,24 @@ import { SafetyNotice } from "./safety-notice";
 import { sendReport } from "./send";
 import { SentPanel } from "./sent-panel";
 
-/** `/report`. School and other staff accounts keep the page they had. */
+/** `/report`. Everyone is first asked whether someone is in danger. */
 export function ReportScreen() {
   const audience = useAudience();
   if (audience.status === "loading") return <PageLoading />;
-  if (audience.role && !audience.community) return <ReportBench />;
+  if (audience.role && !audience.community) return <StaffReport />;
   return <CommunityReport />;
+}
+
+/** Staff get the same first question. The walk-through's people go straight to their task. */
+function StaffReport() {
+  const { session } = useSession();
+  const [broken, setBroken] = useState(false);
+  if (broken || session?.user.test) return <ReportBench />;
+  return (
+    <div className="page-wrap flex max-w-[680px] flex-col gap-6 py-6 sm:py-10">
+      <AboutStep onBroken={() => setBroken(true)} onDanger={() => {}} />
+    </div>
+  );
 }
 
 function cleanImpact(impact: LearnerImpact): LearnerImpact | undefined {

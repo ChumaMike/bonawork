@@ -27,6 +27,8 @@ const PUBLIC_ROUTES = [
   "/",
   "/agent",
   "/assistant",
+  "/privacy",
+  "/terms",
   "/issues",
   "/report",
   "/schools",

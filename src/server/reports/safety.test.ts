@@ -15,6 +15,8 @@ import { acceptInvite, createInvite, type AccountActor } from "../auth/accounts"
 import { createSessionToken, sessionFor } from "../auth/session";
 import { schema } from "../db";
 import { listMyRepairs, listRepairsForOperator } from "../escrow/mine";
+import { assignContractor, assignReviewer, requireCaseParty } from "../escrow/parties";
+import { listNotifications, notifyRepair } from "../notifications";
 import { addSchool } from "../operator/schools";
 import { listWorkQueue } from "../procurement/queue";
 import {
@@ -189,6 +191,36 @@ it("moves a marked report out of every repair list, and tells the operators", as
   expect(JSON.stringify(notes)).not.toContain(SECRET);
 });
 
+it("lets nobody new join it", async () => {
+  const reviewer = await account({ role: "independent_reviewer" }, "reviewer");
+  const refused = { code: "conflict" };
+  const asFunder = { reportIdOrReference: id, role: "funder", actor: funder } as const;
+  for (const whenOpen of ["pass", "take"] as const) {
+    await expect(
+      requireCaseParty(world.ctx.db, { ...asFunder, whenOpen }),
+    ).rejects.toMatchObject(refused);
+  }
+  await expect(
+    assignContractor(world.ctx.db, {
+      reportIdOrReference: id,
+      email: "contractor@safety.test",
+      actor: school,
+    }),
+  ).rejects.toMatchObject(refused);
+  await expect(
+    assignReviewer(world.ctx.db, {
+      reportIdOrReference: id,
+      reviewerId: reviewer.id,
+      actor: operator,
+    }),
+  ).rejects.toMatchObject(refused);
+  expect(await world.ctx.db.select().from(schema.caseParties)).toEqual([]);
+  const [note] = (await listNotifications(world.ctx.db, operator.id)).items.filter(
+    (n) => n.kind === "safety_concern",
+  );
+  expect(note.href).toBe("/operator/reports");
+});
+
 it("stays open until an operator records a call", async () => {
   expect((await call()).status).toBe(401);
   for (const who of [school, funder]) expect((await call(who)).status).toBe(403);
@@ -237,11 +269,19 @@ it("keeps a repair under way with its people, without the words", async () => {
     role: "contractor",
     createdAt: new Date().toISOString(),
   });
+  await notifyRepair(world.ctx.db, id, { type: "contractor_named" });
+  const noteTitle = async () =>
+    (await listNotifications(world.ctx.db, contractor.id)).items.find(
+      (n) => n.repair?.id === id,
+    )?.repair?.title;
+  expect(await noteTitle()).toContain(SECRET);
   // The school cannot use a mark to bury a repair that has begun.
   expect((await mark(school)).status).toBe(409);
   await decide({ decision: "decline", reason: "safeguarding" });
   const theirs = await listMyRepairs(world.ctx.db, contractor);
   expect(theirs.map((r) => [r.id, r.title])).toEqual([[id, "Problem reported"]]);
+  // A note sent before the mark no longer shows the words.
+  expect(await noteTitle()).toBe("Problem reported");
   const { reports } = await workspace();
   expect(reports.map((r) => [r.id, r.title])).toEqual([[id, "Problem reported"]]);
   expect(JSON.stringify(reports)).not.toContain(SECRET);

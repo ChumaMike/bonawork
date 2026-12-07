@@ -234,7 +234,7 @@ describe("approval by an operator", () => {
       (n) => n.kind === "account_pending",
     );
     expect(notes.length).toBeGreaterThan(0);
-    expect(notes[0].href).toBe("/operator");
+    expect(notes[0].href).toBe("/operator/people");
     expect(JSON.stringify(notes)).not.toMatch(/School Contractor|orgs\.test/);
   });
 

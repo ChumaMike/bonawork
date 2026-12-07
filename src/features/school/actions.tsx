@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -175,6 +176,13 @@ export function OpenRepair({ schoolId, onDone }: { schoolId: string; onDone: Don
       className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5"
     >
       <h2 className="text-xl font-semibold tracking-[-0.02em]">Open a repair</h2>
+      <p className="text-sm">
+        This is for broken things. If someone is being hurt or is in danger,{" "}
+        <Link href="/report" className="font-medium underline">
+          see who to phone
+        </Link>
+        .
+      </p>
       <label className="flex flex-col gap-1.5 font-medium">
         What is broken
         <input
