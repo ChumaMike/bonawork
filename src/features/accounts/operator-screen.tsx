@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ApiError } from "@/data/errors";
@@ -22,6 +22,7 @@ import {
 } from "./api";
 import { WorkShell } from "@/components/work-shell";
 import { control } from "./form";
+import { Search, usePaged, useSchools } from "./operator-paging";
 
 /** The roles an operator invites, in the order a repair needs them. */
 const INVITABLE: SessionRole[] = [
@@ -296,19 +297,11 @@ export function InviteForm({
   const [operator, setOperator] = useState(false);
   const [organisationId, setOrganisationId] = useState("");
   const [orgAdmin, setOrgAdmin] = useState(false);
-  const [schools, setSchools] = useState<{ id: string; name: string; town: string }[]>(
-    [],
-  );
+  const [schoolSearch, setSchoolSearch] = useState("");
+  const schools = useSchools(schoolSearch, 0, schoolsVersion);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<MadeLink | null>(null);
-
-  useEffect(() => {
-    accountsApi
-      .schools()
-      .then(setSchools)
-      .catch(() => setSchools([]));
-  }, [schoolsVersion]);
 
   const showSchool = MAY_HAVE_SCHOOL.includes(role);
   // The organisations this role can belong to.
@@ -369,6 +362,18 @@ export function InviteForm({
           <span className="text-sm font-normal text-muted">{ROLE_DOES[role]}</span>
         </label>
         {showSchool ? (
+          <div className="sm:col-span-2">
+            <Search
+              label="Find the school by name, town or EMIS number"
+              onSearch={(text) => {
+                setSchoolSearch(text);
+                // The school chosen before may not be in the new list.
+                setInstitutionId("");
+              }}
+            />
+          </div>
+        ) : null}
+        {showSchool ? (
           <label className="flex flex-col gap-1.5 font-medium sm:col-span-2">
             {role === "independent_reviewer"
               ? "School they are attached to, if any"
@@ -381,12 +386,23 @@ export function InviteForm({
               <option value="">
                 {role === "independent_reviewer" ? "None" : "Choose a school"}
               </option>
-              {schools.map((s) => (
+              {schools?.schools.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}, {s.town}
                 </option>
               ))}
             </select>
+            {schools && schools.total > schools.schools.length ? (
+              <span className="text-sm font-normal text-muted">
+                Showing {schools.schools.length} of {schools.total} schools. Search to
+                find another.
+              </span>
+            ) : null}
+            {schools?.error ? (
+              <span role="alert" className="text-sm font-normal text-danger">
+                The schools could not be loaded. Search again.
+              </span>
+            ) : null}
             {role === "independent_reviewer" ? (
               <span className="text-sm font-normal text-muted">
                 A reviewer can never check a repair at a school they are attached to.
@@ -488,6 +504,7 @@ export function Invites({
   onChange: (next: InviteSummary[]) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const paged = usePaged(invites ?? []);
 
   async function cancel(id: string) {
     setBusy(id);
@@ -509,7 +526,7 @@ export function Invites({
         <p className="text-muted">No invites yet.</p>
       ) : (
         <ul className="border-t border-line" data-testid="invite-list">
-          {invites.map((invite) => (
+          {paged.shown.map((invite) => (
             <li
               key={invite.id}
               className="grid gap-x-5 gap-y-1 border-b border-line px-1 py-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] sm:items-center"
@@ -545,6 +562,7 @@ export function Invites({
           ))}
         </ul>
       )}
+      {paged.pager}
     </section>
   );
 }
@@ -605,6 +623,7 @@ export function Accounts({
       ?.filter((a) => showTest || !isTest(a))
       .sort((a, b) => Number(b.pending) - Number(a.pending)) ?? null;
   const testCount = accounts?.filter(isTest).length ?? 0;
+  const paged = usePaged(shown ?? []);
 
   return (
     <section aria-labelledby="accounts-title" className="flex flex-col gap-4">
@@ -626,7 +645,7 @@ export function Accounts({
             </p>
           ) : (
             <ul className="border-t border-line" data-testid="account-list">
-              {shown.map((account) => (
+              {paged.shown.map((account) => (
                 <li key={account.id} className="border-b border-line px-1 py-4">
                   <div className="grid gap-x-5 gap-y-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] sm:items-center">
                     <span>
@@ -708,6 +727,7 @@ export function Accounts({
               ))}
             </ul>
           )}
+          {paged.pager}
           {testCount > 0 ? (
             <label className="flex items-center gap-3 text-sm text-muted">
               <input

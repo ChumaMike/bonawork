@@ -9,6 +9,7 @@ import {
   type OrganisationSummary,
 } from "./api";
 import { OperatorActivity, OperatorOrganisations } from "./operator-organisations";
+import { Pager, Search, useSchools } from "./operator-paging";
 import { OperatorRepairs } from "./operator-repairs";
 import {
   Accounts,
@@ -108,10 +109,10 @@ export function OperatorPeoplePage() {
 /** `/operator/places`: the schools and organisations people belong to. */
 export function OperatorPlacesPage() {
   const [organisations, setOrganisations] = useState<OrganisationSummary[] | null>(null);
-  const [schools, setSchools] = useState<
-    { id: string; name: string; town: string }[] | null
-  >(null);
   const [version, setVersion] = useState(0);
+  const [at, setAt] = useState({ q: "", offset: 0 });
+  const found = useSchools(at.q, at.offset, version);
+  const search = useCallback((q: string) => setAt({ q, offset: 0 }), []);
 
   useEffect(() => {
     let live = true;
@@ -127,20 +128,6 @@ export function OperatorPlacesPage() {
       live = false;
     };
   }, []);
-  useEffect(() => {
-    let live = true;
-    accountsApi
-      .schools()
-      .then((next) => {
-        if (live) setSchools(next);
-      })
-      .catch(() => {
-        if (live) setSchools([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, [version]);
 
   return (
     <OperatorGate>
@@ -151,11 +138,22 @@ export function OperatorPlacesPage() {
         />
         <div className="flex flex-col gap-4">
           <AddSchool onAdded={() => setVersion((n) => n + 1)} />
-          {schools === null ? null : schools.length === 0 ? (
-            <p className="text-muted">No schools yet.</p>
+          <Search label="Find a school by name, town or EMIS number" onSearch={search} />
+          {found === null ? (
+            <p role="status" className="text-muted">
+              Loading…
+            </p>
+          ) : found.error ? (
+            <p role="alert" className="font-medium text-danger">
+              The schools could not be loaded. Search again.
+            </p>
+          ) : found.schools.length === 0 ? (
+            <p className="text-muted">
+              {at.q ? "No school matches that." : "No schools yet."}
+            </p>
           ) : (
             <ul className="border-t border-line" data-testid="school-list">
-              {schools.map((school) => (
+              {found.schools.map((school) => (
                 <li
                   key={school.id}
                   className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 border-b border-line px-1 py-3"
@@ -166,6 +164,11 @@ export function OperatorPlacesPage() {
               ))}
             </ul>
           )}
+          <Pager
+            offset={at.offset}
+            total={found?.total ?? 0}
+            onMove={(offset) => setAt({ ...at, offset })}
+          />
         </div>
         <OperatorOrganisations
           organisations={organisations}

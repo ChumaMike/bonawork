@@ -11,6 +11,7 @@ import {
   type OrganisationSummary,
 } from "./api";
 import { control } from "./form";
+import { usePaged } from "./operator-paging";
 
 const messageOf = (error: unknown) =>
   error instanceof ApiError ? error.message : "Something went wrong. Try again.";
@@ -34,6 +35,7 @@ export function OperatorOrganisations({
   organisations: OrganisationSummary[] | null;
   onChange: (next: OrganisationSummary[]) => void;
 }) {
+  const paged = usePaged(organisations ?? []);
   const [kind, setKind] = useState<OrganisationKind>("funder");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -111,7 +113,7 @@ export function OperatorOrganisations({
         <p className="text-muted">No organisations yet.</p>
       ) : (
         <ul className="border-t border-line" data-testid="organisation-list">
-          {organisations.map((org) => (
+          {paged.shown.map((org) => (
             <li
               key={org.id}
               className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 border-b border-line px-1 py-3"
@@ -128,6 +130,7 @@ export function OperatorOrganisations({
           ))}
         </ul>
       )}
+      {paged.pager}
     </section>
   );
 }
@@ -151,7 +154,6 @@ const ACTION_NAME: Record<string, string> = {
 export function OperatorActivity({ version }: { version: number }) {
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -168,7 +170,8 @@ export function OperatorActivity({ version }: { version: number }) {
     };
   }, [version]);
 
-  const shown = entries ? (all ? entries : entries.slice(0, 15)) : null;
+  const paged = usePaged(entries ?? []);
+  const shown = entries ? paged.shown : null;
 
   return (
     <section aria-labelledby="activity-title" className="flex flex-col gap-4">
@@ -207,16 +210,7 @@ export function OperatorActivity({ version }: { version: number }) {
           ))}
         </ul>
       ) : null}
-      {entries && entries.length > 15 && !all ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          className="self-start"
-          onClick={() => setAll(true)}
-        >
-          Show all {entries.length}
-        </Button>
-      ) : null}
+      {paged.pager}
     </section>
   );
 }
