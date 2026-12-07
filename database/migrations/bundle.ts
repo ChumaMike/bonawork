@@ -173,7 +173,7 @@ export const migrations: BundledMigration[] = [
   {
     "tag": "0008_adorable_red_ghost",
     "when": 1796117491120,
-    "hash": "801c6f86b73cac8d880bce81b35d48657b9c958f5b4864e1dcc01da9263f0eea",
+    "hash": "b9a7aae19e56c6c7c585c104b7672a9f6ab05971ca59ecffac2c3cd58336cdda",
     "statements": [
       "ALTER TABLE \"institutions\" ADD COLUMN \"sample\" boolean DEFAULT false NOT NULL;",
       "UPDATE \"institutions\" SET \"sample\" = true;"
@@ -250,6 +250,39 @@ export const migrations: BundledMigration[] = [
       "ALTER TABLE \"account_links\" ADD CONSTRAINT \"account_links_organisation_id_organisations_id_fk\" FOREIGN KEY (\"organisation_id\") REFERENCES \"public\".\"organisations\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"users\" ADD CONSTRAINT \"users_organisation_id_organisations_id_fk\" FOREIGN KEY (\"organisation_id\") REFERENCES \"public\".\"organisations\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "-- Every account that existed before approvals was made under the old rule and counts as approved.\nUPDATE \"users\" SET \"approved_at\" = \"created_at\";"
+    ]
+  },
+  {
+    "tag": "0014_peaceful_scarlet_spider",
+    "when": 1796611161525,
+    "hash": "55be2370d59a9a280d179fca355453363399ea28dbb7523193c2e40f8fe55c03",
+    "statements": [
+      "CREATE TABLE \"bank_commitments\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"funder_id\" uuid NOT NULL,\n\t\"contractor_id\" uuid NOT NULL,\n\t\"amounts\" jsonb NOT NULL,\n\t\"fee_bps\" integer DEFAULT 0 NOT NULL,\n\t\"fee_cents\" integer DEFAULT 0 NOT NULL,\n\t\"challenge_seconds\" integer NOT NULL,\n\t\"pay_days\" integer NOT NULL,\n\t\"check_days\" jsonb NOT NULL,\n\t\"terms_version\" text NOT NULL,\n\t\"offer_hash\" text NOT NULL,\n\t\"checks\" jsonb NOT NULL,\n\t\"started_at\" text,\n\t\"ended_at\" text,\n\t\"reopened\" boolean DEFAULT false NOT NULL,\n\t\"created_at\" text NOT NULL\n);",
+      "CREATE TABLE \"bank_notes\" (\n\t\"event_id\" uuid PRIMARY KEY NOT NULL,\n\t\"text\" text NOT NULL,\n\t\"salt\" text NOT NULL\n);",
+      "CREATE TABLE \"bank_payment_events\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"commitment_id\" uuid NOT NULL,\n\t\"seq\" integer NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"index\" integer,\n\t\"actor_id\" uuid,\n\t\"at\" text NOT NULL,\n\t\"payload\" jsonb NOT NULL,\n\t\"prev_hash\" text NOT NULL,\n\t\"hash\" text NOT NULL,\n\t\"request_id\" uuid\n);",
+      "CREATE TABLE \"bank_transfers\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"commitment_id\" uuid NOT NULL,\n\t\"index\" integer NOT NULL,\n\t\"evidence_id\" uuid,\n\t\"evidence_digest\" text,\n\t\"amount_cents\" integer NOT NULL,\n\t\"reference\" text,\n\t\"sent_on\" text,\n\t\"received_cents\" integer,\n\t\"answered_at\" text,\n\t\"created_at\" text NOT NULL\n);",
+      "CREATE TABLE \"rand_entries\" (\n\t\"leg_id\" uuid NOT NULL,\n\t\"account\" text NOT NULL,\n\t\"amount_cents\" integer NOT NULL,\n\t\"at\" text NOT NULL\n);",
+      "CREATE TABLE \"rand_legs\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"trip\" text NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"amount_cents\" integer NOT NULL,\n\t\"actual_cents\" integer,\n\t\"fee_cents\" integer DEFAULT 0 NOT NULL,\n\t\"state\" text NOT NULL,\n\t\"external_id\" text,\n\t\"created_at\" text NOT NULL,\n\t\"updated_at\" text NOT NULL\n);",
+      "CREATE TABLE \"rand_notices\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"received_at\" text NOT NULL\n);",
+      "CREATE TABLE \"rand_sandbox\" (\n\t\"key\" uuid PRIMARY KEY NOT NULL,\n\t\"external_id\" text NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"asked_cents\" integer NOT NULL,\n\t\"actual_cents\" integer NOT NULL,\n\t\"fee_cents\" integer NOT NULL,\n\t\"fails\" boolean NOT NULL,\n\t\"ready_at\" text NOT NULL\n);",
+      "ALTER TABLE \"bank_commitments\" ADD CONSTRAINT \"bank_commitments_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"bank_commitments\" ADD CONSTRAINT \"bank_commitments_funder_id_users_id_fk\" FOREIGN KEY (\"funder_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"bank_commitments\" ADD CONSTRAINT \"bank_commitments_contractor_id_users_id_fk\" FOREIGN KEY (\"contractor_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"bank_notes\" ADD CONSTRAINT \"bank_notes_event_id_bank_payment_events_id_fk\" FOREIGN KEY (\"event_id\") REFERENCES \"public\".\"bank_payment_events\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"bank_payment_events\" ADD CONSTRAINT \"bank_payment_events_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"bank_transfers\" ADD CONSTRAINT \"bank_transfers_commitment_id_bank_commitments_id_fk\" FOREIGN KEY (\"commitment_id\") REFERENCES \"public\".\"bank_commitments\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"bank_transfers\" ADD CONSTRAINT \"bank_transfers_evidence_id_evidence_commitments_id_fk\" FOREIGN KEY (\"evidence_id\") REFERENCES \"public\".\"evidence_commitments\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"rand_entries\" ADD CONSTRAINT \"rand_entries_leg_id_rand_legs_id_fk\" FOREIGN KEY (\"leg_id\") REFERENCES \"public\".\"rand_legs\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"rand_legs\" ADD CONSTRAINT \"rand_legs_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "CREATE UNIQUE INDEX \"bank_commitments_live_idx\" ON \"bank_commitments\" USING btree (\"report_id\") WHERE \"bank_commitments\".\"reopened\" = false;",
+      "CREATE INDEX \"bank_commitments_funder_idx\" ON \"bank_commitments\" USING btree (\"funder_id\");",
+      "CREATE UNIQUE INDEX \"bank_payment_events_seq_idx\" ON \"bank_payment_events\" USING btree (\"report_id\",\"seq\");",
+      "CREATE UNIQUE INDEX \"bank_payment_events_request_idx\" ON \"bank_payment_events\" USING btree (\"report_id\",\"request_id\");",
+      "CREATE UNIQUE INDEX \"bank_transfers_digest_idx\" ON \"bank_transfers\" USING btree (\"evidence_digest\");",
+      "CREATE INDEX \"bank_transfers_commitment_idx\" ON \"bank_transfers\" USING btree (\"commitment_id\");",
+      "CREATE UNIQUE INDEX \"rand_entries_leg_idx\" ON \"rand_entries\" USING btree (\"leg_id\",\"account\");",
+      "CREATE UNIQUE INDEX \"rand_legs_trip_idx\" ON \"rand_legs\" USING btree (\"report_id\",\"trip\",\"kind\");",
+      "CREATE UNIQUE INDEX \"rand_legs_external_idx\" ON \"rand_legs\" USING btree (\"external_id\");"
     ]
   }
 ];
