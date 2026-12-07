@@ -1169,3 +1169,18 @@ export const randSandbox = pgTable("rand_sandbox", {
 });
 
 export type RandLegRow = typeof randLegs.$inferSelect;
+
+/* ---------- Tab 4: people who sign with their own key (devnet, switched off) ---------- */
+
+/** A person's own Solana address. Only they hold the key; we keep the address. */
+export const personWallets = pgTable(
+  "person_wallets",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id),
+    address: text("address").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("person_wallets_address_idx").on(t.address)],
+);

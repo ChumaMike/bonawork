@@ -22,6 +22,7 @@ import {
   isFullySignedTransaction,
   verifySignature,
   type Address,
+  type Instruction,
   type KeyPairSigner,
   type Signature,
   type Transaction,
@@ -58,6 +59,7 @@ import {
   getReassignReviewerInstruction,
   getRefundExpiredInstruction,
   getReleaseTrancheInstruction,
+  getSetReviewerInstruction,
   getResolveDisputeInstruction,
   getSweepSurplusInstruction,
   getVerifyTrancheInstruction,
@@ -872,8 +874,69 @@ export function createEscrowService({ rpc, network, signers }: EscrowServiceDeps
     return tokenBalance(await findAssociatedTokenAddress(owner, mint));
   }
 
+  /** Puts a reviewer's own address on the program's list. The admin key signs. */
+  async function registerReviewer(wallet: Address, aliasHash: Bytes32) {
+    const admin = signer("admin");
+    const reviewerRecord = await findReviewerPda(wallet);
+    if (await readAccount(reviewerRecord)) return null;
+    const ix = getSetReviewerInstruction(
+      { admin: admin.address, config: await findConfigPda(), reviewerRecord },
+      { wallet, aliasHash, active: true },
+    );
+    return sent(await buildSignSend(rpc, signer("feepayer"), [ix], [admin]));
+  }
+
+  /** An unsigned transaction for a person to sign with their own key. We pay the fee. */
+  async function buildForPerson(instruction: Instruction) {
+    const built = await buildTransaction(rpc, signer("feepayer").address, [instruction]);
+    return {
+      transaction: getBase64EncodedWireTransaction(built.transaction),
+      lastValidBlockHeight: built.lastValidBlockHeight.toString(),
+    };
+  }
+
+  /**
+   * Adds the platform signatures to a transaction a person signed, and sends
+   * it. The CALLER must first check that these are the bytes the server built
+   * (own-steps.ts does, with a sealed ticket): this signs what it is given.
+   */
+  async function submitForPerson(input: {
+    transaction: string;
+    lastValidBlockHeight: string;
+    person: Address;
+    withMatch: boolean;
+  }): Promise<SentStep> {
+    const tx: Transaction = getTransactionDecoder().decode(
+      getBase64Encoder().encode(input.transaction),
+    );
+    const theirs = tx.signatures[input.person];
+    const valid =
+      !!theirs &&
+      (await verifySignature(
+        await getPublicKeyFromAddress(input.person),
+        theirs,
+        tx.messageBytes,
+      ));
+    if (!valid) throw new EscrowStateError("Your signature is missing or wrong.");
+    const transaction = await signWith(tx, [
+      signer("feepayer"),
+      ...(input.withMatch ? [signer("match")] : []),
+    ]);
+    const simulated = await simulate(rpc, transaction);
+    if (!simulated.ok) throwSimulationFailure(simulated);
+    return sent(
+      await sendAndConfirm(rpc, {
+        transaction,
+        lastValidBlockHeight: BigInt(input.lastValidBlockHeight),
+      }),
+    );
+  }
+
   return {
     network,
+    registerReviewer,
+    buildForPerson,
+    submitForPerson,
     sandboxCashIn,
     createEscrow,
     fundEscrowAsDemoFunder,

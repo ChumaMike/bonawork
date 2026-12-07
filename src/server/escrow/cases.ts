@@ -70,6 +70,8 @@ import {
   verifyPollarFunding,
   type FundingRpc,
 } from "../agent/pollar-funding";
+import { requireAgreedAmounts, requireMatch } from "./match";
+import { ownAddresses, ownKeysOn } from "./own-keys";
 import type { ReviewerSigner } from "./reviewer-signer";
 import { DEFAULT_CHECK_DAYS, readPilotTimings } from "./timings";
 
@@ -279,11 +281,25 @@ export async function createCaseEscrow(
     ? input
     : { ...input, terms: { ...input.terms, challengeSeconds: pilot.challengeSeconds } };
   checkTerms(input.terms);
+  // Money locked for other amounts could never be asked for: see match.ts.
+  if (!sample) {
+    const [a, b] = input.terms.amounts;
+    await requireAgreedAmounts(deps.db, report.id, [a.toString(), b.toString()]);
+  }
 
   const { service } = deps;
-  const contractor = (await demoKey("demoContractor")).address;
-  const reviewer = escrowReviewerAddress(service);
-  const school = await schoolAddressFor(report.institutionId);
+  // Off unless BONAWORK_OWN_KEYS is set: the four people's own keys, never ours.
+  const own =
+    !sample && ownKeysOn() ? await ownAddresses(deps.db, report.id, input.actorId) : null;
+  if (own) {
+    if (input.funder !== own.funder) {
+      throw new HttpError("forbidden", "Fund this repair with your own key.");
+    }
+    await service.registerReviewer(own.reviewer, sha(`reviewer:${own.reviewer}`));
+  }
+  const contractor = own?.contractor ?? (await demoKey("demoContractor")).address;
+  const reviewer = own?.reviewer ?? escrowReviewerAddress(service);
+  const school = own?.school ?? (await schoolAddressFor(report.institutionId));
   const materialsPayee = input.materialsPayee ?? { kind: "contractor" };
   const supplier: EscrowPayee | null =
     materialsPayee.kind === "demo_supplier"
@@ -294,7 +310,7 @@ export async function createCaseEscrow(
   const contractorPayee: EscrowPayee = {
     address: contractor,
     role: "contractor",
-    demo: true,
+    demo: !own,
   };
   const payees: [EscrowPayee, EscrowPayee] = [
     supplier ?? contractorPayee,
@@ -540,8 +556,10 @@ async function latestMatchCommitment(db: Db, reportId: string): Promise<string |
 
 /**
  * The contractor claims a payment stage. The evidence fingerprint covers the
- * case's evidence digests and the contractor's note; the match fingerprint is
- * the latest three-way match result, when there is one.
+ * case's evidence digests and the contractor's note. On a real repair the match
+ * key signs only after `requireMatch` compared the prices, the escrow and the
+ * contractor's files. The walk-through has no such check, and its fingerprint
+ * says so.
  */
 export async function claimCaseTranche(
   deps: EscrowDeps,
@@ -560,10 +578,11 @@ export async function claimCaseTranche(
       note: input.note,
     }),
   );
-  const match = await latestMatchCommitment(deps.db, report.id);
-  const matchHash = sha(
-    `match:${report.id}:${input.index}:${match ?? "no three-way match recorded"}`,
-  );
+  const matchHash = (await isSampleInstitution(deps.db, report.institutionId))
+    ? sha(
+        `match:${report.id}:${input.index}:${(await latestMatchCommitment(deps.db, report.id)) ?? "no three-way match recorded"}`,
+      )
+    : sha(`match:${await requireMatch(deps.db, report, row, input.index)}`);
   const sent = await deps.service.claimTranche({
     escrow: address(row.escrowAddress),
     index: input.index,
