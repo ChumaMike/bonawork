@@ -10,7 +10,7 @@
  */
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
-import { SECRET, data, makeTeam, status } from "./people";
+import { BANK, SECRET, data, makeTeam, status } from "./people";
 
 import { deflateSync } from "node:zlib";
 
@@ -56,6 +56,7 @@ test("a real repair, from the first operator to independently verified", async (
   browser,
 }) => {
   test.skip(!SECRET, "Set PILOT_CRON_SECRET to the local server's CRON_SECRET.");
+  test.skip(BANK, "Set PILOT_PAYMENTS=escrow_sandbox, on a server in that mode.");
   // ---- The operator, a new school and its people --------------------------
   const team = await makeTeam(baseURL!);
   const { anonymous, operator, admin, funder, contractor, reviewer, school, mail } = team;

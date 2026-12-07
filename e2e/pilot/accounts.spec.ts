@@ -63,12 +63,14 @@ test("organisations, approval and signing out everywhere", async ({
     });
     const page = await ctx.newPage();
     await page.goto("/operator/places");
-    // The operator's four places are in the rail.
+    // The operator's places are in the rail.
     await expect(page.getByTestId("work-rail").getByRole("link")).toHaveText([
       /^Repairs/,
       /^People/,
       "Schools and organisations",
+      /^Reports/,
       "Activity",
+      "Email and system",
       /^Notifications/,
       "Ask Bona AI",
       "Account",

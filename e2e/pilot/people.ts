@@ -15,6 +15,11 @@ import {
 } from "@playwright/test";
 
 export const SECRET = process.env.PILOT_CRON_SECRET;
+/**
+ * How the server pays for real repairs: `bank` (the default, as in production)
+ * or `escrow_sandbox`, set the same as its BONAWORK_REAL_SCHOOL_MODE.
+ */
+export const BANK = (process.env.PILOT_PAYMENTS ?? "bank") === "bank";
 
 type Envelope<T> = { data?: T; error?: { code: string; message: string } };
 

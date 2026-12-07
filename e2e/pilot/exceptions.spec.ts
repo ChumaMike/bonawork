@@ -16,6 +16,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
 import {
+  BANK,
   SECRET,
   data,
   makeTeam,
@@ -31,6 +32,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test("a repair that does not go to plan", async ({ baseURL, browser }) => {
   test.skip(!SECRET, "Set PILOT_CRON_SECRET to the local server's CRON_SECRET.");
+  test.skip(BANK, "Set PILOT_PAYMENTS=escrow_sandbox, on a server in that mode.");
   const team = await makeTeam(baseURL!);
   const { anonymous, operator, admin, funder, otherFunder, contractor, reviewer } = team;
   const { repair, at, budget, reference } = await openRepair(team, {

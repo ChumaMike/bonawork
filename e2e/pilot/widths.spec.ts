@@ -15,6 +15,8 @@ const PAGES = [
   "/operator/people",
   "/operator/places",
   "/operator/activity",
+  "/operator/reports",
+  "/operator/health",
   "/account",
   "/notifications",
 ];

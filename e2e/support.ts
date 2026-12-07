@@ -131,8 +131,21 @@ export async function signIn(page: Page, email: string, next: string) {
   await settled(page);
 }
 
-export const photo = (content: string) => ({
-  name: "problem-photo.jpg",
-  mimeType: "image/jpeg",
-  buffer: Buffer.from(content),
-});
+/** A real 8 by 8 JPEG. The server refuses a file it cannot read to the end. */
+const JPEG =
+  "C:/Program Files/Git/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUf" +
+  "GhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgo" +
+  "KCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIAAgDASIAAhEBAxEB/8QAFQAB" +
+  "AQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAA" +
+  "Bf/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJQAQTf/2Q==";
+
+/** A real photo for each text: the text changes the picture's own numbers, so the fingerprint differs. */
+export const photo = (content: string) => {
+  const buffer = Buffer.from(JPEG, "base64");
+  const table = buffer.indexOf(Buffer.from([0xff, 0xdb])) + 5;
+  [...content].forEach((letter, i) => {
+    const at = table + (i % 64);
+    buffer[at] = ((buffer[at] + letter.charCodeAt(0) * (i + 1)) % 254) + 1;
+  });
+  return { name: "problem-photo.jpg", mimeType: "image/jpeg", buffer };
+};
