@@ -36,22 +36,23 @@ async function bankSteps(db: Db, reportId: string): Promise<BankStep[]> {
 
 const OBJECTED = "The school objected";
 
+/** Reminders (`reminded_*`) are left out: nobody did anything. */
 const BANK_WORK: Record<string, string> = {
-  start: "The contractor said they are starting",
-  ask: "The contractor asked for the check",
-  reject: "The reviewer did not approve it yet",
-  sign: "The reviewer signed the check",
-  object: OBJECTED,
-  decide: "BonaWork decided the objection",
+  started: "The contractor said they are starting",
+  asked: "The contractor asked for the check",
+  rejected: "The reviewer did not approve it yet",
+  signed: "The reviewer signed the check",
+  objected: OBJECTED,
+  decided: "BonaWork decided the objection",
 };
 const BANK_MONEY: Record<string, string> = {
-  commit: "The funder committed to pay",
-  due: "The payment became due",
+  committed: "The funder committed to pay",
+  payment_due: "The payment became due",
   sent: "The funder says the money was sent",
   cannot_pay: "The funder said they cannot pay yet",
   received: "The contractor said money arrived",
   not_received: "The contractor said the money did not arrive",
-  end: "The commitment was ended",
+  ended: "The commitment was ended",
 };
 
 type Seat = "funder" | "contractor" | "reviewer";

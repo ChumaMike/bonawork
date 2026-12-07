@@ -20,6 +20,8 @@ export type NextPerson =
 export type CheckPayment = {
   state: PaymentState;
   work: WorkStage;
+  /** How many times the contractor has asked for this check. */
+  claims: number;
   amountCents: number;
   receivedCents: number | null;
   deadline: string | null;

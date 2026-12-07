@@ -115,6 +115,7 @@ describe("the bank stages", () => {
   const check = (over: Partial<CheckPayment>): CheckPayment => ({
     state: "committed",
     work: "waiting",
+    claims: 0,
     amountCents: 1,
     receivedCents: null,
     deadline: null,
