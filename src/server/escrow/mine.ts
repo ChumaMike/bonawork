@@ -15,7 +15,12 @@ import type {
 } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import type { Actor } from "../reports/common";
-import { moderationOf, originalReaders, wordingFor } from "../reports/publication";
+import {
+  isSafetyConcern,
+  moderationOf,
+  originalReaders,
+  wordingFor,
+} from "../reports/publication";
 
 /** Where a repair stands, in the order it moves. */
 export type RepairStage =
@@ -305,6 +310,10 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
       if (!openToFunder) continue;
       yours = null;
     }
+    // A safety concern is not a repair. Work already under way stays with its
+    // own people, so the job and its money are never stuck.
+    const underway = partiesOf.has(report.id) || escrowOf.has(report.id);
+    if (isSafetyConcern(moderation.get(report.id)) && (!yours || !underway)) continue;
 
     const mover = MOVER[stage];
     const yourMove =
@@ -387,7 +396,14 @@ export async function listRepairsForOperator(
   const budgetOf = new Map(budgets.map((b) => [b.reportId, b]));
   const escrowOf = new Map(escrows.map((e) => [e.reportId, e]));
   const rejectionsOf = await rejectionMarks(db, ids);
-  return reports.map((report) => {
+  const moderation = await moderationOf(db, ids);
+  const listed = reports.filter(
+    (r) =>
+      !isSafetyConcern(moderation.get(r.id)) ||
+      escrowOf.has(r.id) ||
+      parties.some(({ party }) => party.reportId === r.id),
+  );
+  return listed.map((report) => {
     const seats: MyRepair["seats"] = { funder: null, contractor: null, reviewer: null };
     let reviewerId: string | null = null;
     for (const { party, label } of parties) {

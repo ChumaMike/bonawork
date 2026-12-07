@@ -5,6 +5,24 @@ const LINES = [
   { name: "Gender-Based Violence Command Centre", number: "0800 428 428" },
 ];
 
+export function SafetyNumbers() {
+  return (
+    <ul className="flex flex-col">
+      {LINES.map((line) => (
+        <li key={line.number} className="flex flex-wrap items-center gap-x-2 text-sm">
+          {line.name}
+          <a
+            href={`tel:${line.number.replaceAll(" ", "")}`}
+            className="inline-flex min-h-11 items-center text-base font-semibold text-brand-strong underline"
+          >
+            {line.number}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function SafetyNotice() {
   return (
     <aside
@@ -19,19 +37,7 @@ export function SafetyNotice() {
       <p className="text-sm text-muted">
         The school can read every report. If someone is being hurt or is in danger, phone:
       </p>
-      <ul className="flex flex-col">
-        {LINES.map((line) => (
-          <li key={line.number} className="flex flex-wrap items-center gap-x-2 text-sm">
-            {line.name}
-            <a
-              href={`tel:${line.number.replaceAll(" ", "")}`}
-              className="inline-flex min-h-11 items-center text-base font-semibold text-brand-strong underline"
-            >
-              {line.number}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <SafetyNumbers />
     </aside>
   );
 }

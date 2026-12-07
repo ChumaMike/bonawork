@@ -6,7 +6,7 @@ import { begin } from "@/server/request";
 import { MODERATION_DECLINE_REASONS } from "../../../../../database/schema";
 
 const Query = z.object({
-  view: z.enum(["waiting", "decided"]).default("waiting"),
+  view: z.enum(["waiting", "decided", "safety"]).default("waiting"),
   page: z.coerce.number().int().min(0).max(10_000).default(0),
 });
 
@@ -23,6 +23,7 @@ const Body = z.discriminatedUnion("decision", [
     decision: z.literal("decline"),
     reason: z.enum(MODERATION_DECLINE_REASONS),
     note: z.string().trim().max(1000).optional(),
+    hideFromSchool: z.boolean().optional(),
   }),
 ]);
 

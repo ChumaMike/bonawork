@@ -8,7 +8,6 @@ import { TabPanel, Tabs } from "@/components/ui/tabs";
 import { useSession } from "@/data/session";
 import { useQuery } from "@/data/use-query";
 import { ROLE_NAME, formatDay, homeFor } from "@/features/accounts/api";
-import { fileUrl } from "@/features/evidence/upload";
 import { actionText, rand, repairHref, stageText } from "@/features/repairs/api";
 import { readData } from "@/features/schools/api";
 import { useMessages } from "@/i18n";
@@ -21,6 +20,8 @@ import {
   OpenRepair,
 } from "./actions";
 import { ContractorQuotes } from "./contractor-quotes";
+import { Photos } from "./photos";
+import { MarkSafety, SafetyDetails, SafetyList } from "./safety";
 import { STATUS_TEXT } from "./status";
 
 const loadWorkspace = () =>
@@ -98,7 +99,7 @@ function Workspace({
 }) {
   const { session } = useSession();
   const [tab, setTab] = useState<Tab>("now");
-  const { school, reports, team } = workspace;
+  const { school, reports, safety, team } = workspace;
   const inbox = reports.filter((r) => r.status === "new" && r.stage === "needs_prices");
   const repairs = reports.filter((r) => !inbox.includes(r) && !OVER.includes(r.stage));
   const yours = repairs.filter((r) => r.yourMove);
@@ -141,6 +142,7 @@ function Workspace({
 
       <TabPanel id="now" idPrefix="school" active={tab === "now"}>
         <div className="flex flex-col gap-8">
+          <SafetyList concerns={safety} />
           {inbox.length + yours.length === 0 ? (
             <p className="text-lg">Nothing needs the school right now.</p>
           ) : (
@@ -350,14 +352,17 @@ function History({ reports }: { reports: SchoolReport[] }) {
 export function SchoolReportScreen({ id }: { id: string }) {
   return (
     <WithWorkspace>
-      {({ reports }, reload) => {
+      {({ reports, safety }, reload) => {
+        const concern = safety.find((r) => r.id === id);
         const report = reports.find((r) => r.id === id);
         return (
           <div className="page-wrap flex max-w-[760px] flex-col gap-6 py-8 sm:py-12">
             <ButtonLink href="/school" variant="quiet" className="self-start px-0">
               Back to our school
             </ButtonLink>
-            {report ? (
+            {concern ? (
+              <SafetyDetails concern={concern} />
+            ) : report ? (
               <ReportDetails report={report} reload={reload} />
             ) : (
               <p>This report is not in your school&apos;s list.</p>
@@ -409,34 +414,7 @@ function ReportDetails({ report, reload }: { report: SchoolReport; reload: () =>
             ? "The public cannot read this wording yet. BonaWork checks it first. You can start work now."
             : "BonaWork did not publish this wording. The public cannot read it."}
       </p>
-      {report.photos.length > 0 ? (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
-          {report.photos.map((photo, i) => (
-            <li key={photo.id}>
-              <a
-                href={fileUrl(photo.id)}
-                target="_blank"
-                rel="noreferrer"
-                className="flex min-h-11 items-center font-medium underline"
-              >
-                {photo.mediaType === "application/pdf" ||
-                photo.mediaType === "image/heic" ? (
-                  `Open file ${i + 1}`
-                ) : (
-                  // A private file served only to this account; the image optimiser cannot read it.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={fileUrl(photo.id)}
-                    alt={`The problem, ${i + 1}`}
-                    loading="lazy"
-                    className="aspect-square w-full rounded-xl object-cover"
-                  />
-                )}
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <Photos photos={report.photos} />
       {isNew ? (
         <AnswerReport
           report={report}
@@ -454,6 +432,9 @@ function ReportDetails({ report, reload }: { report: SchoolReport; reload: () =>
             {actionText(report)}
           </ButtonLink>
         </>
+      )}
+      {Object.values(report.seats).some(Boolean) ? null : (
+        <MarkSafety reportId={report.id} onDone={reload} />
       )}
     </>
   );

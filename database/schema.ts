@@ -983,6 +983,8 @@ export const reportModeration = pgTable(
     /** True when the public wording differs from the report's own. */
     edited: boolean("edited").notNull().default(false),
     declineReason: text("decline_reason").$type<ModerationDeclineReason>(),
+    /** A safety concern the school itself may not read: it may be about its staff. */
+    hiddenFromSchool: boolean("hidden_from_school").notNull().default(false),
     /** The operator's own note. Operators only. */
     note: text("note"),
     decidedBy: uuid("decided_by")
@@ -994,6 +996,37 @@ export const reportModeration = pgTable(
 );
 
 export type ReportModerationRow = typeof reportModeration.$inferSelect;
+
+export const SAFETY_SERVICES = [
+  "police",
+  "social_development",
+  "child_protection",
+] as const;
+export type SafetyService = (typeof SAFETY_SERVICES)[number];
+
+/**
+ * Who an operator phoned about a safety concern (a report declined as
+ * `safeguarding`). The concern is open until a call is recorded.
+ */
+export const safetyCalls = pgTable(
+  "safety_calls",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    service: text("service").notNull().$type<SafetyService>(),
+    phonedAt: text("phoned_at").notNull(),
+    caseNumber: text("case_number").notNull(),
+    recordedBy: uuid("recorded_by")
+      .notNull()
+      .references(() => users.id),
+    recordedAt: text("recorded_at").notNull(),
+  },
+  (t) => [index("safety_calls_report_idx").on(t.reportId)],
+);
+
+export type SafetyCallRow = typeof safetyCalls.$inferSelect;
 
 /**
  * How many signed-out reports came from one network address or went to one

@@ -7,7 +7,12 @@ import type { WorkQueueItem } from "@/shared";
 import type { InstitutionRow, ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import type { Actor } from "../reports/common";
-import { moderationOf, originalReaders, wordingFor } from "../reports/publication";
+import {
+  isSafetyConcern,
+  moderationOf,
+  originalReaders,
+  wordingFor,
+} from "../reports/publication";
 import {
   gateFor,
   latestMatch,
@@ -143,6 +148,7 @@ export async function listWorkQueue(db: Db, actor: Actor): Promise<WorkQueueItem
   );
   const readers = await originalReaders(db, reports, moderation);
   return ours
+    .filter(({ report, state }) => state || !isSafetyConcern(moderation.get(report.id)))
     .map(({ report, state, picked }) => ({
       issueId: report.id,
       reference: report.reference,

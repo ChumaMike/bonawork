@@ -13,7 +13,8 @@ import { schema, type Db } from "../db";
 import { listMyRepairs, type MyRepair } from "../escrow/mine";
 import { HttpError } from "../http";
 import { loadBundles, requireInstitutionRow, type Actor } from "./common";
-import { wordingFor, type Publication } from "./publication";
+import { isSafetyConcern, wordingFor, type Publication } from "./publication";
+import { callsFor, type SafetyCall } from "./safety";
 
 export interface SchoolReport extends MyRepair {
   category: ReportCategory;
@@ -28,9 +29,23 @@ export interface SchoolReport extends MyRepair {
   photos: { id: string; mediaType: string }[];
 }
 
+/** A report about a person's safety. Never in the repair lists or the downloads. */
+export interface SchoolSafetyConcern {
+  id: string;
+  reference: string;
+  title: string;
+  description: string;
+  location: string;
+  createdAt: string;
+  photos: { id: string; mediaType: string }[];
+  /** BonaWork's last call about it. The case number stays with the operators. */
+  phoned: Pick<SafetyCall, "service" | "phonedAt"> | null;
+}
+
 export interface SchoolWorkspace {
   school: { id: string; name: string; town: string; emis: string | null };
   reports: SchoolReport[];
+  safety: SchoolSafetyConcern[];
   team: { id: string; name: string; you: boolean; state: "active" | "waiting" }[];
 }
 
@@ -53,13 +68,37 @@ export async function schoolWorkspace(db: Db, actor: Actor): Promise<SchoolWorks
     .orderBy(desc(schema.reports.createdAt))
     .limit(200);
   const reports: SchoolReport[] = [];
-  for (const bundle of await loadBundles(db, rows)) {
+  const safety: SchoolSafetyConcern[] = [];
+  const bundles = await loadBundles(db, rows);
+  const calls = await callsFor(
+    db,
+    bundles.flatMap((b) => (isSafetyConcern(b.moderation) ? [b.moderation!] : [])),
+  );
+  for (const bundle of bundles) {
     const { report } = bundle;
+    const concern = !school.sample && isSafetyConcern(bundle.moderation);
+    const photos = bundle.evidence
+      .filter((e) => e.purpose === "problem")
+      .map((e) => ({ id: e.id, mediaType: e.mediaType }));
+    if (concern && bundle.readerIds.has(actor.id)) {
+      const last = calls.get(report.id)?.at(-1);
+      safety.push({
+        id: report.id,
+        reference: report.reference,
+        title: report.title,
+        description: report.description,
+        location: report.location,
+        createdAt: report.createdAt,
+        photos,
+        phoned: last ? { service: last.service, phonedAt: last.phonedAt } : null,
+      });
+    }
     const repair = repairs.get(report.id);
-    // A report an operator kept from the school is not in the school's lists.
-    const readable = school.sample || bundle.readerIds.has(actor.id);
+    const readable = school.sample || concern || bundle.readerIds.has(actor.id);
     if (!repair || !readable) continue;
     const wording = wordingFor(report, school, bundle.moderation);
+    // A repair already under way goes on, without the concern's words.
+    const words = concern ? wording : report;
     const status: SchoolStatus = bundle.disputed
       ? "disputed"
       : report.status === "submitted"
@@ -75,17 +114,16 @@ export async function schoolWorkspace(db: Db, actor: Actor): Promise<SchoolWorks
                 : "open";
     reports.push({
       ...repair,
+      title: words.title,
       category: report.category,
-      description: report.description,
-      location: report.location,
+      description: words.description,
+      location: words.location,
       impact: report.impact,
       status,
       updatedAt: report.updatedAt,
       publication: wording.publication,
       publicTitle: wording.title,
-      photos: bundle.evidence
-        .filter((e) => e.purpose === "problem")
-        .map((e) => ({ id: e.id, mediaType: e.mediaType })),
+      photos: concern ? [] : photos,
     });
   }
   const people = await db
@@ -111,6 +149,7 @@ export async function schoolWorkspace(db: Db, actor: Actor): Promise<SchoolWorks
       emis: school.externalRef,
     },
     reports,
+    safety,
     team: people
       .filter((p) => !p.suspendedAt)
       .map((p) => ({

@@ -1,8 +1,9 @@
 import { readData } from "@/features/schools/api";
+import type { SafetyService } from "../../../database/schema";
 import type { ModerationDecision, ModerationItem } from "@/server/reports/moderation";
 
 export type { ModerationDecision, ModerationItem };
-export type View = "waiting" | "decided";
+export type View = "waiting" | "decided" | "safety";
 
 export const REASONS = [
   ["safeguarding", "It is about abuse, violence or a child in danger"],
@@ -17,13 +18,28 @@ export const loadReports = (view: View, page: number) =>
   fetch(`/api/reports/moderation?view=${view}&page=${page}`, {
     credentials: "same-origin",
   }).then((r) =>
-    readData<{ items: ModerationItem[]; waiting: number; more: boolean }>(r),
+    readData<{
+      items: ModerationItem[];
+      waiting: number;
+      safetyOpen: number;
+      more: boolean;
+    }>(r),
   );
 
 export const decide = (reportId: string, decision: ModerationDecision) =>
-  fetch("/api/reports/moderation", {
+  post("/api/reports/moderation", { reportId, ...decision });
+
+export const recordCall = (call: {
+  reportId: string;
+  service: SafetyService;
+  phonedAt: string;
+  caseNumber: string;
+}) => post("/api/reports/safety-calls", call);
+
+const post = (url: string, body: object) =>
+  fetch(url, {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ reportId, ...decision }),
+    body: JSON.stringify(body),
   }).then((r) => readData<unknown>(r));

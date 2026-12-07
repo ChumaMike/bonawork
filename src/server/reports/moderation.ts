@@ -4,7 +4,7 @@
  * cannot bury a report about itself. The report's own text never changes, and
  * a decision can be made again. Every decision is in the activity record.
  */
-import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 
 import type { ReportCategory } from "@/shared";
 
@@ -15,6 +15,8 @@ import type {
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
 import { newId, nowIso, requireReport } from "./common";
+import { isSafetyConcern } from "./publication";
+import { callsFor, concernIsOpen, type SafetyCall } from "./safety";
 
 interface OperatorActor {
   id: string;
@@ -30,7 +32,13 @@ export type ModerationDecision =
       description: string;
       location: string;
     }
-  | { decision: "decline"; reason: ModerationDeclineReason; note?: string };
+  | {
+      decision: "decline";
+      reason: ModerationDeclineReason;
+      note?: string;
+      /** Safety concerns only. Left out: as it was, and hidden when newly marked. */
+      hideFromSchool?: boolean;
+    };
 
 export interface ModerationItem {
   id: string;
@@ -50,7 +58,10 @@ export interface ModerationItem {
     reason: ModerationDeclineReason | null;
     note: string | null;
     decidedAt: string;
+    hiddenFromSchool: boolean;
   } | null;
+  /** The calls made about a safety concern since it was marked. */
+  calls: SafetyCall[];
 }
 
 function requireRealOperator(actor: OperatorActor): void {
@@ -59,11 +70,19 @@ function requireRealOperator(actor: OperatorActor): void {
   }
 }
 
-/** Reports at real schools: the ones waiting (oldest first), or the ones decided. */
+/**
+ * Reports at real schools: the ones waiting (oldest first), the ones decided,
+ * or the safety concerns (the ones nobody has phoned about first).
+ */
 export async function listModeration(
   db: Db,
-  input: { actor: OperatorActor; view: "waiting" | "decided"; page?: number },
-): Promise<{ items: ModerationItem[]; waiting: number; more: boolean }> {
+  input: { actor: OperatorActor; view: "waiting" | "decided" | "safety"; page?: number },
+): Promise<{
+  items: ModerationItem[];
+  waiting: number;
+  safetyOpen: number;
+  more: boolean;
+}> {
   requireRealOperator(input.actor);
   const size = 25;
   const waiting = input.view === "waiting";
@@ -87,6 +106,7 @@ export async function listModeration(
     eq(schema.institutions.sample, false),
     isNull(schema.reportModeration.reportId),
   );
+  const safety = eq(schema.reportModeration.declineReason, "safeguarding");
   const rows = await base()
     .where(
       waiting
@@ -94,10 +114,20 @@ export async function listModeration(
         : and(
             eq(schema.institutions.sample, false),
             isNotNull(schema.reportModeration.reportId),
+            input.view === "safety"
+              ? safety
+              : or(
+                  isNull(schema.reportModeration.declineReason),
+                  ne(schema.reportModeration.declineReason, "safeguarding"),
+                ),
           ),
     )
     .orderBy(
-      waiting ? schema.reports.createdAt : desc(schema.reportModeration.decidedAt),
+      ...(waiting
+        ? [schema.reports.createdAt]
+        : input.view === "safety"
+          ? [desc(concernIsOpen), schema.reportModeration.decidedAt]
+          : [desc(schema.reportModeration.decidedAt)]),
       schema.reports.id,
     )
     .limit(size + 1)
@@ -114,8 +144,17 @@ export async function listModeration(
       eq(schema.reportModeration.reportId, schema.reports.id),
     )
     .where(undecided);
+  const [open] = await db
+    .select({ n: count() })
+    .from(schema.reportModeration)
+    .where(and(safety, concernIsOpen));
+  const calls = await callsFor(
+    db,
+    rows.flatMap((r) => (isSafetyConcern(r.moderation) ? [r.moderation!] : [])),
+  );
   return {
     waiting: Number(total?.n ?? 0),
+    safetyOpen: Number(open?.n ?? 0),
     more: rows.length > size,
     items: rows.slice(0, size).map(({ report, school, moderation }) => ({
       id: report.id,
@@ -136,8 +175,10 @@ export async function listModeration(
             reason: moderation.declineReason,
             note: moderation.note,
             decidedAt: moderation.decidedAt,
+            hiddenFromSchool: moderation.hiddenFromSchool,
           }
         : null,
+      calls: calls.get(report.id) ?? [],
     })),
   };
 }
@@ -158,6 +199,13 @@ export async function decidePublication(
       throw new HttpError("conflict", "Walk-through reports are not part of approval.");
     }
     const at = nowIso();
+    const [before] = await tx
+      .select()
+      .from(schema.reportModeration)
+      .where(eq(schema.reportModeration.reportId, report.id));
+    const safety = decision.decision === "decline" && decision.reason === "safeguarding";
+    // Hiding or showing a concern again does not reopen it.
+    const still = safety && isSafetyConcern(before);
     const approve = decision.decision === "approve";
     const edited =
       approve &&
@@ -173,8 +221,10 @@ export async function decidePublication(
       edited,
       declineReason: approve ? null : decision.reason,
       note: approve ? null : decision.note?.trim() || null,
+      hiddenFromSchool:
+        safety && (decision.hideFromSchool ?? (still ? before.hiddenFromSchool : true)),
       decidedBy: input.actor.id,
-      decidedAt: at,
+      decidedAt: still ? before.decidedAt : at,
     };
     await tx
       .insert(schema.reportModeration)
@@ -190,7 +240,9 @@ export async function decidePublication(
       subjectId: report.id,
       summary: approve
         ? `Approved the public wording of ${report.reference}${edited ? ", with edits" : ""}.`
-        : `Declined to publish the wording of ${report.reference}.`,
+        : safety
+          ? `Marked ${report.reference} as a safety concern${row.hiddenFromSchool ? ", hidden from the school" : ""}.`
+          : `Declined to publish the wording of ${report.reference}.`,
       at,
     });
     return row;

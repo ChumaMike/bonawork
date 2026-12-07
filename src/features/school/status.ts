@@ -10,3 +10,10 @@ export const STATUS_TEXT: Record<SchoolStatus, string> = {
   disputed: "Disputed",
   declined: "Declined by the school",
 };
+
+/** Who is phoned about a safety concern. */
+export const SAFETY_SERVICE_NAME = {
+  police: "the police",
+  social_development: "Social Development",
+  child_protection: "a child protection organisation",
+} as const;

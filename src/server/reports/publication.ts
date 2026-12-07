@@ -11,9 +11,9 @@
  * sentence written by code instead.
  *
  * Who reads the original: the repair's own school, the people seated on the
- * repair, the person who reported it, and oversight. When an operator declines
- * a report as a safeguarding matter, only the reporter and oversight do: the
- * report may be about someone at the school.
+ * repair, the person who reported it, and oversight. A safety concern (declined
+ * as `safeguarding`) is closed to the seated people, and to the school as well
+ * when an operator hides it: it may be about someone at the school.
  *
  * The walk-through's sample schools are not part of this.
  */
@@ -100,6 +100,11 @@ export const publicEventText = (event: Pick<CaseEventRow, "type" | "statusTo">):
 export const PUBLIC_PROTECTION_TEXT =
   "The school recorded a step to keep people safe until the repair is done.";
 
+/** A report about a person's safety, not a repair. It has its own list. */
+export const isSafetyConcern = (
+  moderation: Pick<ReportModerationRow, "declineReason"> | null | undefined,
+): boolean => moderation?.declineReason === "safeguarding";
+
 /** The decisions on these reports, by report id. */
 export async function moderationOf(
   db: Db,
@@ -161,18 +166,19 @@ export async function originalReaders(
   for (const report of reports) {
     const readers = out.get(report.id)!;
     if (report.reporterId) readers.add(report.reporterId);
-    const safeguarding = moderation.get(report.id)?.declineReason === "safeguarding";
+    const decision = moderation.get(report.id) ?? null;
+    const hidden = isSafetyConcern(decision) && decision!.hiddenFromSchool;
     for (const person of people) {
       const own = person.institutionId === report.institutionId;
       const oversight =
         person.operator ||
         (person.role === "district_official" && (!person.institutionId || own));
       const school = person.role === "school_admin" && own;
-      if (oversight || (school && !safeguarding)) readers.add(person.id);
+      if (oversight || (school && !hidden)) readers.add(person.id);
       // A school account that opened the report itself still follows the rule above.
       else if (school) readers.delete(person.id);
     }
-    if (safeguarding) continue;
+    if (isSafetyConcern(decision)) continue;
     for (const seat of seats) if (seat.reportId === report.id) readers.add(seat.userId);
   }
   return out;

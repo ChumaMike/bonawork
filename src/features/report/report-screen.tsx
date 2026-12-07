@@ -24,6 +24,7 @@ import { useMessages } from "@/i18n";
 import { clearDraft, emptyDraft, readDraft, saveDraft, type Draft } from "./draft-store";
 import { PhotoPicker, Thumb } from "./photo-picker";
 import { clearPhotos, loadPhotos, savePhotos } from "./photo-store";
+import { AboutStep } from "./about-step";
 import { SafetyNotice } from "./safety-notice";
 import { sendReport } from "./send";
 import { SentPanel } from "./sent-panel";
@@ -126,6 +127,12 @@ function CommunityReport() {
           anonymous={draft.anonymous}
           onPhotoSent={photoSent}
           onNew={startAgain}
+        />
+      ) : !draft.broken ? (
+        <AboutStep
+          onBroken={() => change({ broken: true })}
+          // Nothing about this choice, or a report begun before it, stays on the phone.
+          onDanger={startAgain}
         />
       ) : (
         <>
@@ -377,16 +384,14 @@ function Steps({
         </p>
       ) : null}
       <div className="flex gap-3">
-        {step > 0 ? (
-          <Button
-            size="lg"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => go(step - 1)}
-          >
-            Back
-          </Button>
-        ) : null}
+        <Button
+          size="lg"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => (step > 0 ? go(step - 1) : change({ broken: false }))}
+        >
+          Back
+        </Button>
         {step < 3 ? (
           <Button size="lg" onClick={forward} className="flex-1">
             {step === 2 && photos.length === 0 ? "Continue without a photo" : "Continue"}

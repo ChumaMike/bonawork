@@ -8,6 +8,7 @@ import { formatDay } from "@/features/accounts/api";
 import { control } from "@/features/accounts/form";
 import { OperatorGate, OperatorHeading } from "@/features/accounts/operator-screen";
 import { useMessages } from "@/i18n";
+import { SafetyCallForm } from "./safety-call";
 import {
   REASONS,
   decide,
@@ -36,10 +37,10 @@ function Reports() {
     <div className="page-wrap flex flex-col gap-8 py-10 sm:py-14">
       <OperatorHeading
         title="Reports to check"
-        lead="The school already reads each report in full. The public reads only the words you approve. Take out names and anything that points to one child."
+        lead="The school reads new reports in full. The public reads only the words you approve. Take out names and anything that points to one child."
       />
       <div className="flex flex-wrap gap-2" role="group" aria-label="Which reports">
-        {(["waiting", "decided"] as const).map((v) => (
+        {(["waiting", "safety", "decided"] as const).map((v) => (
           <Button
             key={v}
             size="sm"
@@ -52,7 +53,9 @@ function Reports() {
           >
             {v === "decided"
               ? "Decided"
-              : `Waiting${query.data ? ` (${query.data.waiting})` : ""}`}
+              : v === "safety"
+                ? `Safety${query.data ? ` (${query.data.safetyOpen})` : ""}`
+                : `Waiting${query.data ? ` (${query.data.waiting})` : ""}`}
           </Button>
         ))}
       </div>
@@ -71,7 +74,9 @@ function Reports() {
         <p>
           {view === "waiting"
             ? "No report is waiting on this page. New ones show here as they come in."
-            : "No decisions yet."}
+            : view === "safety"
+              ? "No safety concerns."
+              : "No decisions yet."}
         </p>
       ) : (
         <ul className="flex flex-col gap-5">
@@ -112,7 +117,9 @@ function ReportToCheck({ item, onDone }: { item: ModerationItem; onDone: () => v
   const [location, setLocation] = useState(past?.publicLocation ?? item.location);
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState<Reason | "">("");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(past?.note ?? "");
+  const safety = past?.reason === "safeguarding";
+  const [hide, setHide] = useState(safety ? past.hiddenFromSchool : true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const edited =
@@ -146,7 +153,12 @@ function ReportToCheck({ item, onDone }: { item: ModerationItem; onDone: () => v
 
   function decline() {
     if (!reason) return setError("Choose a reason.");
-    void save({ decision: "decline", reason, note });
+    void save({
+      decision: "decline",
+      reason,
+      note,
+      ...(reason === "safeguarding" ? { hideFromSchool: hide } : {}),
+    });
   }
 
   return (
@@ -164,7 +176,9 @@ function ReportToCheck({ item, onDone }: { item: ModerationItem; onDone: () => v
         <p className="font-medium">
           {past.state === "approved"
             ? `Public${past.edited ? ", with edited words" : ""}.`
-            : `Not public. ${REASONS.find(([id]) => id === past.reason)?.[1] ?? ""}.`}
+            : safety
+              ? `Safety concern. ${past.hiddenFromSchool ? "The school cannot read it." : "The school can read it."}`
+              : `Not public. ${REASONS.find(([id]) => id === past.reason)?.[1] ?? ""}.`}
           {past.note ? ` Note: ${past.note}` : ""}
         </p>
       ) : null}
@@ -174,6 +188,7 @@ function ReportToCheck({ item, onDone }: { item: ModerationItem; onDone: () => v
         <p className="break-words whitespace-pre-line">{item.description}</p>
         {item.location ? <p className="break-words">Place: {item.location}</p> : null}
       </div>
+      {safety ? <SafetyCallForm item={item} onDone={onDone} /> : null}
       {!open ? (
         <Button
           variant="secondary"
@@ -201,11 +216,25 @@ function ReportToCheck({ item, onDone }: { item: ModerationItem; onDone: () => v
             </select>
           </label>
           {reason === "safeguarding" ? (
-            <p className="rounded-xl border-2 border-danger p-3">
-              This also hides the report from the school from now on. The school may
-              already have read it. BonaWork does not pass it to anyone: phone Childline
-              on 116, or the police on 10111 if someone is in danger now.
-            </p>
+            <div className="flex flex-col gap-2 rounded-xl border-2 border-danger p-3">
+              <p>
+                The app does not pass this to anyone. Phone the police on 10111 or a
+                social worker today, then record the call under Safety.
+              </p>
+              <label className="flex min-h-11 items-center gap-3 font-medium">
+                <input
+                  type="checkbox"
+                  checked={hide}
+                  onChange={(e) => setHide(e.target.checked)}
+                  className="size-5 accent-[var(--color-brand)]"
+                />
+                Hide it from the school
+              </label>
+              <p className="text-sm text-muted">
+                Keep this ticked if it may be about someone who works there. The school
+                may already have read it.
+              </p>
+            </div>
           ) : null}
           <label className="flex flex-col gap-1.5 font-medium">
             Note for operators (optional)

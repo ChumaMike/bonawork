@@ -9,6 +9,8 @@ import type { Sent } from "./send";
 export interface Draft {
   /** Sent with the report, so sending it again never makes a second one. */
   key: string;
+  /** Set once the person said the report is about something broken. */
+  broken?: boolean;
   step: number;
   school: ListedSchool | null;
   category: IssueCategory | "";
