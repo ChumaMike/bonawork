@@ -45,7 +45,7 @@ export function getSolanaRpc(url = solanaRpcUrl()): BonaRpc {
 
 // --------------------------------------------------------------------- errors
 
-/** The network could not be reached or did not answer. Nothing is known to have changed. */
+/** The network could not be reached before anything was sent, so nothing changed. */
 export class SolanaUnavailableError extends Error {
   constructor(detail?: string) {
     super(
@@ -53,6 +53,24 @@ export class SolanaUnavailableError extends Error {
         (detail ? ` (${detail})` : ""),
     );
     this.name = "SolanaUnavailableError";
+  }
+}
+
+/**
+ * A signed transaction was handed to the network and the outcome is not known.
+ * It may still go through. Read the chain before sending another one.
+ */
+export class SolanaOutcomeUnknownError extends Error {
+  readonly signature: Signature;
+  /** After this block height the transaction can no longer go through. */
+  readonly lastValidBlockHeight: bigint;
+  constructor(signature: Signature, lastValidBlockHeight: bigint) {
+    super(
+      "This was sent, but Solana has not confirmed it yet. It may still go through. Wait two minutes and reload this page before you try again.",
+    );
+    this.name = "SolanaOutcomeUnknownError";
+    this.signature = signature;
+    this.lastValidBlockHeight = lastValidBlockHeight;
   }
 }
 
@@ -248,9 +266,32 @@ function stringifyError(error: unknown): string {
 
 export type ConfirmOptions = { timeoutMs?: number; pollMs?: number };
 
+/** What the network knows about a signature. Throws if the transaction failed. */
+async function readStatus(
+  rpc: BonaRpc,
+  signature: Signature,
+  searchTransactionHistory: boolean,
+): Promise<"confirmed" | "seen" | "absent"> {
+  const { value } = await withRetry(() =>
+    rpc.getSignatureStatuses([signature], { searchTransactionHistory }).send(),
+  );
+  const status = value[0];
+  if (!status) return "absent";
+  if (status.err) {
+    const code = findCustomErrorCode(status.err);
+    if (code !== null) throw new BonaProgramFailure(code, [], signature);
+    throw new SolanaTransactionError(stringifyError(status.err), [], signature);
+  }
+  return status.confirmationStatus === "confirmed" ||
+    status.confirmationStatus === "finalized"
+    ? "confirmed"
+    : "seen";
+}
+
 /**
  * Polls signature status until the transaction is confirmed, fails, or its
- * blockhash expires. No websocket needed.
+ * blockhash expires. No websocket needed. When the network stops answering or
+ * time runs out, the outcome is unknown: it never claims that nothing moved.
  */
 export async function confirmSignature(
   rpc: BonaRpc,
@@ -259,38 +300,33 @@ export async function confirmSignature(
   { timeoutMs = 90_000, pollMs = 1_200 }: ConfirmOptions = {},
 ): Promise<void> {
   const started = Date.now();
-  while (Date.now() - started < timeoutMs) {
-    const { value } = await withRetry(() =>
-      rpc.getSignatureStatuses([signature], { searchTransactionHistory: false }).send(),
-    );
-    const status = value[0];
-    if (status) {
-      if (status.err) {
-        const code = findCustomErrorCode(status.err);
-        if (code !== null) throw new BonaProgramFailure(code, [], signature);
-        throw new SolanaTransactionError(stringifyError(status.err), [], signature);
-      }
-      if (
-        status.confirmationStatus === "confirmed" ||
-        status.confirmationStatus === "finalized"
-      ) {
-        return;
-      }
-    } else {
-      const height = await withRetry(() =>
-        rpc.getBlockHeight({ commitment: "confirmed" }).send(),
-      );
-      if (height > lastValidBlockHeight) {
-        throw new SolanaTransactionError(
-          "the transaction expired before it was confirmed",
-          [],
-          signature,
+  try {
+    while (Date.now() - started < timeoutMs) {
+      const status = await readStatus(rpc, signature, false);
+      if (status === "confirmed") return;
+      if (status === "absent") {
+        const height = await withRetry(() =>
+          rpc.getBlockHeight({ commitment: "finalized" }).send(),
         );
+        if (height > lastValidBlockHeight) {
+          // It can have landed between the two reads, so look once more.
+          const last = await readStatus(rpc, signature, true);
+          if (last === "confirmed") return;
+          if (last === "absent") {
+            throw new SolanaTransactionError(
+              "the transaction expired before it was confirmed",
+              [],
+              signature,
+            );
+          }
+        }
       }
+      await sleep(pollMs);
     }
-    await sleep(pollMs);
+  } catch (error) {
+    if (!(error instanceof SolanaUnavailableError)) throw error;
   }
-  throw new SolanaUnavailableError(`no confirmation for ${signature} in time`);
+  throw new SolanaOutcomeUnknownError(signature, lastValidBlockHeight);
 }
 
 /**
@@ -306,23 +342,32 @@ export async function sendAndConfirm(
   const wire: Base64EncodedWireTransaction = getBase64EncodedWireTransaction(
     built.transaction,
   );
+  // An attempt whose answer was lost may have reached the network. From then
+  // on only the chain can say what happened, even if a later attempt is refused.
+  let answerLost = false;
   try {
-    await withRetry(() =>
-      rpc
-        .sendTransaction(wire, {
-          encoding: "base64",
-          preflightCommitment: "confirmed",
-          maxRetries: BigInt(3),
-        })
-        .send(),
-    );
+    await withRetry(async () => {
+      try {
+        await rpc
+          .sendTransaction(wire, {
+            encoding: "base64",
+            preflightCommitment: "confirmed",
+            maxRetries: BigInt(3),
+          })
+          .send();
+      } catch (error) {
+        if (isTransientRpcError(error)) answerLost = true;
+        throw error;
+      }
+    });
   } catch (error) {
-    if (error instanceof SolanaUnavailableError) throw error;
-    const code = findCustomErrorCode(error);
-    const logs =
-      ((error as { context?: { logs?: string[] } })?.context?.logs as string[]) ?? [];
-    if (code !== null) throw new BonaProgramFailure(code, logs);
-    throw new SolanaTransactionError((error as Error)?.message ?? String(error), logs);
+    if (!answerLost) {
+      const code = findCustomErrorCode(error);
+      const logs =
+        ((error as { context?: { logs?: string[] } })?.context?.logs as string[]) ?? [];
+      if (code !== null) throw new BonaProgramFailure(code, logs);
+      throw new SolanaTransactionError((error as Error)?.message ?? String(error), logs);
+    }
   }
   await confirmSignature(rpc, signature, built.lastValidBlockHeight, options);
   return signature;

@@ -12,12 +12,14 @@ import {
 } from "./escrow-service";
 import {
   BonaProgramFailure,
+  SolanaOutcomeUnknownError,
   SolanaTransactionError,
   SolanaUnavailableError,
 } from "./rpc";
 
 export type SolanaErrorKind =
   | "network_unavailable"
+  | "outcome_unknown"
   | "program_refused"
   | "guardian_rejected"
   | "invalid_state"
@@ -36,6 +38,8 @@ export function describeSolanaError(error: unknown): {
 } {
   if (error instanceof SolanaUnavailableError)
     return { kind: "network_unavailable", message: error.message };
+  if (error instanceof SolanaOutcomeUnknownError)
+    return { kind: "outcome_unknown", message: error.message };
   if (error instanceof BonaProgramFailure)
     return {
       kind: "program_refused",
