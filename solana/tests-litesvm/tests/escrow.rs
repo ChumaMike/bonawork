@@ -305,10 +305,9 @@ impl World {
         }
     }
 
-    fn create(&mut self, args: &CreateEscrowArgs) -> Result<Case, String> {
-        let c = self.case_for(args);
+    fn create_ix(&self, c: &Case, args: &CreateEscrowArgs) -> Instruction {
         let reviewer = Address::new_from_array(args.reviewer);
-        let ix = Instruction {
+        Instruction {
             program_id: program(),
             accounts: vec![
                 mws(self.admin.pubkey()),
@@ -324,7 +323,12 @@ impl World {
                 ro(addr(SYSTEM_PROGRAM)),
             ],
             data: data("create_escrow", args),
-        };
+        }
+    }
+
+    fn create(&mut self, args: &CreateEscrowArgs) -> Result<Case, String> {
+        let c = self.case_for(args);
+        let ix = self.create_ix(&c, args);
         send(&mut self.svm, &self.fee, &[ix], &[&self.admin])?;
         Ok(c)
     }
@@ -1418,4 +1422,121 @@ fn t38_one_repair_holds_at_most_r100_000() {
     expect_err(w.create(&args).map(|_| ()), "EscrowTooLarge");
     args.amounts = [cap - 1, 1];
     w.create(&args).unwrap();
+}
+
+const TOKEN_2022: &str = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+
+fn ata_2022(owner: &Address, mint: &Address) -> Address {
+    Address::find_program_address(
+        &[owner.as_ref(), addr(TOKEN_2022).as_ref(), mint.as_ref()],
+        &addr(ATA_PROGRAM),
+    )
+    .0
+}
+
+/// Turns the world's mint into a Token-2022 mint with these extensions: (type, length).
+fn use_token_2022(w: &mut World, extensions: &[(u16, usize)]) {
+    let mut account = w.svm.get_account(&w.mint).unwrap();
+    account.owner = addr(TOKEN_2022);
+    account.lamports = 1_000_000_000;
+    account.data.resize(165, 0);
+    account.data.push(1);
+    for (kind, len) in extensions {
+        account.data.extend(kind.to_le_bytes());
+        account.data.extend((*len as u16).to_le_bytes());
+        account.data.extend(vec![0; *len]);
+    }
+    let mint = w.mint;
+    w.svm.set_account(mint, account).unwrap();
+}
+
+/// The same instruction with the Token-2022 program and the owners' Token-2022 accounts.
+fn on_2022(w: &World, mut ix: Instruction, owners: &[Address]) -> Instruction {
+    for meta in ix.accounts.iter_mut() {
+        if meta.pubkey == addr(TOKEN_PROGRAM) {
+            meta.pubkey = addr(TOKEN_2022);
+        }
+        for owner in owners {
+            if meta.pubkey == ata(owner, &w.mint) {
+                meta.pubkey = ata_2022(owner, &w.mint);
+            }
+        }
+    }
+    ix
+}
+
+fn create_2022(w: &mut World) -> Result<Case, String> {
+    let args = w.default_args(1);
+    let c = w.case_for(&args);
+    let ix = on_2022(w, w.create_ix(&c, &args), &[c.escrow]);
+    send(&mut w.svm, &w.fee, &[ix], &[&w.admin])?;
+    Ok(Case { vault: ata_2022(&c.escrow, &w.mint), ..c })
+}
+
+fn activate_2022(w: &mut World, c: &Case) -> Result<(), String> {
+    let ix = Instruction {
+        program_id: program(),
+        accounts: vec![mw(c.escrow), ro(c.vault), ro(w.mint), ro(addr(TOKEN_2022))],
+        data: disc("activate_funding"),
+    };
+    send(&mut w.svm, &w.fee, &[ix], &[])
+}
+
+fn amount_in(w: &World, token_account: &Address) -> u64 {
+    let data = w.svm.get_account(token_account).unwrap().data;
+    u64::from_le_bytes(data[64..72].try_into().unwrap())
+}
+
+/// Puts the full amount in the vault by writing its balance.
+fn fill_vault(w: &mut World, c: &Case) {
+    let mut vault = w.svm.get_account(&c.vault).unwrap();
+    vault.data[64..72].copy_from_slice(&(MATERIALS + COMPLETION).to_le_bytes());
+    w.svm.set_account(c.vault, vault).unwrap();
+}
+
+#[test]
+fn t39_a_safe_token_2022_mint_can_be_held_and_paid_out() {
+    let mut w = World::new();
+    // Close authority, metadata pointer and metadata: what ZARP has.
+    use_token_2022(&mut w, &[(3, 32), (18, 64), (19, 100)]);
+    let c = create_2022(&mut w).unwrap();
+    fill_vault(&mut w, &c);
+    activate_2022(&mut w, &c).unwrap();
+    w.claim(&c, 0, 0, 10).unwrap();
+    w.verify(&c, 0, 1, 10).unwrap();
+    let after = w.now() + i64::from(CHALLENGE) + 1;
+    set_time(&mut w.svm, after);
+    let stranger = w.stranger.insecure_clone();
+    sol(&mut w.svm, &stranger.pubkey());
+    let payee = w.payee(&c, 0);
+    let ix = on_2022(&w, w.release_ix(&c, 0, &stranger.pubkey(), &payee, &c.vault), &[payee]);
+    send(&mut w.svm, &w.fee, &[ix], &[&stranger]).unwrap();
+    assert_eq!(amount_in(&w, &ata_2022(&payee, &w.mint)), MATERIALS);
+    assert_eq!(amount_in(&w, &c.vault), COMPLETION);
+}
+
+#[test]
+fn t40_unsafe_token_2022_mints_are_refused() {
+    // Interest, permanent delegate and transfer hook, alone or after a safe extension.
+    for (kind, len) in [(10, 52), (12, 32), (14, 64)] {
+        for extensions in [vec![(kind, len)], vec![(18, 64), (kind, len)]] {
+            let mut w = World::new();
+            use_token_2022(&mut w, &extensions);
+            expect_err(create_2022(&mut w).map(|_| ()), "UnsafeMint");
+        }
+    }
+}
+
+#[test]
+fn t41_a_mint_that_turns_unsafe_before_funding_is_refused() {
+    let mut w = World::new();
+    use_token_2022(&mut w, &[(18, 64)]);
+    let c = create_2022(&mut w).unwrap();
+    fill_vault(&mut w, &c);
+    let mut mint = w.svm.get_account(&w.mint).unwrap();
+    mint.data.truncate(82);
+    let address = w.mint;
+    w.svm.set_account(address, mint).unwrap();
+    use_token_2022(&mut w, &[(12, 32)]);
+    expect_err(activate_2022(&mut w, &c), "UnsafeMint");
 }
