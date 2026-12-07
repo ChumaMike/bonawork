@@ -173,7 +173,7 @@ export const migrations: BundledMigration[] = [
   {
     "tag": "0008_adorable_red_ghost",
     "when": 1796117491120,
-    "hash": "801c6f86b73cac8d880bce81b35d48657b9c958f5b4864e1dcc01da9263f0eea",
+    "hash": "b9a7aae19e56c6c7c585c104b7672a9f6ab05971ca59ecffac2c3cd58336cdda",
     "statements": [
       "ALTER TABLE \"institutions\" ADD COLUMN \"sample\" boolean DEFAULT false NOT NULL;",
       "UPDATE \"institutions\" SET \"sample\" = true;"
@@ -250,6 +250,31 @@ export const migrations: BundledMigration[] = [
       "ALTER TABLE \"account_links\" ADD CONSTRAINT \"account_links_organisation_id_organisations_id_fk\" FOREIGN KEY (\"organisation_id\") REFERENCES \"public\".\"organisations\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"users\" ADD CONSTRAINT \"users_organisation_id_organisations_id_fk\" FOREIGN KEY (\"organisation_id\") REFERENCES \"public\".\"organisations\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "-- Every account that existed before approvals was made under the old rule and counts as approved.\nUPDATE \"users\" SET \"approved_at\" = \"created_at\";"
+    ]
+  },
+  {
+    "tag": "0014_lumpy_omega_flight",
+    "when": 1796598494074,
+    "hash": "420f6b27efa2bb080fa4afaa2fb40d7239d0eccd1b3ed83d4c68d5b32a44d3b0",
+    "statements": [
+      "CREATE TABLE \"data_requests\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"user_id\" uuid,\n\t\"contact\" text,\n\t\"details\" text DEFAULT '' NOT NULL,\n\t\"status\" text NOT NULL,\n\t\"created_at\" text NOT NULL,\n\t\"logged_by\" uuid,\n\t\"closed_at\" text,\n\t\"closed_by\" uuid,\n\t\"outcome\" text\n);",
+      "CREATE TABLE \"email_messages\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"user_id\" uuid,\n\t\"link_id\" uuid,\n\t\"to_address\" text NOT NULL,\n\t\"dedupe_key\" text NOT NULL,\n\t\"payload\" text,\n\t\"status\" text NOT NULL,\n\t\"attempts\" integer DEFAULT 0 NOT NULL,\n\t\"last_error\" text,\n\t\"provider_id\" text,\n\t\"created_at\" text NOT NULL,\n\t\"updated_at\" text NOT NULL,\n\t\"next_attempt_at\" text NOT NULL,\n\t\"expires_at\" text NOT NULL\n);",
+      "CREATE TABLE \"evidence_removals\" (\n\t\"evidence_id\" uuid PRIMARY KEY NOT NULL,\n\t\"removed_by\" uuid NOT NULL,\n\t\"reason\" text NOT NULL,\n\t\"removed_at\" text NOT NULL,\n\t\"bytes_deleted_at\" text\n);",
+      "CREATE TABLE \"job_runs\" (\n\t\"name\" text PRIMARY KEY NOT NULL,\n\t\"started_at\" text NOT NULL,\n\t\"ok_at\" text,\n\t\"last_error\" text\n);",
+      "CREATE TABLE \"policy_acceptances\" (\n\t\"user_id\" uuid NOT NULL,\n\t\"document\" text NOT NULL,\n\t\"version\" text NOT NULL,\n\t\"accepted_at\" text NOT NULL,\n\tCONSTRAINT \"policy_acceptances_user_id_document_version_pk\" PRIMARY KEY(\"user_id\",\"document\",\"version\")\n);",
+      "CREATE TABLE \"two_step_logins\" (\n\t\"user_id\" uuid PRIMARY KEY NOT NULL,\n\t\"secret\" text NOT NULL,\n\t\"confirmed_at\" text,\n\t\"last_step\" integer DEFAULT 0 NOT NULL,\n\t\"recovery_hashes\" jsonb DEFAULT '[]'::jsonb NOT NULL,\n\t\"failed\" integer DEFAULT 0 NOT NULL,\n\t\"locked_until\" text,\n\t\"created_at\" text NOT NULL\n);",
+      "ALTER TABLE \"data_requests\" ADD CONSTRAINT \"data_requests_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"data_requests\" ADD CONSTRAINT \"data_requests_logged_by_users_id_fk\" FOREIGN KEY (\"logged_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"data_requests\" ADD CONSTRAINT \"data_requests_closed_by_users_id_fk\" FOREIGN KEY (\"closed_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"email_messages\" ADD CONSTRAINT \"email_messages_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"email_messages\" ADD CONSTRAINT \"email_messages_link_id_account_links_id_fk\" FOREIGN KEY (\"link_id\") REFERENCES \"public\".\"account_links\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"evidence_removals\" ADD CONSTRAINT \"evidence_removals_evidence_id_evidence_commitments_id_fk\" FOREIGN KEY (\"evidence_id\") REFERENCES \"public\".\"evidence_commitments\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"evidence_removals\" ADD CONSTRAINT \"evidence_removals_removed_by_users_id_fk\" FOREIGN KEY (\"removed_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"policy_acceptances\" ADD CONSTRAINT \"policy_acceptances_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"two_step_logins\" ADD CONSTRAINT \"two_step_logins_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "CREATE INDEX \"data_requests_status_idx\" ON \"data_requests\" USING btree (\"status\");",
+      "CREATE UNIQUE INDEX \"email_messages_dedupe_idx\" ON \"email_messages\" USING btree (\"dedupe_key\");",
+      "CREATE INDEX \"email_messages_status_idx\" ON \"email_messages\" USING btree (\"status\",\"next_attempt_at\");"
     ]
   }
 ];

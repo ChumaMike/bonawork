@@ -3,6 +3,7 @@ import { requireSession } from "@/server/auth/session";
 import {
   EVIDENCE_DOCUMENTS,
   addCaseEvidence,
+  isSampleCase,
   listCaseEvidence,
 } from "@/server/evidence/case-evidence";
 import { checkUploads } from "@/server/evidence/validate";
@@ -41,8 +42,8 @@ export const GET = route<{ id: string }>(async (request, { id }) => {
 
 /**
  * `POST /api/issues/:id/case-evidence` — signed in. Multipart `document`,
- * `milestone`, optional `replaces`, and `evidence` files (JPEG, PNG, WebP,
- * HEIC or PDF, 10 MB each, checked by their bytes). The server sets the time.
+ * `milestone`, optional `replaces`, and one `evidence` file (JPEG, PNG, WebP,
+ * HEIC or PDF, up to 4 MB, checked by its bytes). The server sets the time.
  * Returns the repair's files again.
  */
 export const POST = route<{ id: string }>(async (request, { id }) => {
@@ -50,7 +51,9 @@ export const POST = route<{ id: string }>(async (request, { id }) => {
   await requireWorld(scope, id);
   const session = requireSession(scope.session);
   const { fields, files } = await parseForm(request, Fields);
-  const uploads = await checkUploads(files, 1);
+  const uploads = await checkUploads(files, 1, 1, {
+    sample: await isSampleCase(scope.ctx.db, id),
+  });
   await addCaseEvidence(
     { db: scope.ctx.db, store: scope.ctx.store },
     {

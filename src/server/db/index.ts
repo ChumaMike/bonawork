@@ -51,12 +51,15 @@ async function openPostgres(url: string): Promise<DbHandle> {
   // connections before an instance is frozen; each instance keeps one.
   const serverless = Boolean(process.env.VERCEL);
   const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
+  const ca = process.env.DATABASE_CA_CERT;
   const pool = new pg.Pool({
     connectionString: url,
     max: serverless ? 1 : 5,
     idleTimeoutMillis: serverless ? 5_000 : 30_000,
     connectionTimeoutMillis: 15_000,
-    ssl: local ? undefined : { rejectUnauthorized: false },
+    // With DATABASE_CA_CERT the server must prove who it is. Without it the
+    // connection is encrypted but the server is not checked.
+    ssl: local ? undefined : ca ? { ca } : { rejectUnauthorized: false },
   });
   if (serverless) attachDatabasePool(pool);
   const db = drizzle(pool, { schema });

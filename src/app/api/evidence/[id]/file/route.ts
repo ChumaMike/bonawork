@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { requireSession } from "@/server/auth/session";
 import { schema } from "@/server/db";
 import { documentOf, requireEvidenceReader } from "@/server/evidence/case-evidence";
+import { findRemoval } from "@/server/evidence/removal";
 import { HttpError, route } from "@/server/http";
 import { isUuid } from "@/server/reports/common";
 import { begin } from "@/server/request";
@@ -31,6 +32,9 @@ export const GET = route<{ id: string }>(async (request, { id }) => {
   const standing = await requireEvidenceReader(scope.ctx.db, report, session.actor);
   if (standing.seat === "reviewer" && documentOf(evidence) === "payment_document") {
     throw new HttpError("forbidden", "Payment documents are not part of a review.");
+  }
+  if (await findRemoval(scope.ctx.db, evidence.id)) {
+    throw new HttpError("not_found", "BonaWork removed this file. Its record is kept.");
   }
   const bytes = await scope.ctx.store.get(evidence.storageKey);
   if (!bytes) throw new HttpError("not_found", "The file is no longer in storage.");

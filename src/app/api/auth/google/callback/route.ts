@@ -9,8 +9,10 @@ import {
   readGoogleState,
 } from "@/server/auth/google";
 import { createSessionToken, sessionCookie } from "@/server/auth/session";
+import { twoStepNeed } from "@/server/auth/two-step";
 import { getContext } from "@/server/context";
 import { HttpError } from "@/server/http";
+import { logError } from "@/server/usage/log";
 
 /** The reason shown on the sign-in page; see `GOOGLE_ERRORS` in the sign-in screen. */
 function reasonFor(error: unknown): string {
@@ -62,10 +64,12 @@ export async function GET(request: Request): Promise<Response> {
         secure,
       ),
     );
-    headers.set("location", `${url.origin}/sign-in?go=1`);
+    // An operator gives their two-step code on the account page.
+    const next = (await twoStepNeed(ctx.db, user)) ? "/account" : "/sign-in?go=1";
+    headers.set("location", `${url.origin}${next}`);
     return new Response(null, { status: 302, headers });
   } catch (error) {
-    if (!(error instanceof HttpError)) console.error("[google]", error);
+    if (!(error instanceof HttpError)) logError("google", error);
     return back(reasonFor(error));
   }
 }

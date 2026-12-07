@@ -12,7 +12,8 @@
  *   inspection         the reviewer assigned to the repair, for either check
  *   payment_document   the funder
  *
- * Nothing is ever replaced or deleted here. A correction is a NEW file that
+ * Nothing is ever replaced here, and only an operator can take a file down
+ * (`removal.ts`). A correction is a NEW file that
  * names the one it corrects; both stay, with their own fingerprint, version
  * number and the server's time of upload.
  */
@@ -33,6 +34,7 @@ import { HttpError } from "../http";
 import {
   actorUserId,
   appendEvent,
+  findReport,
   nowIso,
   requireReport,
   requireSameWorld,
@@ -96,6 +98,12 @@ const NAME: Record<EvidenceDocument, string> = {
 
 const isSchoolOf = (actor: Actor, report: ReportRow) =>
   actor.role === "school_admin" && actor.institutionId === report.institutionId;
+
+/** Whether this is a walk-through repair. False for an unknown one. */
+export async function isSampleCase(db: Db, idOrReference: string): Promise<boolean> {
+  const report = await findReport(db, idOrReference);
+  return report ? isSampleRepair(db, report) : false;
+}
 
 /** How this person stands on the repair. */
 export type Standing = {
@@ -330,11 +338,15 @@ export type CaseEvidenceItem = {
   replacesId: string | null;
   /** The later file that corrects this one. */
   correctedById: string | null;
+  /** When an operator removed the file. The record stays. */
+  removedAt: string | null;
 };
 
 export type CaseEvidence = {
   items: CaseEvidenceItem[];
   canAdd: { document: EvidenceDocument; milestones: Milestone[] }[];
+  /** Only an operator may take a file down. */
+  canRemove: boolean;
 };
 
 /** The repair's files, for someone allowed to open them. Metadata only. */
@@ -345,9 +357,17 @@ export async function listCaseEvidence(
   const report = await requireReport(db, input.reportIdOrReference);
   const standing = await requireEvidenceReader(db, report, input.actor);
   const rows = await db
-    .select({ evidence: schema.evidenceCommitments, label: schema.users.publicLabel })
+    .select({
+      evidence: schema.evidenceCommitments,
+      label: schema.users.publicLabel,
+      removedAt: schema.evidenceRemovals.removedAt,
+    })
     .from(schema.evidenceCommitments)
     .leftJoin(schema.users, eq(schema.users.id, schema.evidenceCommitments.uploadedBy))
+    .leftJoin(
+      schema.evidenceRemovals,
+      eq(schema.evidenceRemovals.evidenceId, schema.evidenceCommitments.id),
+    )
     .where(eq(schema.evidenceCommitments.reportId, report.id))
     .orderBy(asc(schema.evidenceCommitments.version));
   const correctedBy = new Map<string, string>();
@@ -361,7 +381,7 @@ export async function listCaseEvidence(
       ({ evidence }) =>
         !(standing.seat === "reviewer" && documentOf(evidence) === "payment_document"),
     )
-    .map(({ evidence, label }) => ({
+    .map(({ evidence, label, removedAt }) => ({
       id: evidence.id,
       version: evidence.version,
       document: documentOf(evidence),
@@ -374,6 +394,11 @@ export async function listCaseEvidence(
       yours: viewer !== null && evidence.uploadedBy === viewer,
       replacesId: evidence.replacesId ?? null,
       correctedById: correctedBy.get(evidence.id) ?? null,
+      removedAt: removedAt ?? null,
     }));
-  return { items, canAdd: mayAdd(standing, input.actor, report) };
+  return {
+    items,
+    canAdd: mayAdd(standing, input.actor, report),
+    canRemove: Boolean((input.actor as { operator?: boolean }).operator),
+  };
 }

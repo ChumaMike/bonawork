@@ -3,12 +3,16 @@
   "regions": ["pdx1"],
   "crons": [
     {
-      "path": "/api/ledger/retry",
+      "path": "/api/health/jobs/ledger",
       "schedule": "0 3 * * *"
     },
     {
-      "path": "/api/cron/watchdog",
+      "path": "/api/health/jobs/watchdog",
       "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/health/jobs/email",
+      "schedule": "0 4 * * *"
     }
   ],
   "git": {

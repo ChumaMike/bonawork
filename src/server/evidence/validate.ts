@@ -1,7 +1,12 @@
+import { cleanPhoto } from "@/features/evidence/clean-photo";
 import { sha256Hex, type Hex32 } from "@/shared";
 import { HttpError } from "../http";
 
-export const MAX_EVIDENCE_BYTES = 10 * 1024 * 1024;
+/**
+ * The most one request may carry. Vercel refuses a request or a reply above
+ * 4.5 MB before our code runs, so this leaves room for the form around it.
+ */
+export const MAX_EVIDENCE_BYTES = 4 * 1024 * 1024;
 export const ALLOWED_MEDIA_TYPES = [
   "image/jpeg",
   "image/png",
@@ -39,38 +44,73 @@ export function sniffMediaType(bytes: Uint8Array): AllowedMediaType | null {
   return null;
 }
 
-/** Size and type checks plus the SHA-256 digest of the exact bytes. */
+/**
+ * Size and type checks, location data taken out, and the SHA-256 digest of
+ * the bytes that will be stored.
+ */
 export async function checkUpload(file: File): Promise<CheckedUpload> {
   if (file.size > MAX_EVIDENCE_BYTES) {
     throw new HttpError(
       "invalid_input",
-      `${file.name || "A file"} is larger than 10 MB.`,
+      `${file.name || "A file"} is larger than 4 MB. Make it smaller and try again.`,
     );
   }
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if (bytes.length === 0) {
+  const sent = new Uint8Array(await file.arrayBuffer());
+  if (sent.length === 0) {
     throw new HttpError("invalid_input", `${file.name || "A file"} is empty.`);
   }
-  const mediaType = sniffMediaType(bytes);
+  const mediaType = sniffMediaType(sent);
   if (!mediaType) {
     throw new HttpError(
       "invalid_input",
       `${file.name || "A file"} is not a JPEG, PNG, WebP, HEIC image or a PDF.`,
     );
   }
+  const bytes = cleanPhoto(sent, mediaType);
+  if (!bytes) {
+    throw new HttpError(
+      "invalid_input",
+      `${file.name || "A photo"} could not be read, so its location data cannot be removed. Take the photo again, or save it as a JPEG.`,
+    );
+  }
   return { bytes, mediaType, sizeBytes: bytes.length, digest: await sha256Hex(bytes) };
 }
 
+/**
+ * Checks every file in a request. `sample` is for a walk-through repair, whose
+ * files may live in temporary storage.
+ */
 export async function checkUploads(
   files: File[],
   min = 0,
   max = 10,
+  options: { sample?: boolean } = {},
 ): Promise<CheckedUpload[]> {
   if (files.length < min) {
     throw new HttpError("invalid_input", `At least ${min} evidence file is required.`);
   }
   if (files.length > max) {
-    throw new HttpError("invalid_input", `At most ${max} files can be attached at once.`);
+    throw new HttpError(
+      "invalid_input",
+      max === 1
+        ? "Send one file at a time."
+        : `At most ${max} files can be attached at once.`,
+    );
+  }
+  if (files.reduce((n, f) => n + f.size, 0) > MAX_EVIDENCE_BYTES && files.length > 1) {
+    throw new HttpError(
+      "invalid_input",
+      "Those files are larger than 4 MB together. Send them one at a time.",
+    );
+  }
+  if (files.length > 0 && !options.sample) {
+    // Loaded here because the context itself loads this file, through the seed.
+    const [{ getContext }, { requirePermanentStore }] = await Promise.all([
+      import("../context"),
+      import("./store"),
+    ]);
+    const { db, store } = await getContext();
+    await requirePermanentStore(db, store);
   }
   const checked: CheckedUpload[] = [];
   const seen = new Set<string>();

@@ -36,6 +36,8 @@ const EnvSchema = z
 
     /* Backend */
     DATABASE_URL: z.string().min(1).optional(),
+    /** Supabase's certificate (PEM text). Set: the database server is checked. */
+    DATABASE_CA_CERT: z.string().optional(),
     /** PGlite data directory used when DATABASE_URL is unset (`memory` = ephemeral). */
     PGLITE_DATA_DIR: z.string().min(1).default(".data/pglite"),
     AUTH_SECRET: z.string().min(32).optional(),
@@ -49,6 +51,24 @@ const EnvSchema = z
       .min(1)
       .default(process.env.VERCEL ? "/tmp/bona-evidence" : ".evidence"),
     BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
+    /** A Blob store connected without a token: Vercel proves who we are instead. */
+    BLOB_STORE_ID: z.string().optional(),
+    /** `true`: this server's evidence folder is kept and backed up. Ignored on Vercel. */
+    EVIDENCE_DISK_IS_PERMANENT: z.string().optional(),
+    /** Counts files older than this. Nothing is deleted. */
+    EVIDENCE_RETENTION_DAYS: z.string().optional(),
+    /** The site's own address, for links in emails. */
+    APP_URL: z.string().optional(),
+    /** `ses`, `record` (send nothing, log only) or unset (off). */
+    EMAIL_PROVIDER: z.string().optional(),
+    EMAIL_FROM: z.string().optional(),
+    SES_REGION: z.string().optional(),
+    SES_ACCESS_KEY_ID: z.string().optional(),
+    SES_SECRET_ACCESS_KEY: z.string().optional(),
+    /** Encrypts two-step secrets and unsent emails. Default: a key from AUTH_SECRET. */
+    DATA_ENCRYPTION_KEY: z.string().optional(),
+    /** `off` lets operators sign in without a code on a local production build. Ignored on Vercel. */
+    OPERATOR_TWO_STEP: z.string().optional(),
     /**
      * Password of every seeded test account. Unset: local development and
      * tests use `LOCAL_TEST_PASSWORD`; in production the test accounts have no

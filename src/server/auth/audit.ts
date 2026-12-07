@@ -12,6 +12,7 @@ import { desc, eq } from "drizzle-orm";
 
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
+import { logError } from "../usage/log";
 
 export type AdminAction =
   | "invite_made"
@@ -25,7 +26,14 @@ export type AdminAction =
   | "organisation_added"
   | "reviewer_assigned"
   | "objection_decided"
-  | "funding_cancelled";
+  | "funding_cancelled"
+  | "evidence_removed"
+  | "two_step_on"
+  | "two_step_reset"
+  | "data_request_logged"
+  | "data_request_closed"
+  | "data_exported"
+  | "account_erased";
 
 export async function recordAdmin(
   db: Db,
@@ -49,7 +57,7 @@ export async function recordAdmin(
       at: new Date(entry.now ?? Date.now()).toISOString(),
     });
   } catch (error) {
-    console.error(`[audit] could not record ${entry.action}:`, error);
+    logError(`audit.${entry.action}`, error);
   }
 }
 

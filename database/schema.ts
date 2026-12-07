@@ -942,3 +942,136 @@ export type InvoiceRow = typeof invoices.$inferSelect;
 export type GoodsReceiptRow = typeof goodsReceipts.$inferSelect;
 export type MatchResultRow = typeof matchResults.$inferSelect;
 export type ReleaseInstructionRow = typeof releaseInstructions.$inferSelect;
+
+/* ======================== Tab 1 (product/platform) ======================== */
+
+/**
+ * A file an operator removed. The evidence row stays, with its fingerprint and
+ * time of upload; only the bytes go. `bytes_deleted_at` is null while the
+ * store has not confirmed the deletion; the file is refused to everyone from
+ * the moment this row exists.
+ */
+export const evidenceRemovals = pgTable("evidence_removals", {
+  evidenceId: uuid("evidence_id")
+    .primaryKey()
+    .references(() => evidenceCommitments.id),
+  removedBy: uuid("removed_by")
+    .notNull()
+    .references(() => users.id),
+  /** Why, in the operator's words. Read by operators only. */
+  reason: text("reason").notNull(),
+  removedAt: text("removed_at").notNull(),
+  bytesDeletedAt: text("bytes_deleted_at"),
+});
+
+/**
+ * Every email the platform tried to send. `payload` is the encrypted subject
+ * and text (an invite's text holds its one-time link); it is cleared as soon
+ * as the message is finished with.
+ */
+export const emailMessages = pgTable(
+  "email_messages",
+  {
+    id: uuid("id").primaryKey(),
+    kind: text("kind").notNull().$type<"turn" | "invite" | "reset">(),
+    userId: uuid("user_id").references(() => users.id),
+    /** The invite or reset link it carries, so a cancelled link is not sent. */
+    linkId: uuid("link_id").references(() => accountLinks.id),
+    toAddress: text("to_address").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    payload: text("payload"),
+    /**
+     * `uncertain`: the provider may or may not have taken it, so it is never
+     * sent again. `recorded`: the local provider, which sends nothing.
+     */
+    status: text("status")
+      .notNull()
+      .$type<
+        | "pending"
+        | "sending"
+        | "sent"
+        | "recorded"
+        | "failed"
+        | "uncertain"
+        | "cancelled"
+      >(),
+    attempts: integer("attempts").notNull().default(0),
+    /** A short code such as `http_429`. Never the provider's own text. */
+    lastError: text("last_error"),
+    providerId: text("provider_id"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+    nextAttemptAt: text("next_attempt_at").notNull(),
+    expiresAt: text("expires_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("email_messages_dedupe_idx").on(t.dedupeKey),
+    index("email_messages_status_idx").on(t.status, t.nextAttemptAt),
+  ],
+);
+
+/** An operator's authenticator app. Off until `confirmed_at` is set. */
+export const twoStepLogins = pgTable("two_step_logins", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id),
+  /** Encrypted. */
+  secret: text("secret").notNull(),
+  confirmedAt: text("confirmed_at"),
+  /** The last 30-second step accepted, so a code works once. */
+  lastStep: integer("last_step").notNull().default(0),
+  /** SHA-256 of each unused recovery code. */
+  recoveryHashes: jsonb("recovery_hashes").notNull().$type<string[]>().default([]),
+  failed: integer("failed").notNull().default(0),
+  lockedUntil: text("locked_until"),
+  createdAt: text("created_at").notNull(),
+});
+
+/** Which version of the privacy notice and the terms a person accepted. */
+export const policyAcceptances = pgTable(
+  "policy_acceptances",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    document: text("document").notNull().$type<"privacy" | "terms">(),
+    version: text("version").notNull(),
+    acceptedAt: text("accepted_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.document, t.version] })],
+);
+
+/** Someone asked to see, correct or delete their information. */
+export const dataRequests = pgTable(
+  "data_requests",
+  {
+    id: uuid("id").primaryKey(),
+    kind: text("kind").notNull().$type<"see" | "correct" | "delete">(),
+    /** The account it is about, when there is one. */
+    userId: uuid("user_id").references(() => users.id),
+    /** How to reach someone without an account. Cleared when the request closes. */
+    contact: text("contact"),
+    details: text("details").notNull().default(""),
+    status: text("status").notNull().$type<"open" | "done" | "refused">(),
+    createdAt: text("created_at").notNull(),
+    loggedBy: uuid("logged_by").references(() => users.id),
+    closedAt: text("closed_at"),
+    closedBy: uuid("closed_by").references(() => users.id),
+    /** What was done, or why it was refused. */
+    outcome: text("outcome"),
+  },
+  (t) => [index("data_requests_status_idx").on(t.status)],
+);
+
+/** When each scheduled job last started and last finished without an error. */
+export const jobRuns = pgTable("job_runs", {
+  name: text("name").primaryKey(),
+  startedAt: text("started_at").notNull(),
+  okAt: text("ok_at"),
+  /** The kind of error, e.g. `TypeError`. Null after a good run. */
+  lastError: text("last_error"),
+});
+
+export type EmailMessageRow = typeof emailMessages.$inferSelect;
+export type TwoStepLoginRow = typeof twoStepLogins.$inferSelect;
+export type DataRequestRow = typeof dataRequests.$inferSelect;

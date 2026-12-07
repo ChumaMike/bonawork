@@ -49,6 +49,11 @@ export function ResetScreen() {
     setError(null);
     try {
       const session = await accountsApi.resetPassword(token, password);
+      if ((session as { twoStep?: string | null }).twoStep) {
+        // An operator still gives their two-step code.
+        setSessionFromServer(null);
+        return router.push("/account");
+      }
       setSessionFromServer(session);
       router.push(homeFor(session.user));
     } catch (caught) {
@@ -110,7 +115,7 @@ export function ResetScreen() {
             </p>
           ) : null}
           <Button type="submit" loading={busy}>
-            Save and sign in
+            Save password
           </Button>
         </form>
       )}

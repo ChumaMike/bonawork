@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { privacyApi } from "@/app/privacy/api";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ApiError } from "@/data/errors";
 import { setSessionFromServer } from "@/data/session";
@@ -14,6 +15,7 @@ import {
   type LinkState,
   type PublicInvite,
 } from "./api";
+import { PolicyLinks } from "./account-screen";
 import { control } from "./form";
 
 const CLOSED: Record<Exclude<LinkState, "open">, { title: string; text: string }> = {
@@ -103,6 +105,7 @@ function Accept({
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState(invite.email ?? "");
   const [password, setPassword] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -112,6 +115,7 @@ function Accept({
     if (!email.trim()) return setError("Type your email address.");
     if (password.length < 10)
       return setError("Use a password of at least 10 characters.");
+    if (!agreed) return setError("Read the privacy notice and terms, then tick the box.");
     setBusy(true);
     setError(null);
     try {
@@ -120,6 +124,16 @@ function Accept({
         email,
         password,
       });
+      // If this fails, the account page asks again.
+      await privacyApi.acceptPolicies().catch(() => {});
+      const twoStep = session.user.operator
+        ? await privacyApi.twoStep().catch(() => null)
+        : null;
+      if (twoStep?.need) {
+        // Not signed in until two-step login is set up.
+        setSessionFromServer(null);
+        return router.push("/account");
+      }
       setSessionFromServer(session);
       router.push(homeFor(session.user));
     } catch (caught) {
@@ -198,6 +212,18 @@ function Accept({
           />
           <span className="text-sm font-normal text-muted">At least 10 characters.</span>
         </label>
+        <div className="flex items-start gap-3">
+          <input
+            id="invite-agree"
+            type="checkbox"
+            className="mt-1 size-5 shrink-0"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+          />
+          <label htmlFor="invite-agree">
+            I have read and accept the <PolicyLinks />.
+          </label>
+        </div>
         {error ? (
           <p role="alert" className="text-sm font-medium text-danger">
             {error}

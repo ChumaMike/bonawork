@@ -11,7 +11,9 @@ import { eq } from "drizzle-orm";
 import { ROLE_PERMISSIONS, can, type Permission, type UserRole } from "@/shared";
 import type { Db } from "../db";
 import { schema } from "../db";
+import type { UserRow } from "../../../database/schema";
 import { HttpError } from "../http";
+import { twoStepNeed, type TwoStepNeed } from "./two-step";
 
 export const SESSION_COOKIE = "bona_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -36,6 +38,8 @@ export interface Session {
     orgAdmin: boolean;
   };
   permissions: Permission[];
+  /** An operator who still has to give or set up a code. Not signed in until then. */
+  twoStep?: TwoStepNeed;
 }
 
 /** What the services need to know about the caller (never sent to the client). */
@@ -114,15 +118,17 @@ const sign = (payload: string, secret: string) =>
 /**
  * `version` is the account's `session_version` when the cookie is made. When
  * the account's number is raised, every cookie made before stops working.
+ * `twoStep`: an operator gave a code, not only a password.
  */
 export function createSessionToken(
   userId: string,
   secret: string,
   now = Date.now(),
   version = 0,
+  twoStep = false,
 ): string {
   const payload = Buffer.from(
-    JSON.stringify({ sub: userId, exp: now + SESSION_TTL_MS, v: version }),
+    JSON.stringify({ sub: userId, exp: now + SESSION_TTL_MS, v: version, t: twoStep }),
   ).toString("base64url");
   return `${payload}.${sign(payload, secret)}`;
 }
@@ -137,6 +143,12 @@ export function sessionVersionOf(token: string): number {
   } catch {
     return 0;
   }
+}
+
+/** Whether a valid token was made after a two-step code. */
+function twoStepOf(token: string): boolean {
+  const payload = Buffer.from(token.split(".")[0], "base64url").toString();
+  return (JSON.parse(payload) as { t?: unknown }).t === true;
 }
 
 /** The user id a token names, or null if it is forged, malformed or expired. */
@@ -178,12 +190,16 @@ export function tokenFromRequest(request: Request): string | null {
   return null;
 }
 
-/** The signed-in user for this request, or null. */
-export async function readSession(
+/**
+ * Who this browser's password belongs to. For an operator that is only half
+ * of signing in, so only the two-step and policy routes use this; everything
+ * else uses `readSession`.
+ */
+export async function readPasswordSession(
   request: Request,
   db: Db,
   secret: string,
-): Promise<AuthenticatedSession | null> {
+): Promise<{ user: UserRow; twoStep: boolean } | null> {
   const token = tokenFromRequest(request);
   if (!token) return null;
   const userId = verifySessionToken(token, secret);
@@ -197,7 +213,20 @@ export async function readSession(
   // so is every cookie made before the account's sessions were revoked.
   if (!user || user.suspendedAt) return null;
   if (sessionVersionOf(token) !== user.sessionVersion) return null;
-  return sessionFor(user);
+  return { user, twoStep: twoStepOf(token) };
+}
+
+/** The signed-in user for this request, or null. */
+export async function readSession(
+  request: Request,
+  db: Db,
+  secret: string,
+): Promise<AuthenticatedSession | null> {
+  const found = await readPasswordSession(request, db, secret);
+  if (!found) return null;
+  // An operator with a password but no code is not signed in.
+  if (!found.twoStep && (await twoStepNeed(db, found.user))) return null;
+  return sessionFor(found.user);
 }
 
 /** The platform operator. A role alone is never enough for account management. */
