@@ -22,7 +22,6 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
 import type {
   BlockchainReceipt,
   CaseEventType,
@@ -1144,51 +1143,6 @@ export type SafetyService = (typeof SAFETY_SERVICES)[number];
  */
 export const safetyCalls = pgTable(
   "safety_calls",
-
-/* ----------------------------- Tab 4: bank payments ----------------------------- */
-
-export type BankPaymentState =
-  | "committed"
-  | "payment_due"
-  | "funder_says_sent"
-  | "contractor_confirmed"
-  | "problem_reported";
-
-export type BankWorkStage =
-  "waiting" | "asked" | "fix_needed" | "signed" | "objected" | "ended";
-
-/** Where one check stands. Changed only under a lock on its repair. */
-export type BankCheck = {
-  payment: BankPaymentState;
-  work: BankWorkStage;
-  /** How many times the contractor has asked for it. */
-  claims: number;
-  /** After this the funder may end a check the contractor has not asked for. */
-  deadline: string | null;
-  signedBy: string | null;
-  signedAt: string | null;
-  /** The school may object until then. */
-  objectUntil: string | null;
-  dueAt: string | null;
-  payBy: string | null;
-  sentAt: string | null;
-  problem: {
-    by: "funder" | "contractor";
-    kind: "cannot_pay" | "not_arrived" | "part";
-    at: string;
-  } | null;
-  /** One-time reminders already sent. */
-  reminded: ("late" | "silent" | "undecided")[];
-};
-
-/**
- * A funder's commitment to pay a contractor straight from their own bank.
- * BonaWork holds no money and stores no bank details. Everything agreed is
- * copied here and does not change. `reopened`: ended before work started, so
- * the repair could be funded again.
- */
-export const bankCommitments = pgTable(
-  "bank_commitments",
   {
     id: uuid("id").primaryKey(),
     reportId: uuid("report_id")
@@ -1282,7 +1236,72 @@ export type ConflictKind = (typeof CONFLICT_KINDS)[number];
  */
 export const reviewerConflicts = pgTable(
   "reviewer_conflicts",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    reviewerId: uuid("reviewer_id")
+      .notNull()
+      .references(() => users.id),
+    knows: text("knows").notNull().$type<ConflictKind>(),
+    note: text("note").notNull().default(""),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("reviewer_conflicts_report_reviewer_idx").on(t.reportId, t.reviewerId),
+  ],
+);
 
+/* ----------------------------- Tab 4: bank payments ----------------------------- */
+
+export type BankPaymentState =
+  | "committed"
+  | "payment_due"
+  | "funder_says_sent"
+  | "contractor_confirmed"
+  | "problem_reported";
+
+export type BankWorkStage =
+  "waiting" | "asked" | "fix_needed" | "signed" | "objected" | "ended";
+
+/** Where one check stands. Changed only under a lock on its repair. */
+export type BankCheck = {
+  payment: BankPaymentState;
+  work: BankWorkStage;
+  /** How many times the contractor has asked for it. */
+  claims: number;
+  /** After this the funder may end a check the contractor has not asked for. */
+  deadline: string | null;
+  signedBy: string | null;
+  signedAt: string | null;
+  /** The school may object until then. */
+  objectUntil: string | null;
+  dueAt: string | null;
+  payBy: string | null;
+  sentAt: string | null;
+  problem: {
+    by: "funder" | "contractor";
+    kind: "cannot_pay" | "not_arrived" | "part";
+    at: string;
+  } | null;
+  /** One-time reminders already sent. */
+  reminded: ("late" | "silent" | "undecided")[];
+};
+
+/**
+ * A funder's commitment to pay a contractor straight from their own bank.
+ * BonaWork holds no money and stores no bank details. Everything agreed is
+ * copied here and does not change. `reopened`: ended before work started, so
+ * the repair could be funded again.
+ */
+export const bankCommitments = pgTable(
+  "bank_commitments",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
     funderId: uuid("funder_id")
       .notNull()
       .references(() => users.id),
@@ -1347,18 +1366,6 @@ export const bankPaymentEvents = pgTable(
     reportId: uuid("report_id")
       .notNull()
       .references(() => reports.id),
-    reviewerId: uuid("reviewer_id")
-      .notNull()
-      .references(() => users.id),
-    knows: text("knows").notNull().$type<ConflictKind>(),
-    note: text("note").notNull().default(""),
-    createdAt: text("created_at").notNull(),
-  },
-  (t) => [
-    uniqueIndex("reviewer_conflicts_report_reviewer_idx").on(t.reportId, t.reviewerId),
-  ],
-);
-
     commitmentId: uuid("commitment_id").notNull(),
     seq: integer("seq").notNull(),
     kind: text("kind").notNull(),
