@@ -15,6 +15,7 @@ import { getApi } from "@/data/api";
 import type { DigestMatch, LedgerRecord } from "@/data/types";
 import { useMessages } from "@/i18n";
 import { type Hex32, SOLANA_CHAINS } from "@/shared";
+import { cleanPhoto } from "@/features/evidence/clean-photo";
 
 /**
  * A separate verifier that reads Solana itself and never calls this app. The
@@ -107,9 +108,23 @@ export function VerifyScreen() {
     setResult(null);
     try {
       // The fingerprint is computed here, in the browser. Only the fingerprint is looked up.
-      const { digest } = await fingerprint(file);
+      let { digest } = await fingerprint(file);
       setPhase("looking");
-      const matches = await getApi().findEvidenceByDigest(digest);
+      let matches = await getApi().findEvidenceByDigest(digest);
+      if (matches.length === 0) {
+        // Photos are stored without their location data, so an original straight
+        // from the phone matches only once the same data is taken out.
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const clean = cleanPhoto(bytes, file.type);
+        if (clean && clean !== bytes) {
+          const again = await fingerprint(new File([clean as BlobPart], file.name));
+          const found = await getApi().findEvidenceByDigest(again.digest);
+          if (found.length > 0) {
+            digest = again.digest;
+            matches = found;
+          }
+        }
+      }
       setResult({ name: file.name, size: file.size, digest, matches });
     } catch {
       setFailed(true);

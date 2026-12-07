@@ -19,6 +19,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { CasePartyRole, NotificationRow, ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import { isSampleInstitution, isTestEmail, requireReport } from "../reports/common";
+import { moderationOf, originalReaders, wordingFor } from "../reports/publication";
 import { logError } from "../usage/log";
 import { emailTurn } from "./email";
 
@@ -53,7 +54,7 @@ function notesFor(event: RepairEvent, hasReviewer: boolean): Note[] {
         {
           to: ["contractor"],
           title: "A school named you as its contractor",
-          body: "You can see the job now. Nothing is needed from you until the money is locked.",
+          body: "You can see the job now and send a quote. Do not start or buy anything until a funder commits.",
         },
       ];
     case "money_locked":
@@ -334,6 +335,69 @@ export async function notifyRepair(
 }
 
 /**
+ * A new report at a real school: the school reads it, and the operators decide
+ * what the public may read. The operators' note carries no report, because it
+ * leads to the approval page. Never throws.
+ */
+export async function notifyNewReport(
+  db: Db,
+  report: ReportRow,
+  bySchool: boolean,
+): Promise<void> {
+  try {
+    if (await isSampleInstitution(db, report.institutionId)) return;
+    const send = async (
+      to: "school" | "operators",
+      note: { kind: string; title: string; body: string; path: string },
+    ) => {
+      const userIds = await recipients(db, report, [to]);
+      if (userIds.length === 0) return;
+      const dedupeKey = `${note.kind}:${report.id}`;
+      const added = await db
+        .insert(schema.notifications)
+        .values(
+          userIds.map((userId) => ({
+            id: crypto.randomUUID(),
+            userId,
+            reportId: to === "school" ? report.id : null,
+            kind: note.kind,
+            title: note.title,
+            body: note.body,
+            dedupeKey,
+            createdAt: new Date().toISOString(),
+            readAt: null,
+          })),
+        )
+        .onConflictDoNothing({
+          target: [schema.notifications.userId, schema.notifications.dedupeKey],
+        })
+        .returning({ userId: schema.notifications.userId });
+      await emailTurn(db, {
+        userIds: added.map((row) => row.userId),
+        path: note.path,
+        dedupeKey,
+      });
+    };
+    await send("operators", {
+      kind: "report_waiting",
+      title: "A new report needs your check",
+      body: `Read ${report.reference} today. It may be about someone's safety. Then decide what the public may read.`,
+      path: "/operator/reports",
+    });
+    if (!bySchool) {
+      await send("school", {
+        kind: "report_received",
+        title: "Someone reported a problem at your school",
+        body: "Read it, then take it on or say why not.",
+        path: "/school",
+      });
+    }
+  } catch (error) {
+    logError("notifications.new_report", error);
+  }
+}
+
+/**
  * Tells people about an account, not a repair: an account is waiting for
  * approval (to the operators), or was approved (to its owner). No names.
  */
@@ -404,6 +468,13 @@ export type PublicNotification = {
   read: boolean;
 };
 
+/** Notes that are not about one repair's page. */
+const HREF: Record<string, string> = {
+  account_pending: "/operator/people",
+  safety_concern: "/operator/reports",
+  report_waiting: "/operator/reports",
+};
+
 const view = (
   row: NotificationRow,
   report: Pick<ReportRow, "id" | "reference" | "title"> | null,
@@ -415,11 +486,11 @@ const view = (
   repair: report
     ? { id: report.id, reference: report.reference, title: report.title }
     : null,
-  href: report
-    ? `/issues/${report.id}/escrow`
-    : row.kind === "account_pending"
-      ? "/operator"
-      : "/account",
+  href: !report
+    ? (HREF[row.kind] ?? "/account")
+    : row.kind === "report_received"
+      ? `/school/reports/${report.id}`
+      : `/issues/${report.id}/escrow`,
   createdAt: row.createdAt,
   read: row.readAt !== null,
 });
@@ -431,12 +502,28 @@ export async function listNotifications(
   limit = 50,
 ): Promise<{ unread: number; items: PublicNotification[] }> {
   const rows = await db
-    .select({ note: schema.notifications, report: schema.reports })
+    .select({
+      note: schema.notifications,
+      report: schema.reports,
+      sample: schema.institutions.sample,
+    })
     .from(schema.notifications)
     .leftJoin(schema.reports, eq(schema.reports.id, schema.notifications.reportId))
+    .leftJoin(
+      schema.institutions,
+      eq(schema.institutions.id, schema.reports.institutionId),
+    )
     .where(eq(schema.notifications.userId, userId))
     .orderBy(desc(schema.notifications.createdAt), desc(schema.notifications.id))
     .limit(limit);
+  const reports = [
+    ...new Map(rows.flatMap((r) => (r.report ? [[r.report.id, r.report]] : []))).values(),
+  ];
+  const moderation = await moderationOf(
+    db,
+    reports.map((r) => r.id),
+  );
+  const readers = await originalReaders(db, reports, moderation);
   const [count] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.notifications)
@@ -445,7 +532,18 @@ export async function listNotifications(
     );
   return {
     unread: Number(count?.n ?? 0),
-    items: rows.map(({ note, report }) => view(note, report)),
+    items: rows.map(({ note, report, sample }) => {
+      if (!report) return view(note, null);
+      // An old note must not give away wording its reader may no longer read.
+      const title = readers.get(report.id)?.has(userId)
+        ? report.title
+        : wordingFor(
+            report,
+            { sample: Boolean(sample) },
+            moderation.get(report.id) ?? null,
+          ).title;
+      return view(note, { id: report.id, reference: report.reference, title });
+    }),
   };
 }
 

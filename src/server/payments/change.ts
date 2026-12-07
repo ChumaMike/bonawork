@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import { canonicalJson } from "@/shared/commitment";
 import type { LedgerPort } from "@/shared";
@@ -29,6 +29,7 @@ import {
   type Actor,
 } from "../reports/common";
 import { submitVerification } from "../reports/review";
+import { logError } from "../usage/log";
 import { FIRST, entryHash, sealText } from "./history";
 import { sendBankNotes, type BankNoteKind, type PendingNote } from "./notes";
 import { REMIND_DAYS, addDays, checkNow, isLate, iso, type CheckIndex } from "./state";
@@ -301,6 +302,38 @@ export const settleRepair = (deps: PaymentDeps, reportId: string, now?: number) 
     async () => {},
   );
 
+/**
+ * Called when someone opens a page: the daily job may not have run yet, so a
+ * payment whose waiting time ended is written down now (with its notes, and
+ * `verified` after Check 2). A failure never stops the page.
+ */
+export async function settleDue(
+  deps: PaymentDeps,
+  reportIds: string[],
+  now = Date.now(),
+): Promise<void> {
+  if (reportIds.length === 0) return;
+  try {
+    const rows = await deps.db
+      .select()
+      .from(schema.bankCommitments)
+      .where(
+        and(
+          inArray(schema.bankCommitments.reportId, reportIds),
+          eq(schema.bankCommitments.reopened, false),
+        ),
+      );
+    for (const row of rows) {
+      const due = row.checks.some(
+        (c) => checkNow(c, row.payDays, now).payment !== c.payment,
+      );
+      if (due) await settleRepair(deps, row.reportId, now);
+    }
+  } catch (error) {
+    logError("payments.settle", error);
+  }
+}
+
 /** Every live commitment, one at a time. One failure does not stop the rest. */
 export async function settleAll(deps: PaymentDeps, now?: number) {
   const rows = await deps.db
@@ -319,10 +352,7 @@ export async function settleAll(deps: PaymentDeps, now?: number) {
       await settleRepair(deps, row.reportId, now);
     } catch (error) {
       failed += 1;
-      console.error(
-        `[payments] the clock failed for repair ${row.reportId}:`,
-        error instanceof Error ? error.name : "unknown",
-      );
+      logError("payments.clock", error);
     }
   }
   return { scanned: live.length, failed };

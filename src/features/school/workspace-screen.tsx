@@ -427,9 +427,16 @@ function ReportDetails({ report, reload }: { report: SchoolReport; reload: () =>
             <ConfirmFinished report={report} onDone={reload} />
           ) : null}
           <ContractorSeat report={report} onDone={reload} />
-          <ContractorQuotes report={report} />
+          <ContractorQuotes report={report} onChange={reload} />
           <ButtonLink href={repairHref(report)} className="self-start">
             {actionText(report)}
+          </ButtonLink>
+          <ButtonLink
+            href={`/fund/report/${report.id}`}
+            variant="secondary"
+            className="self-start"
+          >
+            Repair report to print
           </ButtonLink>
         </>
       )}

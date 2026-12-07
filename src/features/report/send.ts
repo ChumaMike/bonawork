@@ -6,7 +6,7 @@
 import { getApi } from "@/data/api";
 import type { IssueCategory, LearnerImpact, SubmissionReceipt } from "@/data/types";
 import { fingerprint } from "@/components/file-picker";
-import { shrinkPhoto } from "@/features/evidence/upload";
+import { preparePhoto } from "@/features/evidence/upload";
 import { readData } from "@/features/schools/api";
 
 export interface ReportToSend {
@@ -24,7 +24,7 @@ export interface ReportToSend {
 
 export type Sent = SubmissionReceipt & {
   publication?: "public" | "waiting" | "declined";
-  /** Lets a signed-out phone add its photos. Sent by the server once Tab 1's part is joined. */
+  /** Lets a signed-out phone add its photos, for a day. */
   uploadPass?: string;
 };
 
@@ -35,8 +35,8 @@ export function titleOf(text: string): string {
   return (first.length >= 3 ? first : all).slice(0, 140);
 }
 
-/** The one place a photo is made ready. Tab 5: switch this to Tab 1's `preparePhoto`. */
-export const readyPhoto = (file: File): Promise<File> => shrinkPhoto(file);
+/** The one place a photo is made ready: smaller, and without its location data. */
+export const readyPhoto = (file: File): Promise<File> => preparePhoto(file);
 
 export async function sendReport(report: ReportToSend): Promise<Sent> {
   const fields = {

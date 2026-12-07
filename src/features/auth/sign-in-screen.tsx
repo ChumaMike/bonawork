@@ -11,7 +11,13 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { Loading, Notice } from "@/components/ui/page";
 import { getApi } from "@/data/api";
 import { ApiError } from "@/data/errors";
-import { signIn, signInAsDemo, signOut, useSession } from "@/data/session";
+import {
+  setSessionFromServer,
+  signIn,
+  signInAsDemo,
+  signOut,
+  useSession,
+} from "@/data/session";
 import { useQuery } from "@/data/use-query";
 import type { DemoAccount, SessionRole } from "@/data/types";
 import { useMessages } from "@/i18n";
@@ -148,6 +154,12 @@ export function SignInScreen() {
     setError(null);
     try {
       const signedIn = await signIn(email, password);
+      // An operator's password is only half: the code is asked for on /account.
+      if ((signedIn as { twoStep?: string | null }).twoStep) {
+        setSessionFromServer(null);
+        router.push("/account");
+        return;
+      }
       router.push(next ?? HOME[signedIn.user.role]);
     } catch (caught) {
       setError(

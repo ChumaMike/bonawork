@@ -26,6 +26,7 @@ import {
 import { DEFAULT_CHECK_DAYS, readPilotTimings } from "../escrow/timings";
 import { HttpError } from "../http";
 import type { Actor } from "../reports/common";
+import { isSafetyConcern, moderationOf } from "../reports/publication";
 import {
   change,
   openObjection,
@@ -83,6 +84,7 @@ export type Offer = {
 /** What a funder would commit to, or null while the repair is not ready. */
 export async function loadOffer(db: Db, report: ReportRow): Promise<Offer | null> {
   if (report.status === "rejected") return null;
+  if (isSafetyConcern((await moderationOf(db, [report.id])).get(report.id))) return null;
   const [budget] = await db
     .select()
     .from(schema.repairBudgets)

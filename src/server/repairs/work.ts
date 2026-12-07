@@ -78,7 +78,7 @@ export async function myWork(db: Db, actor: Actor): Promise<WorkRepair[]> {
     paymentsFor(db, ids),
     db.select().from(escrowCases).where(inArray(escrowCases.reportId, ids)),
     db.select().from(repairBudgets).where(inArray(repairBudgets.reportId, ids)),
-    // INTEGRATION (Tab 5): bank repairs keep the reviewer's words in `bank_notes`.
+    // Both ways of paying keep a reviewer's "not approved" here.
     db
       .select({ r: checkRejections, label: users.publicLabel })
       .from(checkRejections)

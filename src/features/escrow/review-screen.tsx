@@ -287,6 +287,10 @@ export function ReviewTask({
             lines,
             priceFlags: [],
           }}
+          onChange={() => {
+            setReview(null);
+            setPrepared(null);
+          }}
           onFinish={(finished) => {
             setReview(finished.record);
             setPrepared(null);

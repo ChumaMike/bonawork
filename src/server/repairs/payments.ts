@@ -1,9 +1,7 @@
 /**
- * Where each check's payment stands, in the shape Tab 4's `paymentsFor`
+ * Where each check's payment stands, in the shape `paymentsFor`
  * returns. The five state names are the only ones; there is no "paid".
  */
-import type { Db } from "../db";
-
 export type PaymentState =
   | "committed"
   | "payment_due"
@@ -39,15 +37,4 @@ export type RepairPayment = {
   checks: [CheckPayment, CheckPayment];
 };
 
-/**
- * INTEGRATION (Tab 5): replace this stub with
- * `export { paymentsFor } from "../payments";`. No bank payments exist until then.
- */
-export async function paymentsFor(
-  db: Db,
-  reportIds: string[],
-  now?: number,
-): Promise<Map<string, RepairPayment>> {
-  void [db, reportIds, now];
-  return new Map();
-}
+export { paymentsFor } from "../payments/view";

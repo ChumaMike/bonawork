@@ -153,6 +153,8 @@ const PLAIN_PAGES = [
   "/operator",
   "/notifications",
   "/account",
+  "/privacy",
+  "/terms",
 ];
 
 function isPlain(pathname: string): boolean {
@@ -309,8 +311,14 @@ export function SiteFooter() {
     return (
       <footer className="no-print border-t border-line px-4 py-6 text-sm text-muted">
         <p className="page-wrap">
-          A report is not protection. A repair claim is not verification. Test network
-          only: the money here is test rand on Solana devnet, and no real money moves.
+          A report is not protection. A repair claim is not verification. BonaWork does
+          not hold or move money: the funder pays the contractor directly.{" "}
+          <Link href="/privacy" className="underline">
+            Privacy
+          </Link>{" "}
+          <Link href="/terms" className="underline">
+            Terms
+          </Link>
         </p>
       </footer>
     );

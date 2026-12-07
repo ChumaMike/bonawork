@@ -1,11 +1,13 @@
+import { QuotePanel } from "@/features/quotes/quote-panel";
 import type { SchoolReport } from "@/server/reports/school-workspace";
 
-/**
- * Tab 3: contractor quotes for this repair go here, on the report's page
- * between the named contractor and the button to the repair. Shows nothing
- * until then.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function ContractorQuotes(props: { report: SchoolReport }) {
-  return null;
+/** The contractor's quotes, on the school's page for a report. */
+export function ContractorQuotes({
+  report,
+  onChange,
+}: {
+  report: SchoolReport;
+  onChange?: () => Promise<void> | void;
+}) {
+  return <QuotePanel repairId={report.id} onChange={onChange} />;
 }

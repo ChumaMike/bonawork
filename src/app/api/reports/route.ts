@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { REPORT_CATEGORIES } from "@/shared";
 import { requirePermission } from "@/server/auth/session";
+import { issueUploadPass } from "@/server/evidence/upload-pass";
 import { checkUploads } from "@/server/evidence/validate";
 import { clientIp } from "@/server/demo/limits";
 import { FormBoolean, HttpError, ok, parseForm, route } from "@/server/http";
@@ -9,6 +10,7 @@ import {
   loadBundle,
   requireInstitutionRow,
 } from "@/server/reports/common";
+import { notifyNewReport } from "@/server/notifications";
 import { createReport, findSubmission } from "@/server/reports/create";
 import { countGuestReport } from "@/server/reports/limits";
 import { begin, deps } from "@/server/request";
@@ -70,7 +72,10 @@ export const POST = route(async (request) => {
   if (fields.submissionKey) {
     const earlier = await findSubmission(scope.ctx.db, fields.submissionKey);
     if (earlier) {
-      return ok(toSubmissionReceipt(await loadBundle(scope.ctx.db, earlier.id)));
+      return ok({
+        ...toSubmissionReceipt(await loadBundle(scope.ctx.db, earlier.id)),
+        uploadPass: issueUploadPass(earlier.id, Date.now(), scope.ctx.secret),
+      });
     }
   }
   const uploads = await checkUploads(files);
@@ -94,6 +99,14 @@ export const POST = route(async (request) => {
     uploads,
     submissionKey: fields.submissionKey,
   });
+  await notifyNewReport(scope.ctx.db, report, actor.role === "school_admin");
   const bundle = await loadBundle(scope.ctx.db, report.id);
-  return ok(toSubmissionReceipt(bundle), 201);
+  return ok(
+    {
+      ...toSubmissionReceipt(bundle),
+      // Lets this phone add its photos, one request each, without an account.
+      uploadPass: issueUploadPass(report.id, Date.now(), scope.ctx.secret),
+    },
+    201,
+  );
 });

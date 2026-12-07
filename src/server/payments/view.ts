@@ -9,7 +9,11 @@ import type {
   ReportRow,
 } from "../../../database/schema";
 import { schema, type Db } from "../db";
-import { requireEvidenceReader, type Standing } from "../evidence/case-evidence";
+import {
+  requireEvidenceReader,
+  standingOf,
+  type Standing,
+} from "../evidence/case-evidence";
 import { HttpError } from "../http";
 import { requireReport } from "../reports/common";
 import { findCommitment, transfersOf, type PaymentActor } from "./change";
@@ -180,8 +184,12 @@ async function standingFor(db: Db, report: ReportRow, actor: PaymentActor | null
   try {
     return await requireEvidenceReader(db, report, actor);
   } catch (error) {
-    if (error instanceof HttpError && error.code === "forbidden") return null;
-    throw error;
+    if (!(error instanceof HttpError) || error.code !== "forbidden") throw error;
+    // A safety concern closes the report's files and words, not the money owed
+    // on work already under way. Nothing here shows either.
+    if (actor.test) return null;
+    const { seat } = await standingOf(db, report, actor);
+    return seat ? { seat, school: false, oversight: false } : null;
   }
 }
 

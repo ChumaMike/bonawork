@@ -220,7 +220,7 @@ export const ROLE_DOES: Record<SessionRole, string> = {
   district_official: "Reads every repair and its record. Cannot move money.",
   independent_reviewer:
     "Visits the site and signs each check. Works for none of the others.",
-  buyer: "Locks the money for a repair and sees it released check by check.",
+  buyer: "Commits to pay for a repair, and pays the contractor as each check is passed.",
   supplier: "Does the work and asks for each check.",
   receiving_officer: "Records what was delivered to the school.",
   payment_approver: "Authorises a release instruction.",

@@ -8,7 +8,7 @@ import { sql } from "drizzle-orm";
 import { schema, type Db } from "../db";
 import { errorFacts, logError } from "./log";
 
-export const JOBS = ["ledger", "watchdog", "email"] as const;
+export const JOBS = ["ledger", "watchdog", "email", "payments"] as const;
 export type JobName = (typeof JOBS)[number];
 
 /** A day, plus the hour Vercel may take, plus an hour to spare. */
@@ -55,5 +55,10 @@ export async function jobStates(
     if (!row) return "never_run";
     return row.okAt && now - Date.parse(row.okAt) < LATE_MS ? "ok" : "late";
   };
-  return { ledger: state("ledger"), watchdog: state("watchdog"), email: state("email") };
+  return {
+    ledger: state("ledger"),
+    watchdog: state("watchdog"),
+    email: state("email"),
+    payments: state("payments"),
+  };
 }

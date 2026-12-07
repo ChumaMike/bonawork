@@ -421,8 +421,7 @@ export const en = {
     participating: "Participating school",
     participatingHelp: `This school responds to reports on ${PRODUCT}.`,
     invited: "Not participating yet",
-    invitedHelp:
-      "This school has been invited. Reports are still public and stay on the record.",
+    invitedHelp: "This school has been invited to join. It has not joined yet.",
     since: (date: string) => `Since ${date}`,
   },
 

@@ -23,8 +23,10 @@ export default function Page() {
           contractor or guarantee the work.
         </p>
         <p>
-          The money shown is test rand on a test network. No real money moves through
-          BonaWork.
+          BonaWork does not hold or move money. At a real school the funder pays the
+          contractor directly, by bank transfer, and each side records what happened. A
+          funder&apos;s commitment is a promise: BonaWork cannot make a funder pay. The
+          walk-through uses test rand.
         </p>
       </Section>
 

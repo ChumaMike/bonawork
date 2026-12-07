@@ -3,7 +3,7 @@
  * of every repair they fund. Paper travels, so both use the public wording,
  * public labels and dates, never what people wrote to each other.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, notInArray } from "drizzle-orm";
 
 import type { RepairBudgetLine, ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
@@ -78,10 +78,21 @@ export async function repairReport(
         .limit(1),
       listCaseParties(db, { reportIdOrReference: report.id, viewerId: null }),
       stepsOf(db, report.id),
+      // A file an operator removed stays on the record but cannot be shown.
       db
         .select()
         .from(evidenceCommitments)
-        .where(eq(evidenceCommitments.reportId, report.id)),
+        .where(
+          and(
+            eq(evidenceCommitments.reportId, report.id),
+            notInArray(
+              evidenceCommitments.id,
+              db
+                .select({ id: schema.evidenceRemovals.evidenceId })
+                .from(schema.evidenceRemovals),
+            ),
+          ),
+        ),
       travelWording(db, [report]),
       paymentsFor(db, [report.id]),
     ]);

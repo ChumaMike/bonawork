@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { API_ERROR_STATUS, LedgerError, type ApiErrorCode } from "@/shared";
+import { logError } from "./usage/log";
 
 /** Success response in the shared envelope. */
 export function ok<T>(data: T, status = 200, headers?: HeadersInit): Response {
@@ -91,7 +92,7 @@ export function responseFor(error: unknown): Response {
     const mapped = httpErrorFromLedger(error);
     return fail(mapped.code, mapped.message);
   }
-  console.error("[api] unexpected error", error);
+  logError("api", error);
   return Response.json(
     { error: { code: "internal", message: "Something went wrong on the server." } },
     { status: 500 },

@@ -74,5 +74,6 @@ export async function stepDown(
       ? "The reviewer said they know someone on this repair. A check was already signed, so look at it again."
       : "The reviewer said they know someone on this repair, so they cannot check it.",
     key: actor.id,
+    turn: true,
   });
 }

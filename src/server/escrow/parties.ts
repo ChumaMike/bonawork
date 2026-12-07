@@ -21,6 +21,7 @@ import type { CasePartyRole, CasePartyRow, ReportRow } from "../../../database/s
 import { requireApproved } from "../auth/accounts";
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
+import { requireNotCommitted } from "../payments/mode";
 import {
   isSampleInstitution,
   isTestEmail,
@@ -28,6 +29,7 @@ import {
   requireSameWorld,
   type Actor,
 } from "../reports/common";
+import { isSafetyConcern, moderationOf } from "../reports/publication";
 
 /** The account role each seat needs. */
 export const PARTY_ACCOUNT_ROLE: Record<CasePartyRole, UserRole> = {
@@ -79,7 +81,7 @@ export async function requireNoFunding(db: Db, reportId: string): Promise<void> 
       "Money is already locked for this repair, so its prices and contractor cannot change.",
     );
   }
-  // INTEGRATION (Tab 5): await requireNotCommitted(db, reportId) from src/server/payments.
+  await requireNotCommitted(db, reportId);
 }
 
 /** The same rule as a question, for screens. */
@@ -122,6 +124,10 @@ async function seat(
   userId: string,
   assignedBy: string,
 ): Promise<CasePartyRow> {
+  // A report about a person's safety is not a job, so nobody new joins it.
+  if (isSafetyConcern((await moderationOf(db, [report.id])).get(report.id))) {
+    throw new HttpError("conflict", "This report is not open for repair work.");
+  }
   await db
     .insert(schema.caseParties)
     .values({

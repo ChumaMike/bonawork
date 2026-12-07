@@ -2,7 +2,7 @@
  * What happened on a repair, step by step: when, which check, and which public
  * label did it. Never the words people wrote and never a name.
  */
-import { eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 
 import type { EscrowCaseRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
@@ -17,7 +17,7 @@ export type RepairStep = {
   money: boolean;
 };
 
-/** One entry of Tab 4's `bank_payment_events`. */
+/** One entry of `bank_payment_events`. */
 type BankStep = {
   at: string;
   kind: string;
@@ -25,13 +25,13 @@ type BankStep = {
   actorId: string | null;
 };
 
-/**
- * INTEGRATION (Tab 5): read `bank_payment_events` for this repair. Until then
- * no repair is paid by bank.
- */
-async function bankSteps(db: Db, reportId: string): Promise<BankStep[]> {
-  void [db, reportId];
-  return [];
+function bankSteps(db: Db, reportId: string): Promise<BankStep[]> {
+  const { bankPaymentEvents: e } = schema;
+  return db
+    .select({ at: e.at, kind: e.kind, index: e.index, actorId: e.actorId })
+    .from(e)
+    .where(eq(e.reportId, reportId))
+    .orderBy(asc(e.seq));
 }
 
 const OBJECTED = "The school objected";
@@ -129,7 +129,8 @@ export async function stepsOf(db: Db, reportId: string): Promise<RepairStep[]> {
       money: known.money ?? false,
     });
   }
-  for (const { r, label } of rejections) {
+  // A bank repair's record already holds these.
+  for (const { r, label } of bank.length > 0 ? [] : rejections) {
     out.push({
       at: r.createdAt,
       check: checkOf(r.index),

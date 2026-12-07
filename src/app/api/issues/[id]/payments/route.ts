@@ -15,6 +15,7 @@ import {
   received,
   reject,
   sent,
+  settleDue,
   sign,
   start,
 } from "@/server/payments";
@@ -90,6 +91,7 @@ const PRIVATE = { "cache-control": "private, no-store" };
  */
 export const GET = route<{ id: string }>(async (request, { id }) => {
   const scope = await begin(request);
+  await settleDue(deps(scope.ctx), [(await requireReport(scope.ctx.db, id)).id]);
   return ok(
     await loadPayments(scope.ctx.db, {
       reportIdOrReference: id,

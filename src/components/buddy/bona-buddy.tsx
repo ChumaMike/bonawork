@@ -75,6 +75,12 @@ function savedSize(): Size {
  * for keyboard users. Size and place are remembered on this device.
  */
 export function BonaBuddy() {
+  const pathname = usePathname();
+  // Not over the login codes or the report form's fields.
+  return /^\/(account|report)(\/|$)/.test(pathname) ? null : <Buddy />;
+}
+
+function Buddy() {
   const m = useMessages();
   const b = m.buddy;
   const pathname = usePathname();

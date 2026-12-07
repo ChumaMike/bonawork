@@ -197,6 +197,7 @@ export async function sendQuote(
     title: "The contractor sent a quote",
     body: "Accept it, or ask for changes and say what must change.",
     key: String(row.version),
+    turn: true,
   });
   return row;
 }
@@ -299,6 +300,7 @@ export async function decideQuote(
           title: "The school asked for changes to your quote",
           body: "Read what must change, then send a new quote.",
           key: String(quote.version),
+          turn: true,
         },
   );
 }

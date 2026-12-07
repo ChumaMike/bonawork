@@ -4,7 +4,7 @@
  * names, amounts or words, never the same note twice, and a failure here
  * never undoes the step that caused it.
  *
- * `turn` marks the person who acts next, for the email hook (see the handoff).
+ * `turn` marks the person who acts next, who also gets an email when email is on.
  */
 import { randomUUID } from "node:crypto";
 
@@ -12,7 +12,9 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import type { CasePartyRole, ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
+import { emailTurn } from "../notifications/email";
 import { isTestEmail } from "../reports/common";
+import { logError } from "../usage/log";
 
 export type BankNoteKind =
   | "committed"
@@ -371,7 +373,7 @@ export async function sendBankNotes(
       for (const note of notes) {
         const userIds = await recipients(db, report, note.to, seats);
         if (userIds.length === 0) continue;
-        await db
+        const added = await db
           .insert(schema.notifications)
           .values(
             userIds.map((userId) => ({
@@ -388,13 +390,19 @@ export async function sendBankNotes(
           )
           .onConflictDoNothing({
             target: [schema.notifications.userId, schema.notifications.dedupeKey],
+          })
+          .returning({ userId: schema.notifications.userId });
+        if (note.turn) {
+          await emailTurn(db, {
+            userIds: added.map((row) => row.userId),
+            path: `/issues/${report.id}/escrow`,
+            dedupeKey: `${report.id}:bank:${p.kind}:${p.eventId}`,
+            now,
           });
+        }
       }
     }
   } catch (error) {
-    console.error(
-      "[payments] could not record a note:",
-      error instanceof Error ? error.name : "unknown",
-    );
+    logError("payments.note", error);
   }
 }

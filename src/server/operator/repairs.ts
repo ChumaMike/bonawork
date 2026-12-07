@@ -8,10 +8,14 @@ import type { Actor } from "../reports/common";
 export const PAGE = 25;
 export type Show = "needs" | "objections" | "all";
 
-const settled = sql`exists (select 1 from escrow_cases e
-  where e.report_id = ${schema.reports.id} and e.watch = false)`;
+/** Nothing is left to check: the test escrow is over, or the bank repair was stopped. */
+const settled = sql`(exists (select 1 from escrow_cases e
+  where e.report_id = ${schema.reports.id} and e.watch = false)
+  or exists (select 1 from bank_commitments c
+  where c.report_id = ${schema.reports.id} and c.reopened = false
+    and c.ended_at is not null))`;
 
-/** INTEGRATION (Tab 5): also a live bank commitment with a check `objected`. */
+/** Both ways of paying record an objection here. */
 const objected = sql`exists (select 1 from repair_disputes d
   where d.report_id = ${schema.reports.id} and d.status = 'open')`;
 

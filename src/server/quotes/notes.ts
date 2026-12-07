@@ -8,7 +8,9 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import type { ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
+import { emailTurn } from "../notifications/email";
 import { isSampleInstitution, isTestEmail } from "../reports/common";
+import { logError } from "../usage/log";
 
 export type StepNote = {
   kind: string;
@@ -16,6 +18,8 @@ export type StepNote = {
   body: string;
   /** What makes this event different from the last one of its kind. */
   key: string;
+  /** They act next, so they also get an email when email is on. */
+  turn?: true;
 };
 
 export async function noteTo(
@@ -47,7 +51,7 @@ export async function noteTo(
     }
     if (userIds.length === 0) return;
     const createdAt = new Date().toISOString();
-    await db
+    const added = await db
       .insert(schema.notifications)
       .values(
         userIds.map((userId) => ({
@@ -64,11 +68,16 @@ export async function noteTo(
       )
       .onConflictDoNothing({
         target: [schema.notifications.userId, schema.notifications.dedupeKey],
+      })
+      .returning({ userId: schema.notifications.userId });
+    if (note.turn) {
+      await emailTurn(db, {
+        userIds: added.map((row) => row.userId),
+        path: `/issues/${report.id}/escrow`,
+        dedupeKey: `${report.id}:${note.kind}:${note.key}`,
       });
+    }
   } catch (error) {
-    console.error(
-      `[notifications] could not record ${note.kind}:`,
-      error instanceof Error ? error.name : "unknown error",
-    );
+    logError("notifications.step", error);
   }
 }

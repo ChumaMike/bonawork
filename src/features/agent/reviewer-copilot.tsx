@@ -49,12 +49,15 @@ export function ReviewerCopilot({
   caseOpenedAt,
   request,
   onFinish,
+  onChange,
 }: {
   caseRef: string;
   /** ISO time the case was opened; photos taken earlier get a warning. */
   caseOpenedAt: string;
   request: ChecklistRequest;
   onFinish?: (review: FinishedReview) => void;
+  /** An answer changed after "Finish review": the finished record no longer counts. */
+  onChange?: () => void;
 }) {
   const id = useId();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -82,14 +85,19 @@ export function ReviewerCopilot({
     }
   }
 
-  function update(itemId: string, patch: Partial<Row>) {
+  function unfinish() {
     setFinished(null);
+    onChange?.();
+  }
+
+  function update(itemId: string, patch: Partial<Row>) {
+    unfinish();
     setRows((all) => all?.map((r) => (r.id === itemId ? { ...r, ...patch } : r)) ?? null);
   }
 
   /** Every check still open becomes "Looks right". A "Problem" stays a problem. */
   function markAllRight() {
-    setFinished(null);
+    unfinish();
     setRows(
       (all) =>
         all?.map((r) => (r.result === "not_checked" ? { ...r, result: "pass" } : r)) ??
@@ -113,7 +121,7 @@ export function ReviewerCopilot({
       },
     ]);
     setNewCheck("");
-    setFinished(null);
+    unfinish();
   }
 
   async function checkPhotos(files: FileList | null) {
@@ -127,7 +135,7 @@ export function ReviewerCopilot({
         photos,
       });
       setWarnings(data.warnings);
-      setFinished(null);
+      unfinish();
     } catch (e) {
       setError(
         e instanceof AgentRequestError ? e.message : "Could not check the photos.",

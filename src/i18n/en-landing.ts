@@ -402,6 +402,8 @@ export const landingPage = {
       {
         title: "Open",
         links: [
+          { label: "Privacy", href: "/privacy" },
+          { label: "Terms", href: "/terms" },
           { label: "Source code", href: REPOSITORY },
           { label: "Program on Solana devnet", href: REGISTRY },
         ],

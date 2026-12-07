@@ -1,7 +1,8 @@
 import { requireSession } from "@/server/auth/session";
 import { listMyRepairs } from "@/server/escrow/mine";
 import { ok, route } from "@/server/http";
-import { begin } from "@/server/request";
+import { settleDue } from "@/server/payments";
+import { begin, deps } from "@/server/request";
 
 /**
  * `GET /api/repairs/mine` — signed in. The repairs this account works on:
@@ -12,7 +13,12 @@ import { begin } from "@/server/request";
 export const GET = route(async (request) => {
   const scope = await begin(request);
   const session = requireSession(scope.session);
-  return ok(await listMyRepairs(scope.ctx.db, session.actor), 200, {
+  const repairs = await listMyRepairs(scope.ctx.db, session.actor);
+  await settleDue(
+    deps(scope.ctx),
+    repairs.map((r) => r.id),
+  );
+  return ok(repairs, 200, {
     "cache-control": "no-store",
   });
 });

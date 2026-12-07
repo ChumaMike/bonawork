@@ -47,6 +47,7 @@ import { loadSigners } from "../solana/keys";
 import { findEscrowCase, recordTx as sharedRecordTx, type EscrowDeps } from "./cases";
 import { checkStates, rejectionMarks, stageOf } from "./mine";
 import { findCaseParty, requireCaseParty, requireCaseSchool } from "./parties";
+import { logError } from "../usage/log";
 
 type Source = Record<string, string | undefined>;
 
@@ -438,7 +439,7 @@ export async function decideCaseDispute(
       const second = await deps.service.refundExpired(escrow, 1);
       await recordTx(deps.db, row, "refund", second, 1);
     } catch (error) {
-      console.error("[disputes] Check 2 was not refunded with Check 1:", error);
+      logError("disputes.refund_second", error);
     }
   }
   return sent;
