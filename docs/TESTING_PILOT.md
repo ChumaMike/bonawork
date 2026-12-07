@@ -57,7 +57,8 @@ paid for by bank transfer, so run them twice, each time with a new database:
 - `e2e/pilot/walk-through.spec.ts`: the walk-through on a sample school, end
   to end, switching between the test people.
 
-How to run it:
+GitHub runs the bank run on every push and keeps its screenshots for a week
+(`pilot-screens`). To run either one yourself:
 
 ```bash
 pnpm build

@@ -31,6 +31,45 @@ jobs:
           # The build must never need secrets. Runtime configuration is set on Vercel.
           NEXT_TELEMETRY_DISABLED: "1"
 
+  pilot-journeys:
+    name: Pilot browser journeys (bank payments)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_API_SOURCE: live
+      - name: Run the journeys on an empty local database
+        # Throwaway secrets, no keys, no outside services. See docs/TESTING_PILOT.md.
+        run: |
+          export AUTH_SECRET=$(openssl rand -hex 24) CRON_SECRET=$(openssl rand -hex 24)
+          export PGLITE_DATA_DIR="$RUNNER_TEMP/db" EVIDENCE_STORAGE_DIR="$RUNNER_TEMP/files"
+          export EVIDENCE_DISK_IS_PERMANENT=true OPERATOR_TWO_STEP=off
+          export BONAWORK_PILOT_CHALLENGE_SECONDS=60 BONAWORK_FUNDING_SECONDS=60
+          npx next start -p 3000 > "$RUNNER_TEMP/server.log" 2>&1 &
+          curl -sf --retry 30 --retry-delay 2 --retry-all-errors localhost:3000/api/health
+          mkdir -p shots
+          PILOT_SHOTS_DIR=shots PILOT_CRON_SECRET=$CRON_SECRET pnpm e2e:pilot bank accounts widths
+      - name: Server log
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/server.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pilot-screens
+          path: |
+            shots
+            test-results
+          retention-days: 7
+
   solana-program:
     name: Solana program (build + LiteSVM tests)
     runs-on: ubuntu-latest
