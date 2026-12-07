@@ -63,6 +63,36 @@ export async function findCaseParty(
   return row ?? null;
 }
 
+/**
+ * Refuses a change to the prices or the contractor once money is locked or a
+ * funder has committed. The one place for this rule.
+ */
+export async function requireNoFunding(db: Db, reportId: string): Promise<void> {
+  const [escrow] = await db
+    .select({ id: schema.escrowCases.id })
+    .from(schema.escrowCases)
+    .where(eq(schema.escrowCases.reportId, reportId))
+    .limit(1);
+  if (escrow) {
+    throw new HttpError(
+      "conflict",
+      "Money is already locked for this repair, so its prices and contractor cannot change.",
+    );
+  }
+  // INTEGRATION (Tab 5): await requireNotCommitted(db, reportId) from src/server/payments.
+}
+
+/** The same rule as a question, for screens. */
+export async function fundingStarted(db: Db, reportId: string): Promise<boolean> {
+  try {
+    await requireNoFunding(db, reportId);
+    return false;
+  } catch (error) {
+    if (error instanceof HttpError) return true;
+    throw error;
+  }
+}
+
 /** Whether the repair is at one of the walk-through's sample schools. */
 export const isSampleRepair = (db: Db, report: ReportRow): Promise<boolean> =>
   isSampleInstitution(db, report.institutionId);
@@ -219,6 +249,22 @@ export async function assignReviewer(
   await requireApproved(db, user.id);
   await requireSameWorld(db, report, { test: isTestEmail(user.email) });
   refuseOwnSchoolReviewer("reviewer", user, report);
+  const [conflict] = await db
+    .select({ id: schema.reviewerConflicts.id })
+    .from(schema.reviewerConflicts)
+    .where(
+      and(
+        eq(schema.reviewerConflicts.reportId, report.id),
+        eq(schema.reviewerConflicts.reviewerId, user.id),
+      ),
+    )
+    .limit(1);
+  if (conflict) {
+    throw new HttpError(
+      "conflict",
+      "This reviewer said they know someone on this repair. Choose another reviewer.",
+    );
+  }
 
   const existing = await findCaseParty(db, report.id, "reviewer");
   if (!existing) return seat(db, report, "reviewer", user.id, input.actor.id);
@@ -271,17 +317,7 @@ export async function assignContractor(
   if (!existing) return seat(db, report, "contractor", user.id, actor.id);
   if (existing.userId === user.id) return existing;
 
-  const [escrow] = await db
-    .select({ id: schema.escrowCases.id })
-    .from(schema.escrowCases)
-    .where(eq(schema.escrowCases.reportId, report.id))
-    .limit(1);
-  if (escrow) {
-    throw new HttpError(
-      "conflict",
-      "Money is already locked for this repair, so its contractor cannot be changed.",
-    );
-  }
+  await requireNoFunding(db, report.id);
   await db
     .update(schema.caseParties)
     .set({ userId: user.id, assignedBy: actor.id, createdAt: new Date().toISOString() })

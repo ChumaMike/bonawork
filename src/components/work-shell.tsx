@@ -46,11 +46,15 @@ const WORK: Partial<Record<Session["user"]["role"], Omit<Place, "count">>> = {
   },
 };
 
-type OperatorCounts = { repairs: number; people: number };
+type OperatorCounts = { repairs: number; people: number; reports: number };
 
 /** What is waiting for an operator. Read once, then every minute while the tab is in view. */
 function useOperatorCounts(on: boolean): OperatorCounts {
-  const [counts, setCounts] = useState<OperatorCounts>({ repairs: 0, people: 0 });
+  const [counts, setCounts] = useState<OperatorCounts>({
+    repairs: 0,
+    people: 0,
+    reports: 0,
+  });
   const pathname = usePathname();
   useEffect(() => {
     if (!on) return;
@@ -60,10 +64,19 @@ function useOperatorCounts(on: boolean): OperatorCounts {
       fetch("/api/operator/counts", { credentials: "same-origin" })
         .then((r) => (r.ok ? r.json() : null))
         .then((body: { data?: OperatorCounts } | null) => {
-          if (live && body?.data) setCounts(body.data);
+          if (live && body?.data) setCounts((now) => ({ ...now, ...body.data }));
         })
         .catch(() => {
           // A count is a convenience: a failed read leaves the last one.
+        });
+      fetch("/api/reports/moderation", { credentials: "same-origin" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body: { data?: { waiting?: number } } | null) => {
+          const reports = body?.data?.waiting;
+          if (live && reports !== undefined) setCounts((now) => ({ ...now, reports }));
+        })
+        .catch(() => {
+          // As above.
         });
     };
     load();
@@ -126,7 +139,27 @@ function usePlaces(): Place[] | null {
         short: "Places",
         icon: "building",
       },
-      { href: "/operator/activity", label: "Activity", short: "Activity", icon: "list" },
+      {
+        href: "/operator/reports",
+        label: "Reports",
+        short: "Reports",
+        icon: "shieldCheck",
+        count: waiting.reports,
+      },
+      {
+        href: "/operator/activity",
+        label: "Activity",
+        short: "Activity",
+        icon: "list",
+        railOnly: true,
+      },
+      {
+        href: "/operator/health",
+        label: "Email and system",
+        short: "System",
+        icon: "info",
+        railOnly: true,
+      },
       ...always,
     ];
   }

@@ -4,7 +4,7 @@
  * seats, the confirmed budget and the transactions already sent), so the list
  * never waits on Solana. The repair's own page reads the chain.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 
 import type {
   CasePartyRole,
@@ -14,6 +14,7 @@ import type {
   ReportRow,
 } from "../../../database/schema";
 import { schema, type Db } from "../db";
+import { paymentsFor, type RepairPayment } from "../repairs/payments";
 import type { Actor } from "../reports/common";
 import {
   isSafetyConcern,
@@ -36,6 +37,14 @@ export type RepairStage =
   | "waiting_release"
   /** The school objected to a signed check; an operator decides. */
   | "disputed"
+  /** Bank repairs: the funder committed; the contractor has not said they are starting. */
+  | "needs_start"
+  /** Bank repairs: the check is signed and the school's time to object has passed. */
+  | "payment_due"
+  | "payment_sent"
+  | "payment_problem"
+  /** Bank repairs: stopped, so the rest will not be paid. */
+  | "ended"
   | "finished"
   | "refunded"
   | "closed";
@@ -56,7 +65,14 @@ export type MyRepair = {
   seats: Record<CasePartyRole, string | null>;
   /** True when this account is the one who acts next. */
   yourMove: boolean;
+  /** True when the funder pays the contractor by bank; false for test rand. */
+  bank: boolean;
+  /** Who the repair is waiting for, and since when. Null when nobody has to act. */
+  waitingFor: Waiting;
+  since: string;
 };
+
+export type Waiting = CasePartyRole | "school" | "operator" | "anyone" | null;
 
 /** Where one check stands, from the transactions sent so far, in order. */
 export type CheckState = {
@@ -152,8 +168,62 @@ export function stageOf(
   return { stage: "finished", check: null };
 }
 
+/** The stage of a repair a funder pays by bank, from its two checks. */
+export function bankStageOf(
+  report: Pick<ReportRow, "status">,
+  payment: RepairPayment,
+): { stage: RepairStage; check: 1 | 2 | null; next: Waiting } {
+  if (report.status === "rejected") return { stage: "closed", check: null, next: null };
+  for (const index of [0, 1] as const) {
+    const { state, work, next } = payment.checks[index];
+    const check = (index + 1) as 1 | 2;
+    if (state === "contractor_confirmed") continue;
+    if (state === "payment_due") return { stage: "payment_due", check, next };
+    if (state === "funder_says_sent") return { stage: "payment_sent", check, next };
+    if (state === "problem_reported") return { stage: "payment_problem", check, next };
+    if (work === "ended") return { stage: "ended", check, next: null };
+    if (!payment.started) return { stage: "needs_start", check, next: "contractor" };
+    if (work === "asked") {
+      const stage = next === "school" ? "needs_school" : "needs_check";
+      return { stage, check, next };
+    }
+    const stage = (
+      {
+        waiting: "needs_claim",
+        fix_needed: "needs_fix",
+        signed: "waiting_release",
+        objected: "disputed",
+      } as const
+    )[work];
+    return { stage, check, next };
+  }
+  return { stage: "finished", check: null, next: null };
+}
+
+/** Where a repair stands, whichever way it is paid. */
+function standingNow(
+  report: ReportRow,
+  budget: RepairBudgetRow | null,
+  escrow: EscrowCaseRow | null,
+  rejections: RejectionMark[],
+  payment: RepairPayment | undefined,
+) {
+  if (payment) {
+    // A repair's `updatedAt` moves with every step on it.
+    return { ...bankStageOf(report, payment), bank: true, since: report.updatedAt };
+  }
+  const { stage, check } = stageOf(report, budget, escrow, rejections);
+  const last = escrow?.transactions.at(-1)?.at ?? escrow?.createdAt;
+  // The school saying "finished" and a "not approved" are not transactions.
+  const since =
+    stage === "needs_fix" || (stage === "needs_check" && check === 2)
+      ? report.updatedAt
+      : (last ?? budget?.confirmedAt ?? report.createdAt);
+  return { stage, check, next: MOVER[stage], bank: false, since };
+}
+
 /** Who acts next at each stage. `anyone` can press release after the wait. */
-const MOVER: Record<RepairStage, CasePartyRole | "school" | "anyone" | null> = {
+const MOVER: Record<RepairStage, Waiting> = {
   needs_prices: "school",
   needs_funder: "funder",
   funding: "funder",
@@ -163,7 +233,13 @@ const MOVER: Record<RepairStage, CasePartyRole | "school" | "anyone" | null> = {
   needs_fix: "contractor",
   waiting_release: "anyone",
   // An operator decides; none of the repair's own people can move it.
-  disputed: null,
+  disputed: "operator",
+  // Bank stages: `bankStageOf` says who is next.
+  needs_start: "contractor",
+  payment_due: "funder",
+  payment_sent: "contractor",
+  payment_problem: null,
+  ended: null,
   finished: null,
   refunded: null,
   closed: null,
@@ -210,14 +286,12 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
   if (!seat && !isSchool) return [];
 
   // Real accounts never see sample schools' repairs, and the other way round.
-  const worlds = await db
-    .select({ id: schema.institutions.id })
-    .from(schema.institutions)
-    .where(eq(schema.institutions.sample, Boolean(actor.test)));
-  if (worlds.length === 0) return [];
   const sameWorld = inArray(
     schema.reports.institutionId,
-    worlds.map((w) => w.id),
+    db
+      .select({ id: schema.institutions.id })
+      .from(schema.institutions)
+      .where(eq(schema.institutions.sample, Boolean(actor.test))),
   );
   let reports: ReportRow[];
   if (isSchool) {
@@ -242,6 +316,16 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
         ? await db
             .select({ reportId: schema.repairBudgets.reportId })
             .from(schema.repairBudgets)
+            .leftJoin(
+              schema.caseParties,
+              and(
+                eq(schema.caseParties.reportId, schema.repairBudgets.reportId),
+                eq(schema.caseParties.role, "funder"),
+              ),
+            )
+            .where(isNull(schema.caseParties.id))
+            .orderBy(desc(schema.repairBudgets.confirmedAt))
+            .limit(200)
         : [];
     const ids = [...new Set([...seated, ...open].map((r) => r.reportId))];
     if (ids.length === 0) return [];
@@ -275,6 +359,7 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
         ]),
       ),
   ]);
+  const payments = await paymentsFor(db, ids);
   const budgetOf = new Map(budgets.map((b) => [b.reportId, b]));
   const escrowOf = new Map(escrows.map((e) => [e.reportId, e]));
   const schoolOf = new Map(schools.map((s) => [s.id, s.name]));
@@ -296,11 +381,12 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
       seats[party.role] = label;
       if (party.userId === actor.id && party.role === seat) mine = true;
     }
-    const { stage, check } = stageOf(
+    const { stage, check, next, bank, since } = standingNow(
       report,
       budgetOf.get(report.id) ?? null,
       escrowOf.get(report.id) ?? null,
       rejectionsOf.get(report.id) ?? [],
+      payments.get(report.id),
     );
 
     let yours: MyRepair["yours"] = isSchool ? "school" : mine ? seat! : null;
@@ -315,7 +401,7 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
     const underway = partiesOf.has(report.id) || escrowOf.has(report.id);
     if (isSafetyConcern(moderation.get(report.id)) && (!yours || !underway)) continue;
 
-    const mover = MOVER[stage];
+    const mover = next;
     const yourMove =
       mover === "anyone"
         ? yours !== null
@@ -341,6 +427,9 @@ export async function listMyRepairs(db: Db, actor: Actor): Promise<MyRepair[]> {
       yours,
       seats,
       yourMove,
+      bank,
+      waitingFor: next,
+      since,
     });
   }
   return out;
@@ -360,25 +449,23 @@ export type OperatorRepair = MyRepair & {
 export async function listRepairsForOperator(
   db: Db,
   actor: Actor & { operator: boolean },
+  page: { where?: SQL; oldestFirst?: boolean; limit?: number; offset?: number } = {},
 ): Promise<OperatorRepair[]> {
   if (!actor.operator) return [];
-  const real = await db
-    .select({ id: schema.institutions.id, name: schema.institutions.name })
-    .from(schema.institutions)
-    .where(eq(schema.institutions.sample, false));
-  if (real.length === 0) return [];
-  const schoolOf = new Map(real.map((s) => [s.id, s.name]));
-  const reports = await db
-    .select()
+  const order = page.oldestFirst ? asc : desc;
+  const rows = await db
+    .select({ report: schema.reports, school: schema.institutions.name })
     .from(schema.reports)
-    .where(
-      inArray(
-        schema.reports.institutionId,
-        real.map((s) => s.id),
-      ),
+    .innerJoin(
+      schema.institutions,
+      eq(schema.institutions.id, schema.reports.institutionId),
     )
-    .orderBy(desc(schema.reports.createdAt))
-    .limit(300);
+    .where(and(eq(schema.institutions.sample, false), page.where))
+    .orderBy(order(schema.reports.createdAt), order(schema.reports.id))
+    .limit(page.limit ?? 300)
+    .offset(page.offset ?? 0);
+  const reports = rows.map((row) => row.report);
+  const schoolOf = new Map(rows.map((row) => [row.report.institutionId, row.school]));
   if (reports.length === 0) return [];
   const ids = reports.map((r) => r.id);
   const [budgets, escrows, parties] = await Promise.all([
@@ -393,6 +480,7 @@ export async function listRepairsForOperator(
       .innerJoin(schema.users, eq(schema.users.id, schema.caseParties.userId))
       .where(inArray(schema.caseParties.reportId, ids)),
   ]);
+  const payments = await paymentsFor(db, ids);
   const budgetOf = new Map(budgets.map((b) => [b.reportId, b]));
   const escrowOf = new Map(escrows.map((e) => [e.reportId, e]));
   const rejectionsOf = await rejectionMarks(db, ids);
@@ -411,13 +499,16 @@ export async function listRepairsForOperator(
       seats[party.role] = label;
       if (party.role === "reviewer") reviewerId = party.userId;
     }
-    const { stage, check } = stageOf(
+    const { stage, check, next, bank, since } = standingNow(
       report,
       budgetOf.get(report.id) ?? null,
       escrowOf.get(report.id) ?? null,
       rejectionsOf.get(report.id) ?? [],
+      payments.get(report.id),
     );
-    const live = stage !== "finished" && stage !== "refunded" && stage !== "closed";
+    const over = ["finished", "refunded", "closed", "ended"].includes(stage);
+    // A report nobody has priced is not a job yet, so it needs no reviewer.
+    const needsReviewer = !over && stage !== "needs_prices" && reviewerId === null;
     return {
       id: report.id,
       reference: report.reference,
@@ -429,9 +520,12 @@ export async function listRepairsForOperator(
       totalCents: budgetOf.get(report.id)?.totalCents ?? null,
       yours: null,
       seats,
-      yourMove: live && reviewerId === null,
+      yourMove: needsReviewer || stage === "disputed",
+      bank,
+      waitingFor: next,
+      since,
       reviewerId,
-      needsReviewer: live && reviewerId === null,
+      needsReviewer,
     };
   });
 }

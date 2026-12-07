@@ -14,6 +14,7 @@ import { schema, type Db } from "../db";
 import { HttpError } from "../http";
 import { isSampleInstitution, requireReport, type Actor } from "../reports/common";
 import { checkTerms } from "./cases";
+import { requireNoFunding } from "./parties";
 import { DEFAULT_CHECK_DAYS, checkDaysProblem, readPilotTimings } from "./timings";
 
 export const BudgetLineSchema = z.object({
@@ -92,18 +93,8 @@ export async function confirmRepairBudget(
       "Only this school's staff can confirm its repair budget.",
     );
   }
-  // Once money is locked the funder agreed to these prices; they stay.
-  const [escrow] = await db
-    .select({ id: schema.escrowCases.id })
-    .from(schema.escrowCases)
-    .where(eq(schema.escrowCases.reportId, report.id))
-    .limit(1);
-  if (escrow) {
-    throw new HttpError(
-      "conflict",
-      "Money is already locked for this repair, so its job and prices cannot change.",
-    );
-  }
+  // Once money is locked or promised the funder agreed to these prices.
+  await requireNoFunding(db, report.id);
   const days = {
     check1Days: input.check1Days ?? DEFAULT_CHECK_DAYS.check1Days,
     check2Days: input.check2Days ?? DEFAULT_CHECK_DAYS.check2Days,

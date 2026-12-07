@@ -8,8 +8,10 @@ import { PageLoading } from "@/components/ui/page";
 import { useSession } from "@/data/session";
 import type { GuidedDemo } from "@/features/demo/client";
 import type { DemoPerson, StepInfo } from "@/features/demo/steps";
-import { RealBench } from "@/features/repairs/real-bench";
 import { SchoolWorkspaceScreen } from "@/features/school/workspace-screen";
+import { ContractorBench as RealContractorBench } from "@/features/contractor/contractor-bench";
+import { FunderBench as RealFunderBench } from "@/features/funder/funder-bench";
+import { ReviewerBench as RealReviewerBench } from "@/features/reviewer/reviewer-bench";
 import { Bench, CaseRail, CaseSummary, CaseTabs, RailList, RailRow } from "./bench";
 import {
   DEMO_SCHOOL,
@@ -226,7 +228,7 @@ type FundRow = { kind: "live" } | { kind: "example"; repair: ExampleRepair };
 export function FunderBench() {
   const real = useRealAccount();
   if (real === "loading") return <PageLoading />;
-  return real ? <RealBench kind="funder" /> : <DemoFunderBench />;
+  return real ? <RealFunderBench /> : <DemoFunderBench />;
 }
 
 function DemoFunderBench() {
@@ -436,7 +438,7 @@ function ExampleFund({ repair }: { repair: ExampleRepair }) {
 export function ContractorBench() {
   const real = useRealAccount();
   if (real === "loading") return <PageLoading />;
-  return real ? <RealBench kind="contractor" /> : <DemoContractorBench />;
+  return real ? <RealContractorBench /> : <DemoContractorBench />;
 }
 
 function DemoContractorBench() {
@@ -484,7 +486,7 @@ function DemoContractorBench() {
 export function ReviewerBench() {
   const real = useRealAccount();
   if (real === "loading") return <PageLoading />;
-  return real ? <RealBench kind="reviewer" /> : <DemoReviewerBench />;
+  return real ? <RealReviewerBench /> : <DemoReviewerBench />;
 }
 
 function DemoReviewerBench() {
