@@ -125,6 +125,7 @@ function Workspace({
         </p>
       ) : null}
       <Tabs
+        className="max-sm:flex-wrap max-sm:rounded-3xl"
         label="Parts of your school's page"
         idPrefix="school"
         value={tab}
