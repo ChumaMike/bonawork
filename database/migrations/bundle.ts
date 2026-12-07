@@ -253,14 +253,15 @@ export const migrations: BundledMigration[] = [
     ]
   },
   {
-    "tag": "0014_peaceful_scarlet_spider",
-    "when": 1796611161525,
-    "hash": "55be2370d59a9a280d179fca355453363399ea28dbb7523193c2e40f8fe55c03",
+    "tag": "0014_lethal_mandrill",
+    "when": 1796611660220,
+    "hash": "3dcb41c181ffda8ec41e87fb6cc1080da06ca230bce336ae32b653bcdcce95ba",
     "statements": [
       "CREATE TABLE \"bank_commitments\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"funder_id\" uuid NOT NULL,\n\t\"contractor_id\" uuid NOT NULL,\n\t\"amounts\" jsonb NOT NULL,\n\t\"fee_bps\" integer DEFAULT 0 NOT NULL,\n\t\"fee_cents\" integer DEFAULT 0 NOT NULL,\n\t\"challenge_seconds\" integer NOT NULL,\n\t\"pay_days\" integer NOT NULL,\n\t\"check_days\" jsonb NOT NULL,\n\t\"terms_version\" text NOT NULL,\n\t\"offer_hash\" text NOT NULL,\n\t\"checks\" jsonb NOT NULL,\n\t\"started_at\" text,\n\t\"ended_at\" text,\n\t\"reopened\" boolean DEFAULT false NOT NULL,\n\t\"created_at\" text NOT NULL\n);",
       "CREATE TABLE \"bank_notes\" (\n\t\"event_id\" uuid PRIMARY KEY NOT NULL,\n\t\"text\" text NOT NULL,\n\t\"salt\" text NOT NULL\n);",
       "CREATE TABLE \"bank_payment_events\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"commitment_id\" uuid NOT NULL,\n\t\"seq\" integer NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"index\" integer,\n\t\"actor_id\" uuid,\n\t\"at\" text NOT NULL,\n\t\"payload\" jsonb NOT NULL,\n\t\"prev_hash\" text NOT NULL,\n\t\"hash\" text NOT NULL,\n\t\"request_id\" uuid\n);",
       "CREATE TABLE \"bank_transfers\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"commitment_id\" uuid NOT NULL,\n\t\"index\" integer NOT NULL,\n\t\"evidence_id\" uuid,\n\t\"evidence_digest\" text,\n\t\"amount_cents\" integer NOT NULL,\n\t\"reference\" text,\n\t\"sent_on\" text,\n\t\"received_cents\" integer,\n\t\"answered_at\" text,\n\t\"created_at\" text NOT NULL\n);",
+      "CREATE TABLE \"person_wallets\" (\n\t\"user_id\" uuid PRIMARY KEY NOT NULL,\n\t\"address\" text NOT NULL,\n\t\"created_at\" text NOT NULL\n);",
       "CREATE TABLE \"rand_entries\" (\n\t\"leg_id\" uuid NOT NULL,\n\t\"account\" text NOT NULL,\n\t\"amount_cents\" integer NOT NULL,\n\t\"at\" text NOT NULL\n);",
       "CREATE TABLE \"rand_legs\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"trip\" text NOT NULL,\n\t\"kind\" text NOT NULL,\n\t\"amount_cents\" integer NOT NULL,\n\t\"actual_cents\" integer,\n\t\"fee_cents\" integer DEFAULT 0 NOT NULL,\n\t\"state\" text NOT NULL,\n\t\"external_id\" text,\n\t\"created_at\" text NOT NULL,\n\t\"updated_at\" text NOT NULL\n);",
       "CREATE TABLE \"rand_notices\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"received_at\" text NOT NULL\n);",
@@ -272,6 +273,7 @@ export const migrations: BundledMigration[] = [
       "ALTER TABLE \"bank_payment_events\" ADD CONSTRAINT \"bank_payment_events_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"bank_transfers\" ADD CONSTRAINT \"bank_transfers_commitment_id_bank_commitments_id_fk\" FOREIGN KEY (\"commitment_id\") REFERENCES \"public\".\"bank_commitments\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"bank_transfers\" ADD CONSTRAINT \"bank_transfers_evidence_id_evidence_commitments_id_fk\" FOREIGN KEY (\"evidence_id\") REFERENCES \"public\".\"evidence_commitments\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"person_wallets\" ADD CONSTRAINT \"person_wallets_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"rand_entries\" ADD CONSTRAINT \"rand_entries_leg_id_rand_legs_id_fk\" FOREIGN KEY (\"leg_id\") REFERENCES \"public\".\"rand_legs\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"rand_legs\" ADD CONSTRAINT \"rand_legs_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "CREATE UNIQUE INDEX \"bank_commitments_live_idx\" ON \"bank_commitments\" USING btree (\"report_id\") WHERE \"bank_commitments\".\"reopened\" = false;",
@@ -280,6 +282,7 @@ export const migrations: BundledMigration[] = [
       "CREATE UNIQUE INDEX \"bank_payment_events_request_idx\" ON \"bank_payment_events\" USING btree (\"report_id\",\"request_id\");",
       "CREATE UNIQUE INDEX \"bank_transfers_digest_idx\" ON \"bank_transfers\" USING btree (\"evidence_digest\");",
       "CREATE INDEX \"bank_transfers_commitment_idx\" ON \"bank_transfers\" USING btree (\"commitment_id\");",
+      "CREATE UNIQUE INDEX \"person_wallets_address_idx\" ON \"person_wallets\" USING btree (\"address\");",
       "CREATE UNIQUE INDEX \"rand_entries_leg_idx\" ON \"rand_entries\" USING btree (\"leg_id\",\"account\");",
       "CREATE UNIQUE INDEX \"rand_legs_trip_idx\" ON \"rand_legs\" USING btree (\"report_id\",\"trip\",\"kind\");",
       "CREATE UNIQUE INDEX \"rand_legs_external_idx\" ON \"rand_legs\" USING btree (\"external_id\");"
