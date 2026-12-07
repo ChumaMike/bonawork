@@ -3,12 +3,17 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CaseEvidenceState } from "@/features/evidence/case-evidence";
-import type { CheckView, Offer, Transfer } from "./api";
-import { checkSentence } from "./bank-screen";
+import type { CheckView, Commitment, Offer, Transfer } from "./api";
+import { BankReview, checkSentence } from "./bank-screen";
 import { CommitForm, ReceivedForm, SentForm } from "./forms";
+
+vi.mock("@/data/session", () => ({
+  useSession: () => ({ status: "ready", session: { user: { id: "reviewer-1" } } }),
+}));
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -28,6 +33,7 @@ const offer: Offer = {
 const check = (over: Partial<CheckView>): CheckView => ({
   state: "committed",
   work: "waiting",
+  claims: 0,
   amountCents: 300_000,
   receivedCents: 0,
   deadline: null,
@@ -113,5 +119,66 @@ describe("where a check stands", () => {
     expect(say({ work: "asked", next: "reviewer" })).toMatch(/reviewer visits/);
     expect(say({ work: "objected", next: "operator" })).toMatch(/BonaWork decides/);
     expect(say({})).toMatch(/Check 1 money arrived/);
+  });
+});
+
+describe("the reviewer's checklist", () => {
+  it("survives a closed tab, signs the latest answers, and starts again next round", async () => {
+    const bodies: { review: { items: { result: string }[] } }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url.includes("checklist")) {
+          const item = {
+            id: "t-1",
+            text: "Is it here?",
+            lineId: null,
+            origin: "template",
+          };
+          return Response.json({ data: { items: [item], extraSource: "rules" } });
+        }
+        bodies.push(JSON.parse(String(init.body)));
+        return Response.json({ data: {} });
+      }),
+    );
+    const review = (claims: number) => {
+      const deal = {
+        committedAt: "2026-12-01",
+        checks: [check({ work: "asked", claims }), check({})],
+        evidence: [["a"], []],
+      } as unknown as Commitment;
+      return (
+        <BankReview
+          issueId="i"
+          index={0}
+          deal={deal}
+          budget={null}
+          issue={{ reference: "BB-2026-000001", createdAt: "2026-12-01" }}
+          onDone={() => {}}
+        />
+      );
+    };
+    const sign = () =>
+      screen.getByRole<HTMLButtonElement>("button", { name: "Sign Check 1" });
+    render(review(1));
+    fireEvent.click(screen.getByRole("button", { name: "Open the checklist" }));
+    fireEvent.click(await screen.findByLabelText("Looks right"));
+    cleanup();
+
+    render(review(1));
+    expect(screen.getByLabelText<HTMLInputElement>("Looks right").checked).toBe(true);
+    fireEvent.click(screen.getByLabelText("Problem"));
+    expect(sign().disabled).toBe(true);
+    cleanup();
+
+    render(review(2));
+    expect(screen.getByRole("button", { name: "Open the checklist" })).toBeTruthy();
+    cleanup();
+
+    render(review(1));
+    fireEvent.click(screen.getByLabelText("Looks right"));
+    fireEvent.click(sign());
+    await waitFor(() => expect(bodies[0]?.review.items[0].result).toBe("pass"));
+    await waitFor(() => expect(localStorage.length).toBe(0));
   });
 });

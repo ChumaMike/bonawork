@@ -34,6 +34,8 @@ const checksNow = (row: BankCommitmentRow, now: number) =>
 export type CheckSummary = {
   state: BankPaymentState;
   work: BankWorkStage;
+  /** How many times the contractor has asked for it. */
+  claims: number;
   amountCents: number;
   /** What the contractor says has arrived. */
   receivedCents: number;
@@ -89,6 +91,7 @@ export async function paymentsFor(
     const one = (i: 0 | 1): CheckSummary => ({
       state: checks[i].payment,
       work: checks[i].work,
+      claims: checks[i].claims,
       amountCents: row.amounts[i],
       receivedCents: receivedFor(mine, i),
       deadline: checks[i].deadline,
