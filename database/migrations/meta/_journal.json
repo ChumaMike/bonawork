@@ -99,6 +99,13 @@
       "when": 1796222707687,
       "tag": "0013_luxuriant_forgotten_one",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796609549371,
+      "tag": "0014_small_hellfire_club",
+      "breakpoints": true
     }
   ]
 }
