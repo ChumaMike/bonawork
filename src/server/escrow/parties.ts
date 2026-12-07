@@ -28,6 +28,7 @@ import {
   requireSameWorld,
   type Actor,
 } from "../reports/common";
+import { isSafetyConcern, moderationOf } from "../reports/publication";
 
 /** The account role each seat needs. */
 export const PARTY_ACCOUNT_ROLE: Record<CasePartyRole, UserRole> = {
@@ -83,6 +84,22 @@ function refuseOwnSchoolReviewer(
       "A reviewer attached to this school cannot review it.",
     );
   }
+}
+
+/**
+ * Nobody new joins a report about a person's safety. Once an escrow exists its
+ * seats can still be filled, so money is never locked with nobody to act on it.
+ */
+async function refuseSafetyConcern(db: Db, report: ReportRow): Promise<void> {
+  const moderation = await moderationOf(db, [report.id]);
+  if (!isSafetyConcern(moderation.get(report.id))) return;
+  const [escrow] = await db
+    .select({ id: schema.escrowCases.id })
+    .from(schema.escrowCases)
+    .where(eq(schema.escrowCases.reportId, report.id))
+    .limit(1);
+  if (!escrow)
+    throw new HttpError("conflict", "This report is not open for repair work.");
 }
 
 async function seat(
@@ -153,11 +170,15 @@ export async function requireCaseParty(
   const whenOpen: WhenOpen = input.whenOpen ?? (input.takeIfOpen ? "take" : "refuse");
   let row = await findCaseParty(db, report.id, role);
   if (!row) {
-    if (whenOpen === "pass") return null;
+    if (whenOpen === "pass") {
+      await refuseSafetyConcern(db, report);
+      return null;
+    }
     const mayTake =
       whenOpen === "take" ||
       (whenOpen === "take_on_sample" && (await isSampleRepair(db, report)));
     if (!mayTake) throw new HttpError("forbidden", NOT_ASSIGNED[role]);
+    await refuseSafetyConcern(db, report);
     row = await seat(db, report, role, actor.id, actor.id);
   }
   if (row.userId !== actor.id) {
@@ -221,6 +242,7 @@ export async function assignReviewer(
   refuseOwnSchoolReviewer("reviewer", user, report);
 
   const existing = await findCaseParty(db, report.id, "reviewer");
+  if (existing?.userId !== user.id) await refuseSafetyConcern(db, report);
   if (!existing) return seat(db, report, "reviewer", user.id, input.actor.id);
   if (existing.userId === user.id) return existing;
   await db
@@ -268,6 +290,7 @@ export async function assignContractor(
   await requireSameWorld(db, report, { test: isTestEmail(user.email) });
 
   const existing = await findCaseParty(db, report.id, "contractor");
+  if (existing?.userId !== user.id) await refuseSafetyConcern(db, report);
   if (!existing) return seat(db, report, "contractor", user.id, actor.id);
   if (existing.userId === user.id) return existing;
 

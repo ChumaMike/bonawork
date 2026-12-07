@@ -8,7 +8,8 @@
  *   - Each note goes to the people seated on that repair, its school's
  *     administrators, or the operators. Nobody else.
  *   - A note says what happened and what to do, by the repair's reference and
- *     title. No names, no amounts, no evidence.
+ *     title. No names, no amounts, no evidence. The title is the public one for
+ *     an account that may not read the original, checked each time it is read.
  *   - The same event never makes the same note twice for the same person
  *     (`dedupe_key`), so a retried request does not repeat it.
  *   - Sending a note never stops the action that caused it: a failure here is
@@ -19,6 +20,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { CasePartyRole, NotificationRow, ReportRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import { isSampleInstitution, isTestEmail, requireReport } from "../reports/common";
+import { moderationOf, originalReaders, wordingFor } from "../reports/publication";
 
 /** Something that happened on a repair that someone should hear about. */
 export type RepairEvent =
@@ -390,7 +392,9 @@ const view = (
     ? `/issues/${report.id}/escrow`
     : row.kind === "account_pending"
       ? "/operator"
-      : "/account",
+      : row.kind === "safety_concern"
+        ? "/operator/reports"
+        : "/account",
   createdAt: row.createdAt,
   read: row.readAt !== null,
 });
@@ -414,9 +418,20 @@ export async function listNotifications(
     .where(
       and(eq(schema.notifications.userId, userId), isNull(schema.notifications.readAt)),
     );
+  const reports = new Map(rows.flatMap(({ report: r }) => (r ? [[r.id, r]] : [])));
+  const moderation = await moderationOf(db, [...reports.keys()]);
+  const readers = await originalReaders(db, [...reports.values()], moderation);
+  // Only real repairs have notes, so the real schools' rule applies to all of them.
+  const titled = (r: ReportRow) =>
+    readers.get(r.id)?.has(userId)
+      ? r
+      : {
+          ...r,
+          title: wordingFor(r, { sample: false }, moderation.get(r.id) ?? null).title,
+        };
   return {
     unread: Number(count?.n ?? 0),
-    items: rows.map(({ note, report }) => view(note, report)),
+    items: rows.map(({ note, report }) => view(note, report && titled(report))),
   };
 }
 
