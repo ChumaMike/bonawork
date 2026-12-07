@@ -86,8 +86,8 @@ a wrong amount stops that payment until a person looks.
 
 ### What the new program version adds
 
-Written, **not deployed**. GitHub compiled it and 40 program tests passed at `b22cb0d`.
-Three later Token-2022 tests (`t39` to `t41`) have not been run.
+Written, **not deployed**. GitHub compiled it and all 43 program tests passed
+at `4523a54`.
 
 | Rule                       | How                                                                                    |
 | -------------------------- | -------------------------------------------------------------------------------------- |
