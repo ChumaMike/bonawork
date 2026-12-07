@@ -942,3 +942,70 @@ export type InvoiceRow = typeof invoices.$inferSelect;
 export type GoodsReceiptRow = typeof goodsReceipts.$inferSelect;
 export type MatchResultRow = typeof matchResults.$inferSelect;
 export type ReleaseInstructionRow = typeof releaseInstructions.$inferSelect;
+
+/* --------- Tab 3: funder, contractor, reviewer and operator screens --------- */
+
+/**
+ * One version of the named contractor's quote for a repair. A version is never
+ * edited: asking for changes closes it and the contractor sends the next one.
+ * The lines are private to the repair's people. An accepted quote is copied
+ * into `repair_budgets`, which is what the funder's money is locked against.
+ */
+export const repairQuotes = pgTable(
+  "repair_quotes",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    /** 1-based, per repair. */
+    version: integer("version").notNull(),
+    contractorId: uuid("contractor_id")
+      .notNull()
+      .references(() => users.id),
+    lines: jsonb("lines").notNull().$type<RepairBudgetLine[]>(),
+    totalCents: integer("total_cents").notNull(),
+    /** What the contractor wants the school to know, in their own words. */
+    note: text("note").notNull().default(""),
+    /** The contractor's own quotation document, when they attached one. */
+    evidenceId: uuid("evidence_id").references(() => evidenceCommitments.id),
+    status: text("status")
+      .notNull()
+      .$type<"sent" | "changes_asked" | "accepted" | "replaced">(),
+    sentAt: text("sent_at").notNull(),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    decidedAt: text("decided_at"),
+    /** What the school asked to be changed. */
+    reason: text("reason"),
+  },
+  (t) => [uniqueIndex("repair_quotes_report_version_idx").on(t.reportId, t.version)],
+);
+
+export type RepairQuoteRow = typeof repairQuotes.$inferSelect;
+
+/** Who a reviewer said they know on a repair. */
+export const CONFLICT_KINDS = ["school", "contractor", "funder", "other"] as const;
+export type ConflictKind = (typeof CONFLICT_KINDS)[number];
+
+/**
+ * A reviewer said they know someone on a repair, so they gave up the seat.
+ * They can never be assigned to that repair again. The note is for operators.
+ */
+export const reviewerConflicts = pgTable(
+  "reviewer_conflicts",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id),
+    reviewerId: uuid("reviewer_id")
+      .notNull()
+      .references(() => users.id),
+    knows: text("knows").notNull().$type<ConflictKind>(),
+    note: text("note").notNull().default(""),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("reviewer_conflicts_report_reviewer_idx").on(t.reportId, t.reviewerId),
+  ],
+);
