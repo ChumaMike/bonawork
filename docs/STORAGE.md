@@ -5,29 +5,25 @@ Vercel only has a temporary folder that is wiped without warning, so BonaWork
 refuses uploads from real schools. The walk-through still
 accepts sample photos.
 
-## Set up the store (owner, about 10 minutes)
+## The store
 
-This changes your Vercel account and may cost money, so only the owner does it.
-Check Blob prices on Vercel first.
+Created on 7 December 2026 with the owner's approval: `bonawork-evidence`,
+private, Cape Town (`cpt1`), connected to the `bonawork` project in production
+only. The site uses it from the first deployment that includes this code.
 
-1. Open a terminal in the project folder that is linked to the Vercel project.
-2. Create the store in Cape Town and connect it to production only:
+The account is on Vercel's free Hobby plan. Check the Blob limits there before
+real schools join: the allowance is shared with the account's other stores.
 
-   ```bash
-   vercel blob create-store bonawork-evidence --access private --region cpt1 --yes --environment production
-   ```
+To make it again, for example in a new account:
 
-   A store's region and its private setting cannot be changed later, so check
-   both. If Vercel says `cpt1` is not available, stop and decide where the files
-   may be kept (it is question 3 for the lawyer). Vercel's help accepts a region
-   here, but we could not confirm in its documentation that Cape Town is offered
-   for Blob.
+```bash
+vercel storage create bonawork-evidence --type blob --access private --region cpt1
+vercel storage connect bonawork-evidence --project bonawork --environment production --dry-run
+vercel storage connect bonawork-evidence --project bonawork --environment production
+```
 
-3. Deploy again. A new setting only reaches a new deployment.
-
-Connecting the store sets `BLOB_STORE_ID` (or `BLOB_READ_WRITE_TOKEN` on an
-older kind of connection). BonaWork works with either. Never paste a token into
-a file, a chat or an email.
+Then deploy again: a new setting only reaches a new deployment. Connecting sets
+`BLOB_STORE_ID`. There is no long-lived token to leak.
 
 The store is in Cape Town, but the app runs in the United States (`pdx1` in
 `vercel.json`). A photo passes through there on its way in and out.
