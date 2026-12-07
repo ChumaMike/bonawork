@@ -575,15 +575,16 @@ describe("accounts", () => {
 
 describe("errors and formatting", () => {
   it("maps Anchor codes from 6000 in errors.rs order", () => {
-    expect(BONA_ERRORS).toHaveLength(29);
+    expect(BONA_ERRORS).toHaveLength(31);
     expect(getBonaError(6028)?.name).toBe("ReviewerChangeBlocked");
+    expect(getBonaError(6030)?.name).toBe("UnsafeMint");
     expect(getBonaError(6000)?.name).toBe("Unauthorized");
     expect(getBonaErrorCode("ChallengeWindowActive")).toBe(6022);
     expect(bonaErrorMessage(6022)).toBe(
       "The money is locked until the challenge window ends.",
     );
     expect(getBonaError(6027)?.name).toBe("ArithmeticOverflow");
-    expect(getBonaError(6029)).toBeNull();
+    expect(getBonaError(6031)).toBeNull();
     expect(bonaErrorMessage(1)).toMatch(/code 1/);
   });
 
