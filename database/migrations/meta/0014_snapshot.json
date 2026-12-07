@@ -1,5 +1,5 @@
 {
-  "id": "43a77335-623b-4cc7-8605-3c248a9f0c5e",
+  "id": "4bb018f0-9689-4461-bba7-40cc17ce9be4",
   "prevId": "1077cdce-85c3-4f66-9778-80b6589ede49",
   "version": "7",
   "dialect": "postgresql",
@@ -767,116 +767,6 @@
         "check_rejections_reviewer_id_users_id_fk": {
           "name": "check_rejections_reviewer_id_users_id_fk",
           "tableFrom": "check_rejections",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reviewer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.check_reviews": {
-      "name": "check_reviews",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "report_id": {
-          "name": "report_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "index": {
-          "name": "index",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reviewer_id": {
-          "name": "reviewer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "record": {
-          "name": "record",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "review_hash": {
-          "name": "review_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "digests": {
-          "name": "digests",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "check_reviews_report_hash_idx": {
-          "name": "check_reviews_report_hash_idx",
-          "columns": [
-            {
-              "expression": "report_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "review_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "check_reviews_report_id_reports_id_fk": {
-          "name": "check_reviews_report_id_reports_id_fk",
-          "tableFrom": "check_reviews",
-          "tableTo": "reports",
-          "columnsFrom": [
-            "report_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "check_reviews_reviewer_id_users_id_fk": {
-          "name": "check_reviews_reviewer_id_users_id_fk",
-          "tableFrom": "check_reviews",
           "tableTo": "users",
           "columnsFrom": [
             "reviewer_id"

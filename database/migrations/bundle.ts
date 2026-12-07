@@ -253,22 +253,18 @@ export const migrations: BundledMigration[] = [
     ]
   },
   {
-    "tag": "0014_real_ted_forrester",
-    "when": 1796608738687,
-    "hash": "24d496050662f6d13b7b08e92d8bff0d892557a285949913897c3db806ef5da6",
+    "tag": "0014_thankful_darkstar",
+    "when": 1796609582819,
+    "hash": "fc5cce6c5ff3a2a295a0f0d9a854cde9a206b8bf55b77af18fa340eb96319f16",
     "statements": [
-      "CREATE TABLE \"check_reviews\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"index\" integer NOT NULL,\n\t\"reviewer_id\" uuid NOT NULL,\n\t\"record\" jsonb NOT NULL,\n\t\"review_hash\" text NOT NULL,\n\t\"digests\" jsonb NOT NULL,\n\t\"created_at\" text NOT NULL\n);",
       "CREATE TABLE \"repair_quotes\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"version\" integer NOT NULL,\n\t\"contractor_id\" uuid NOT NULL,\n\t\"lines\" jsonb NOT NULL,\n\t\"total_cents\" integer NOT NULL,\n\t\"note\" text DEFAULT '' NOT NULL,\n\t\"evidence_id\" uuid,\n\t\"status\" text NOT NULL,\n\t\"sent_at\" text NOT NULL,\n\t\"decided_by\" uuid,\n\t\"decided_at\" text,\n\t\"reason\" text\n);",
       "CREATE TABLE \"reviewer_conflicts\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"report_id\" uuid NOT NULL,\n\t\"reviewer_id\" uuid NOT NULL,\n\t\"knows\" text NOT NULL,\n\t\"note\" text DEFAULT '' NOT NULL,\n\t\"created_at\" text NOT NULL\n);",
-      "ALTER TABLE \"check_reviews\" ADD CONSTRAINT \"check_reviews_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
-      "ALTER TABLE \"check_reviews\" ADD CONSTRAINT \"check_reviews_reviewer_id_users_id_fk\" FOREIGN KEY (\"reviewer_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"repair_quotes\" ADD CONSTRAINT \"repair_quotes_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"repair_quotes\" ADD CONSTRAINT \"repair_quotes_contractor_id_users_id_fk\" FOREIGN KEY (\"contractor_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"repair_quotes\" ADD CONSTRAINT \"repair_quotes_evidence_id_evidence_commitments_id_fk\" FOREIGN KEY (\"evidence_id\") REFERENCES \"public\".\"evidence_commitments\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"repair_quotes\" ADD CONSTRAINT \"repair_quotes_decided_by_users_id_fk\" FOREIGN KEY (\"decided_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"reviewer_conflicts\" ADD CONSTRAINT \"reviewer_conflicts_report_id_reports_id_fk\" FOREIGN KEY (\"report_id\") REFERENCES \"public\".\"reports\"(\"id\") ON DELETE no action ON UPDATE no action;",
       "ALTER TABLE \"reviewer_conflicts\" ADD CONSTRAINT \"reviewer_conflicts_reviewer_id_users_id_fk\" FOREIGN KEY (\"reviewer_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
-      "CREATE UNIQUE INDEX \"check_reviews_report_hash_idx\" ON \"check_reviews\" USING btree (\"report_id\",\"review_hash\");",
       "CREATE UNIQUE INDEX \"repair_quotes_report_version_idx\" ON \"repair_quotes\" USING btree (\"report_id\",\"version\");",
       "CREATE UNIQUE INDEX \"reviewer_conflicts_report_reviewer_idx\" ON \"reviewer_conflicts\" USING btree (\"report_id\",\"reviewer_id\");"
     ]
