@@ -495,6 +495,18 @@ test("a community report, through approval, quote and bank payment, to the print
   await look(browser, contractor, "/jobs", "contractor-jobs", reference);
   await look(browser, admin, "/school", "school-home", team.school.name);
   await look(browser, null, `/issues/${id}`, "public-issue", "A tap runs all day");
+  await look(browser, null, "/", "home", "every step checked.");
+  if (shots) {
+    // The case trail tips up as the page scrolls: one picture before, one after.
+    const home = await phone(browser, null, 1280);
+    await home.goto("/");
+    await home.waitForTimeout(2_500);
+    await home.screenshot({ path: `${shots}/home-top-1280.png` });
+    await home.mouse.wheel(0, 520);
+    await home.waitForTimeout(600);
+    await home.screenshot({ path: `${shots}/home-scrolled-1280.png` });
+    await home.context().close();
+  }
   await look(browser, null, "/privacy", "privacy", "Privacy");
   await look(browser, null, "/terms", "terms", "Terms of use");
   await team.dispose();

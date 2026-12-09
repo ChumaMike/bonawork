@@ -160,6 +160,63 @@
   animation-name: vl-lift;
 }
 
+/*
+ * The case trail comes to life: after the dashboard lifts in, its bars fill
+ * one by one and each recorded step stamps in. Colour and scale only, so the
+ * text is at full strength from the first frame.
+ */
+@keyframes vl-fill {
+  from {
+    background: #e3e9ff;
+  }
+}
+@keyframes vl-stamp {
+  from {
+    transform: scale(0.6);
+    background: transparent;
+  }
+  60% {
+    transform: scale(1.12);
+  }
+}
+.vl .vl-bar i[data-on] {
+  animation: vl-fill 0.35s var(--vl-ease) both;
+  animation-delay: calc(900ms + var(--i, 0) * 45ms);
+}
+.vl .vl-mock-panel li .vl-chip {
+  animation: vl-stamp 0.5s var(--vl-ease) both;
+  animation-delay: calc(1500ms + var(--i, 0) * 260ms);
+}
+
+/*
+ * As the page scrolls, the dashboard tips up from lying back to facing the
+ * reader, and its shadow deepens: the first screen of the template this page
+ * follows. Only where the browser ties an animation to scrolling; elsewhere
+ * it simply lies flat.
+ */
+@keyframes vl-tilt {
+  from {
+    transform: rotateX(24deg) scale(0.93);
+    box-shadow: 0 10px 30px rgb(2 10 60 / 0.18);
+  }
+  to {
+    transform: none;
+    box-shadow: 0 40px 90px rgb(2 10 60 / 0.42);
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .vl .vl-mock-ring {
+    perspective: 1600px;
+  }
+  .vl .vl-mock {
+    transform-origin: 50% 100%;
+    animation: vl-tilt linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 55vh;
+    will-change: transform;
+  }
+}
+
 /* --------------------------------- Buttons -------------------------------- */
 
 .vl-btn {
@@ -1872,6 +1929,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .vl .vl-mock,
+  .vl .vl-bar i[data-on],
+  .vl .vl-mock-panel li .vl-chip {
+    animation: none;
+  }
   .vl-anim [data-reveal]:not([data-in]) {
     opacity: 1;
     transform: none;

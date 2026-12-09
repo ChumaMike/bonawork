@@ -46,7 +46,11 @@ function Bars({ filled, total = 22 }: { filled: number; total?: number }) {
   return (
     <span className="vl-bar" aria-hidden="true">
       {Array.from({ length: total }, (_, index) => (
-        <i key={index} data-on={index < filled ? "" : undefined} />
+        <i
+          key={index}
+          data-on={index < filled ? "" : undefined}
+          style={{ "--i": index } as CSSProperties}
+        />
       ))}
     </span>
   );
@@ -163,8 +167,8 @@ export function Hero() {
                 <div className="vl-mock-panel">
                   <p>{h.mock.trailTitle}</p>
                   <ul>
-                    {h.mock.trail.map((row) => (
-                      <li key={row.step}>
+                    {h.mock.trail.map((row, index) => (
+                      <li key={row.step} style={{ "--i": index } as CSSProperties}>
                         <span>{row.step}</span>
                         <span className="vl-chip" data-tone="good">
                           {h.mock.recorded}
