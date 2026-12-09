@@ -1,10 +1,14 @@
 # For the operator
 
-Two people share this, so one is always available. Look twice each school day.
+Two people share this, so one is always available. They must be people: AI
+agents can sort and draft, but they never approve wording, decide an objection
+or make a safety call. Look twice each school day.
 
 **First, safety concerns.** If a report is about a person being hurt:
 
-1. Phone the police on 10111 or a social worker today. The app tells nobody.
+1. If it may be a sexual offence against a child, phone the police on 10111
+   **now**: the law says anyone who suspects one must report it at once. For
+   other harm, phone the police or a social worker today. The app tells nobody.
 2. On the Reports page choose "Do not publish", then the safety reason. Leave
    "Hide it from the school" ticked if it may be about someone who works there.
 3. Record the call under Safety. Do not copy the details anywhere else.

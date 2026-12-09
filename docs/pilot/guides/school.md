@@ -4,7 +4,7 @@ You read reports, choose the contractor, agree the price and say when the job is
 finished. You never handle the money.
 
 **If a report is about a person being hurt:** phone the police on 10111 or a
-social worker today. Do not question the child. Open the report and mark it as a
+social worker today (the police at once if it may be a sexual offence). Do not question the child. Open the report and mark it as a
 safety concern. BonaWork does not phone anyone for you.
 
 1. **A report arrives.** Open it under Our school. Take it on, or say why not.

@@ -124,7 +124,7 @@ export async function markSafetyConcern(
         reportId: null,
         kind: "safety_concern",
         title: "A report may be about someone's safety",
-        body: `A school marked ${report.reference}. Open Reports to check, then Safety, and phone the police or a social worker today.`,
+        body: `A school marked ${report.reference}. Open Reports to check, then Safety, and phone the police (now, if it may be a sexual offence) or a social worker today.`,
         dedupeKey: `safety_concern:${report.id}:${at}`,
         createdAt: at,
         readAt: null,

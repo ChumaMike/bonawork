@@ -218,8 +218,10 @@ function ReportToCheck({ item, onDone }: { item: ModerationItem; onDone: () => v
           {reason === "safeguarding" ? (
             <div className="flex flex-col gap-2 rounded-xl border-2 border-danger p-3">
               <p>
-                The app does not pass this to anyone. Phone the police on 10111 or a
-                social worker today, then record the call under Safety.
+                The app does not pass this to anyone. If it may be a sexual offence
+                against a child, the law says you must tell the police now: phone 10111.
+                Otherwise phone the police or a social worker today. Then record the call
+                under Safety.
               </p>
               <label className="flex min-h-11 items-center gap-3 font-medium">
                 <input

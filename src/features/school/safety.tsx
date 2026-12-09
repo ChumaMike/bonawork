@@ -60,8 +60,9 @@ export function SafetyDetails({ concern }: { concern: SchoolSafetyConcern }) {
         <ol className="flex list-decimal flex-col gap-2 pl-5">
           <li>If someone is in danger now, phone the police on 10111.</li>
           <li>
-            Phone the police or a social worker today, even if you are not sure. Do not
-            wait for BonaWork: the law can require you to report it yourself.
+            If it may be a sexual offence against a child, tell the police now: the law
+            requires it. Otherwise phone the police or a social worker today, even if you
+            are not sure. Do not wait for BonaWork.
           </li>
           <li>Do not question the child or the person named. Leave that to them.</li>
           <li>Show this report only to the police or the social worker.</li>
