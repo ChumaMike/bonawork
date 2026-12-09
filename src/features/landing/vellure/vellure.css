@@ -196,7 +196,7 @@
  */
 @keyframes vl-tilt {
   from {
-    transform: rotateX(24deg) scale(0.93);
+    transform: rotateX(var(--vl-tilt, 10deg)) scale(var(--vl-tilt-scale, 0.98));
     box-shadow: 0 10px 30px rgb(2 10 60 / 0.18);
   }
   to {
@@ -207,6 +207,13 @@
 @supports (animation-timeline: scroll()) {
   .vl .vl-mock-ring {
     perspective: 1600px;
+  }
+  /* A wide screen shows the whole card lying back; a phone, only a little. */
+  @media (min-width: 768px) {
+    .vl .vl-mock {
+      --vl-tilt: 24deg;
+      --vl-tilt-scale: 0.93;
+    }
   }
   .vl .vl-mock {
     transform-origin: 50% 100%;
