@@ -668,6 +668,22 @@ export function Accounts({
                           Waiting for your approval
                         </strong>
                       ) : null}
+                      {account.request ? (
+                        <span className="block text-ink" data-testid="sign-up-request">
+                          Signed up themselves.{" "}
+                          {account.request.emis
+                            ? account.request.school
+                              ? `Says they are at ${account.request.school} (EMIS ${account.request.emis}).`
+                              : `Gives EMIS ${account.request.emis}${account.request.schoolName ? `, ${account.request.schoolName}` : ""}. That school is not on BonaWork yet: add it first.`
+                            : ""}
+                          {account.request.organisationName
+                            ? ` Says they work for ${account.request.organisationName}.`
+                            : ""}
+                          {account.request.note ? ` “${account.request.note}”` : ""} Check
+                          who they are, for example by phoning the school or the company,
+                          before you approve.
+                        </span>
+                      ) : null}
                       {account.suspended ? (
                         <strong className="block font-semibold text-danger">
                           Suspended

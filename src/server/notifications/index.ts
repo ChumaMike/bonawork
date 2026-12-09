@@ -419,7 +419,7 @@ export async function notifyAccount(
       userIds = rows.filter((r) => !isTestEmail(r.email)).map((r) => r.id);
       title = "An account is waiting for your approval";
       body =
-        "Someone a school or an organisation invited has made their account. They cannot work on a repair until you approve it.";
+        "Someone made an account, by an invite or by signing up. They cannot work on a repair until you check who they are and approve it.";
     } else {
       userIds = [input.accountId];
       title = "BonaWork approved your account";

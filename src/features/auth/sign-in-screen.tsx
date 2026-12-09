@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Photo } from "@/components/media/photo";
@@ -369,7 +370,13 @@ export function SignInScreen() {
         </form>
       </Card>
 
-      <p className="mt-4 text-sm text-muted">{a.noAccountNeeded}</p>
+      <p className="mt-4 text-sm text-muted">
+        Work for a school, a funder, a contractor or as a reviewer?{" "}
+        <Link href="/sign-up" className="font-semibold text-brand-strong underline">
+          Make an account
+        </Link>
+        . {a.noAccountNeeded}
+      </p>
 
       {sampleAccounts}
     </Panels>

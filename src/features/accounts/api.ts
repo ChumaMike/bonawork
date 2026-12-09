@@ -64,6 +64,14 @@ export type AccountSummary = {
   organisation: string | null;
   orgAdmin: boolean;
   createdAt: string;
+  /** An account that signed itself up: what it says it is. */
+  request: {
+    emis: string | null;
+    schoolName: string | null;
+    school: string | null;
+    organisationName: string | null;
+    note: string | null;
+  } | null;
 };
 
 export type OrganisationKind = "funder" | "contractor" | "reviewer";
@@ -127,6 +135,20 @@ export type OperatorBoard = {
 
 const token = (value: string) => encodeURIComponent(value);
 
+/** What a person fills in to make their own account. */
+export type SignUpForm = {
+  kind: "school" | "funder" | "contractor" | "reviewer";
+  displayName: string;
+  email: string;
+  password: string;
+  emis?: string;
+  schoolName?: string;
+  organisationName?: string;
+  note?: string;
+  policyVersion: string;
+  leave_empty?: string;
+};
+
 export const accountsApi = {
   providers: () => request<{ google: boolean }>("/api/auth/providers"),
   invite: (t: string) => request<PublicInvite>(`/api/invites/${token(t)}`),
@@ -134,6 +156,8 @@ export const accountsApi = {
     t: string,
     body: { displayName: string; email: string; password: string },
   ) => request<Session>(`/api/invites/${token(t)}`, "POST", body),
+  signUp: (body: SignUpForm) =>
+    request<Session>("/api/auth/sign-up", "POST", { ...body, adult: true }),
   resetState: (t: string) => request<{ state: LinkState }>(`/api/auth/reset/${token(t)}`),
   resetPassword: (t: string, password: string) =>
     request<Session>(`/api/auth/reset/${token(t)}`, "POST", { password }),

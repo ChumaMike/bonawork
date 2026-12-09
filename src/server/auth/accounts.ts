@@ -1,10 +1,12 @@
 /**
  * Real accounts: invites, password resets, suspension and the sign-in lock.
  *
- * Nobody signs themselves up. An operator (or a school, for its own
- * contractors) makes a one-time invite link and sends it; the person opens it,
- * picks a password and has an account with the role the invite names. A reset
- * works the same way. Only the hash of a link's token is stored.
+ * Two ways in. An operator (or a school, for its own contractors) makes a
+ * one-time invite link; the person opens it, picks a password and has an
+ * account with the role the invite names. Or a person signs themselves up
+ * (`signUp`): the account waits, attached to no school or organisation, until
+ * an operator has checked who they are and approves it. A reset works like an
+ * invite. Only the hash of a link's token is stored.
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
@@ -12,7 +14,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import type { UserRole } from "@/shared";
 
-import type { AccountLinkRow, UserRow } from "../../../database/schema";
+import type { AccountLinkRow, OrganisationRow, UserRow } from "../../../database/schema";
 import { schema, type Db } from "../db";
 import { HttpError } from "../http";
 import type { Actor } from "../reports/common";
@@ -116,6 +118,19 @@ function requireMayInvite(
       "forbidden",
       "Only an operator can make someone an organisation's administrator.",
     );
+  }
+  // A school invites colleagues to its own office. They wait for approval too.
+  if (actor.role === "school_admin" && invite.role === "school_admin") {
+    if (!actor.institutionId || invite.institutionId !== actor.institutionId) {
+      throw new HttpError(
+        "forbidden",
+        "You can invite colleagues to your own school only.",
+      );
+    }
+    if (invite.organisationId) {
+      throw new HttpError("forbidden", "A school cannot add people to an organisation.");
+    }
+    return;
   }
   // A school invites the contractors it works with.
   if (actor.role === "school_admin" && SCHOOL_MAY_INVITE.includes(invite.role)) {
@@ -621,6 +636,15 @@ export type AccountSummary = {
   organisation: string | null;
   orgAdmin: boolean;
   createdAt: string;
+  /** For an account that signed itself up and waits: what it says it is. */
+  request: {
+    emis: string | null;
+    schoolName: string | null;
+    /** The school on BonaWork with that EMIS number, if there is one. */
+    school: string | null;
+    organisationName: string | null;
+    note: string | null;
+  } | null;
 };
 
 /** Every account, newest first. Operators only. Test accounts are marked by their address. */
@@ -643,19 +667,41 @@ export async function listAccounts(
     )
     .orderBy(desc(schema.users.createdAt))
     .limit(500);
-  return rows.map(({ user, school, organisation }) => ({
-    id: user.id,
-    displayName: user.displayName,
-    email: user.email,
-    role: user.role,
-    school,
-    operator: user.operator,
-    suspended: user.suspendedAt !== null,
-    pending: user.approvedAt === null && !user.email.endsWith(".demo"),
-    organisation,
-    orgAdmin: user.orgAdmin,
-    createdAt: user.createdAt,
-  }));
+  const requests = new Map(
+    (
+      await db
+        .select()
+        .from(schema.signUpRequests)
+        .where(isNull(schema.signUpRequests.decidedAt))
+    ).map((r) => [r.userId, r]),
+  );
+  const out: AccountSummary[] = [];
+  for (const { user, school, organisation } of rows) {
+    const request = user.approvedAt === null ? requests.get(user.id) : undefined;
+    out.push({
+      id: user.id,
+      displayName: user.displayName,
+      email: user.email,
+      role: user.role,
+      school,
+      operator: user.operator,
+      suspended: user.suspendedAt !== null,
+      pending: user.approvedAt === null && !user.email.endsWith(".demo"),
+      organisation,
+      orgAdmin: user.orgAdmin,
+      createdAt: user.createdAt,
+      request: request
+        ? {
+            emis: request.emis,
+            schoolName: request.schoolName,
+            school: (await schoolByEmis(db, request.emis))?.name ?? null,
+            organisationName: request.organisationName,
+            note: request.note,
+          }
+        : null,
+    });
+  }
+  return out;
 }
 
 /** Suspends or restores an account. An operator cannot suspend themselves. */
@@ -691,9 +737,205 @@ export async function setSuspended(
   });
 }
 
+// ------------------------------------------------------------------ sign up
+
+/** What a person can sign up as, and the role each gives. */
+export const SIGN_UP_ROLE = {
+  school: "school_admin",
+  funder: "buyer",
+  contractor: "supplier",
+  reviewer: "independent_reviewer",
+} as const satisfies Record<string, UserRole>;
+export type SignUpKind = keyof typeof SIGN_UP_ROLE;
+
+const ORGANISATION_OF: Partial<Record<SignUpKind, OrganisationRow["kind"]>> = {
+  funder: "funder",
+  contractor: "contractor",
+  reviewer: "reviewer",
+};
+
+const tidyText = (value: string | null | undefined, max: number) =>
+  value?.trim().replace(/\s+/g, " ").slice(0, max) || null;
+const digitsOnly = (value: string | null | undefined) =>
+  value?.replace(/\D/g, "").replace(/^0+/, "") || null;
+
+/** The real school with this EMIS number, ignoring zeros at the front. */
+async function schoolByEmis(db: Db, emis: string | null) {
+  if (!emis) return null;
+  const [row] = await db
+    .select({ id: schema.institutions.id, name: schema.institutions.name })
+    .from(schema.institutions)
+    .where(
+      and(
+        eq(schema.institutions.sample, false),
+        sql`ltrim(${schema.institutions.externalRef}, '0') = ${emis}`,
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
 /**
- * An operator approves an account that someone else invited, so it can work
- * on repairs. Approving twice changes nothing.
+ * A person makes their own account. It waits for an operator, holds no school
+ * or organisation, and its request says which one it claims.
+ */
+export async function signUp(
+  db: Db,
+  input: {
+    kind: SignUpKind;
+    displayName: string;
+    email: string;
+    password: string;
+    emis?: string | null;
+    schoolName?: string | null;
+    organisationName?: string | null;
+    note?: string | null;
+    now?: number;
+  },
+): Promise<UserRow> {
+  const now = input.now ?? Date.now();
+  const email = input.email.trim().toLowerCase();
+  const displayName = input.displayName.trim();
+  if (displayName.length < 2 || displayName.length > 120) {
+    throw new HttpError("invalid_input", "Type your full name.");
+  }
+  if (email.endsWith(".demo")) {
+    throw new HttpError("invalid_input", "Use your own email address.");
+  }
+  checkPassword(input.password);
+  const emis = digitsOnly(input.emis);
+  const schoolName = tidyText(input.schoolName, 160);
+  if (input.kind === "school" && !emis) {
+    throw new HttpError("invalid_input", "Give the school's EMIS number.");
+  }
+  const role = SIGN_UP_ROLE[input.kind];
+  const passwordHash = await hashPassword(input.password);
+  return db.transaction(async (tx) => {
+    const [taken] = await tx
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.email, email))
+      .limit(1);
+    if (taken) {
+      throw new HttpError(
+        "conflict",
+        "An account already uses that email address. Sign in instead.",
+      );
+    }
+    const id = randomUUID();
+    const code = id.replace(/-/g, "").slice(0, 4).toUpperCase();
+    const at = new Date(now).toISOString();
+    await tx.insert(schema.users).values({
+      id,
+      email,
+      passwordHash,
+      role,
+      institutionId: null,
+      displayName,
+      publicLabel: PUBLIC_LABEL[role](code),
+      approvedAt: null,
+      createdAt: at,
+    });
+    await tx.insert(schema.signUpRequests).values({
+      userId: id,
+      emis,
+      schoolName,
+      organisationName: ORGANISATION_OF[input.kind]
+        ? tidyText(input.organisationName, 120)
+        : null,
+      note: tidyText(input.note, 500),
+      createdAt: at,
+    });
+    await recordAdmin(tx, {
+      actorId: id,
+      action: "account_signed_up",
+      subjectType: "account",
+      subjectId: id,
+      summary: `Signed up as ${ROLE_WORDS[role]}.`,
+      now,
+    });
+    const [user] = await tx.select().from(schema.users).where(eq(schema.users.id, id));
+    return user;
+  });
+}
+
+/** What a waiting account said about itself, for the operator who checks it. */
+export async function signUpRequestOf(db: Db, userId: string) {
+  const [row] = await db
+    .select()
+    .from(schema.signUpRequests)
+    .where(eq(schema.signUpRequests.userId, userId))
+    .limit(1);
+  if (!row) return null;
+  const school = await schoolByEmis(db, row.emis);
+  return { ...row, school };
+}
+
+/**
+ * Puts a signed-up account in the school or organisation it asked for. Runs
+ * inside the approval. A school must already be on BonaWork.
+ */
+async function applySignUp(tx: Db, user: UserRow, now: number): Promise<string> {
+  const request = await signUpRequestOf(tx, user.id);
+  if (!request || request.decidedAt) return "";
+  const kind = (Object.keys(SIGN_UP_ROLE) as SignUpKind[]).find(
+    (k) => SIGN_UP_ROLE[k] === user.role,
+  );
+  const change: Partial<typeof schema.users.$inferInsert> = {};
+  let said = "";
+  if (kind === "school") {
+    if (!request.school) {
+      throw new HttpError(
+        "conflict",
+        `Add the school with EMIS number ${request.emis} first, then approve this account.`,
+      );
+    }
+    change.institutionId = request.school.id;
+    said = ` for ${request.school.name}`;
+  } else if (kind && request.organisationName) {
+    const orgKind = ORGANISATION_OF[kind]!;
+    const [existing] = await tx
+      .select()
+      .from(schema.organisations)
+      .where(
+        and(
+          eq(schema.organisations.kind, orgKind),
+          sql`lower(${schema.organisations.name}) = lower(${request.organisationName})`,
+        ),
+      )
+      .limit(1);
+    let organisationId = existing?.id;
+    if (!organisationId) {
+      organisationId = randomUUID();
+      await tx.insert(schema.organisations).values({
+        id: organisationId,
+        kind: orgKind,
+        name: request.organisationName,
+        createdBy: user.id,
+        createdAt: new Date(now).toISOString(),
+      });
+      // Whoever brought the organisation in runs its team.
+      change.orgAdmin = true;
+    }
+    change.organisationId = organisationId;
+    said = existing
+      ? `, who joins ${existing.name}`
+      : `, who runs the new organisation ${request.organisationName}`;
+  }
+  if (Object.keys(change).length > 0) {
+    await tx.update(schema.users).set(change).where(eq(schema.users.id, user.id));
+  }
+  await tx
+    .update(schema.signUpRequests)
+    .set({ decidedAt: new Date(now).toISOString() })
+    .where(eq(schema.signUpRequests.userId, user.id));
+  return said;
+}
+
+/**
+ * An operator approves an account that someone else invited, or that signed
+ * itself up, so it can work on repairs. A signed-up account then joins the
+ * school or organisation it asked for. Approving twice changes nothing.
  */
 export async function approveAccount(
   db: Db,
@@ -707,17 +949,21 @@ export async function approveAccount(
     .limit(1);
   if (!user) throw new HttpError("not_found", "That account does not exist.");
   if (user.approvedAt) return;
-  await db
-    .update(schema.users)
-    .set({ approvedAt: new Date(input.now ?? Date.now()).toISOString() })
-    .where(eq(schema.users.id, user.id));
-  await recordAdmin(db, {
-    actorId: input.actor.id,
-    action: "account_approved",
-    subjectType: "account",
-    subjectId: user.id,
-    summary: `Approved the account of ${user.publicLabel}.`,
-    now: input.now,
+  const now = input.now ?? Date.now();
+  await db.transaction(async (tx) => {
+    const said = await applySignUp(tx, user, now);
+    await tx
+      .update(schema.users)
+      .set({ approvedAt: new Date(now).toISOString() })
+      .where(eq(schema.users.id, user.id));
+    await recordAdmin(tx, {
+      actorId: input.actor.id,
+      action: "account_approved",
+      subjectType: "account",
+      subjectId: user.id,
+      summary: `Approved the account of ${user.publicLabel}${said}.`,
+      now,
+    });
   });
 }
 

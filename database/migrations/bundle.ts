@@ -326,5 +326,14 @@ export const migrations: BundledMigration[] = [
       "CREATE INDEX \"reports_updated_idx\" ON \"reports\" USING btree (\"updated_at\");",
       "CREATE INDEX \"reports_affected_idx\" ON \"reports\" USING btree (\"endorsement_count\",\"updated_at\");"
     ]
+  },
+  {
+    "tag": "0015_pale_saracen",
+    "when": 1796820323335,
+    "hash": "f8fac5a89f25d37971b1da2f7abe32aef0654dbb4e99cd8e183752d4dd2f3b55",
+    "statements": [
+      "CREATE TABLE \"sign_up_requests\" (\n\t\"user_id\" uuid PRIMARY KEY NOT NULL,\n\t\"emis\" text,\n\t\"school_name\" text,\n\t\"organisation_name\" text,\n\t\"note\" text,\n\t\"created_at\" text NOT NULL,\n\t\"decided_at\" text\n);",
+      "ALTER TABLE \"sign_up_requests\" ADD CONSTRAINT \"sign_up_requests_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;"
+    ]
   }
 ];

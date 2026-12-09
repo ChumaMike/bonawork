@@ -84,3 +84,29 @@ export async function countGuestReport(
     );
   }
 }
+
+/** At most this many accounts made from one network address, per hour and per day. */
+const SIGN_UPS = { perIpHour: 5, perIpDay: 20 };
+
+/** Counts one sign-up and refuses it past the limit. */
+export async function countSignUp(
+  db: Db,
+  input: { ip: string; secret: string; now?: number },
+): Promise<void> {
+  const now = input.now ?? Date.now();
+  const hour = `signup:${new Date(now).toISOString().slice(0, 13)}`;
+  const day = hour.slice(0, 17);
+  const ip = `ip:${createHmac("sha256", `bona-signup:${day}:${input.secret}`)
+    .update(input.ip)
+    .digest("hex")
+    .slice(0, 32)}`;
+  if (
+    (await bump(db, hour, ip)) > SIGN_UPS.perIpHour ||
+    (await bump(db, day, ip)) > SIGN_UPS.perIpDay
+  ) {
+    throw new HttpError(
+      "rate_limited",
+      "Many accounts were made from this network today. Try again in an hour.",
+    );
+  }
+}

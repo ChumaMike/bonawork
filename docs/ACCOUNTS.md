@@ -1,8 +1,22 @@
 # Accounts and invites
 
-Nobody signs themselves up. An operator makes a one-time invite link and sends
-it (WhatsApp, email); the person opens it, picks a password and gets the role
-the invite names. The platform sends email only once it is switched on
+Two ways in.
+
+- **An invite.** An operator makes a one-time invite link and sends it
+  (WhatsApp, email); the person opens it, picks a password and gets the role
+  the invite names. A school can invite its contractors and colleagues at its
+  own school; an organisation's administrator, colleagues in it. Only an
+  operator's invite is approved at once.
+- **Signing up** at `/sign-up`, as a school, funder, contractor or reviewer,
+  for people aged 18 or older. The account can sign in at once but waits, in no
+  school and no organisation, with a request saying which it claims (an EMIS
+  number, an organisation's name). On the People page the operator checks who
+  they are, for example by phoning the school, and approves. Approval puts them
+  in the school (it must already be on BonaWork), or in the organisation: a new
+  one is made with them as its administrator, an existing one takes them as a
+  member. Five sign-ups an hour, twenty a day, from one network address.
+
+Parents and the community need no account: they report without one. The platform sends email only once it is switched on
 (`docs/RUNBOOK.md`).
 
 ## The first operator

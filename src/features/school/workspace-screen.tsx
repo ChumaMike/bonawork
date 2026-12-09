@@ -198,7 +198,7 @@ function Workspace({
           <p className="text-muted">
             BonaWork adds and removes school accounts. Ask your BonaWork operator.
           </p>
-          <InviteContractor />
+          <InviteContractor schoolId={school.id} />
         </div>
       </TabPanel>
     </div>

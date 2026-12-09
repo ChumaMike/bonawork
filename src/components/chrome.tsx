@@ -141,6 +141,7 @@ function benchMenu(role: string | null): NavItem[] | null {
 /** Pages with no navy band: the bar is solid and takes its own room. */
 const PLAIN_PAGES = [
   "/paia",
+  "/sign-up",
   "/sign-in",
   "/demo",
   "/school",

@@ -997,13 +997,7 @@ export const emailMessages = pgTable(
     status: text("status")
       .notNull()
       .$type<
-        | "pending"
-        | "sending"
-        | "sent"
-        | "recorded"
-        | "failed"
-        | "uncertain"
-        | "cancelled"
+        "pending" | "sending" | "sent" | "recorded" | "failed" | "uncertain" | "cancelled"
       >(),
     attempts: integer("attempts").notNull().default(0),
     /** A short code such as `http_429`. Never the provider's own text. */
@@ -1406,13 +1400,7 @@ export type BankPaymentEventRow = typeof bankPaymentEvents.$inferSelect;
  * happen at the partner; `lock`, `release` and `refund` happen on Solana.
  */
 export type RandLegKind =
-  | "deposit"
-  | "to_token"
-  | "lock"
-  | "release"
-  | "refund"
-  | "to_rand"
-  | "payout";
+  "deposit" | "to_token" | "lock" | "release" | "refund" | "to_rand" | "payout";
 
 /** `wrong_amount`: it happened, but not for the amount asked. The route stops there. */
 export type RandLegState = "pending" | "done" | "failed" | "wrong_amount";
@@ -1478,3 +1466,29 @@ export const randSandbox = pgTable("rand_sandbox", {
 });
 
 export type RandLegRow = typeof randLegs.$inferSelect;
+
+/* --------------------- Tab 5: people who sign themselves up --------------------- */
+
+/**
+ * What someone who signed themselves up says about who they are: the school
+ * they run, or the organisation they work for. Nothing here grants anything:
+ * an operator checks it, and only approving the account puts them in that
+ * school or organisation.
+ */
+export const signUpRequests = pgTable("sign_up_requests", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id),
+  /** Given for a school administrator: the school's EMIS number. */
+  emis: text("emis"),
+  /** The school's name as they typed it, for an operator to find or add it. */
+  schoolName: text("school_name"),
+  /** The organisation they say they work for; made, or joined, on approval. */
+  organisationName: text("organisation_name"),
+  /** Who they are and how to reach them, for the operator who checks. */
+  note: text("note"),
+  createdAt: text("created_at").notNull(),
+  decidedAt: text("decided_at"),
+});
+
+export type SignUpRequestRow = typeof signUpRequests.$inferSelect;

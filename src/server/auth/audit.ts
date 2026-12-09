@@ -17,6 +17,7 @@ import { logError } from "../usage/log";
 export type AdminAction =
   | "invite_made"
   | "invite_cancelled"
+  | "account_signed_up"
   | "account_approved"
   | "account_suspended"
   | "account_restored"

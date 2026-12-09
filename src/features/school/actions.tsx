@@ -244,7 +244,8 @@ export function OpenRepair({ schoolId, onDone }: { schoolId: string; onDone: Don
   );
 }
 
-export function InviteContractor() {
+export function InviteContractor({ schoolId }: { schoolId?: string }) {
+  const [who, setWho] = useState<"contractor" | "colleague">("contractor");
   const [note, setNote] = useState("");
   const [made, setMade] = useState<{ url: string; expiresAt: string } | null>(null);
   const send = useSend();
@@ -252,7 +253,11 @@ export function InviteContractor() {
     event.preventDefault();
     setMade(null);
     const ok = await send.run(async () =>
-      setMade(await repairsApi.inviteContractor(note)),
+      setMade(
+        who === "colleague" && schoolId
+          ? await repairsApi.inviteColleague(schoolId, note)
+          : await repairsApi.inviteContractor(note),
+      ),
     );
     if (ok) setNote("");
   }
@@ -262,10 +267,33 @@ export function InviteContractor() {
       noValidate
       className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5"
     >
-      <h2 className="text-xl font-semibold tracking-[-0.02em]">Invite a contractor</h2>
+      <h2 className="text-xl font-semibold tracking-[-0.02em]">Invite someone</h2>
+      {schoolId ? (
+        <fieldset className="m-0 flex flex-wrap gap-x-5 border-0 p-0">
+          <legend className="mb-1 font-medium">Who?</legend>
+          {(
+            [
+              ["contractor", "A contractor"],
+              ["colleague", "A colleague at this school"],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="flex min-h-11 items-center gap-2">
+              <input
+                type="radio"
+                name="invite-who"
+                checked={who === value}
+                onChange={() => setWho(value)}
+                className="size-5 accent-[var(--color-brand)]"
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       <p className="text-muted">
-        A contractor needs a BonaWork account before you can name them on a repair. Make a
-        link and send it to them yourself by WhatsApp or email.
+        {who === "colleague"
+          ? "They can do everything you can for this school, once BonaWork approves their account. Make a link and send it to them yourself."
+          : "A contractor needs a BonaWork account before you can name them on a repair. Make a link and send it to them yourself by WhatsApp or email."}
       </p>
       <label className="flex flex-col gap-1.5 font-medium">
         Note for yourself (optional)

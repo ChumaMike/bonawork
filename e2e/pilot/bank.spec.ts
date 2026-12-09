@@ -507,6 +507,7 @@ test("a community report, through approval, quote and bank payment, to the print
     await home.screenshot({ path: `${shots}/home-scrolled-1280.png` });
     await home.context().close();
   }
+  await look(browser, null, "/sign-up", "sign-up", "Make a BonaWork account");
   await look(browser, null, "/privacy", "privacy", "Privacy");
   await look(browser, null, "/terms", "terms", "Terms of use");
   await team.dispose();

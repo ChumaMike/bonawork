@@ -109,6 +109,12 @@ export const repairsApi = {
       body: form,
     }).then((r) => read<unknown>(r));
   },
+  /** A colleague at the school's own office. BonaWork approves them first. */
+  inviteColleague: (schoolId: string, note: string) =>
+    fetch(
+      "/api/invites",
+      json("POST", { role: "school_admin", institutionId: schoolId, note }),
+    ).then((r) => read<{ url: string; expiresAt: string }>(r)),
   inviteContractor: (note: string) =>
     fetch("/api/invites", json("POST", { role: "supplier", note })).then((r) =>
       read<{ url: string; expiresAt: string }>(r),
