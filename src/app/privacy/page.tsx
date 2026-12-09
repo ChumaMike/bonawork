@@ -57,6 +57,11 @@ export default function Page() {
       </Section>
 
       <Section title="Why we keep it">
+        <p>
+          We use your information to provide the service you signed up for (the terms of
+          use), and because keeping an honest record of public school repairs is in the
+          legitimate interest of the schools, funders and communities involved.
+        </p>
         <Points>
           <li>So the right person does each step of a repair, and nobody else can.</li>
           <li>So a funder can see that the work was checked before money is released.</li>
@@ -92,9 +97,36 @@ export default function Page() {
 
       <Section title="Where it is kept">
         <p>
-          Our hosting, database, email and AI suppliers may keep or process information
-          outside South Africa. The list of suppliers and countries will be added here
-          before real schools use BonaWork.
+          These suppliers keep or process information for us. Each works under a contract
+          that protects it.
+        </p>
+        <Points>
+          <li>
+            <strong>Vercel</strong> runs the website, in the United States. Photos and
+            documents are stored in its Cape Town store, and pass through the United
+            States on the way in and out.
+          </li>
+          <li>
+            <strong>Supabase</strong> keeps the database, in{" "}
+            <Fact name="databaseRegion" label="country" />.
+          </li>
+          <li>
+            <strong>AI suppliers</strong>, through Vercel, receive what you ask Bona AI,
+            and the job text when a school or reviewer asks it for help. Not your name,
+            email address or photos.
+          </li>
+          <li>
+            <strong>ElevenLabs</strong>, in the United States, receives what you say when
+            you choose to speak instead of type.
+          </li>
+          <li>
+            <strong>Amazon Web Services</strong> sends our emails, once email is switched
+            on: your address and the message.
+          </li>
+        </Points>
+        <p>
+          By using BonaWork you agree that your information may be kept and processed in
+          these countries.
         </p>
         <p>
           Nothing about a repair at a real school is written to a public blockchain. The
@@ -128,7 +160,11 @@ export default function Page() {
         </p>
         <p>
           If you are unhappy with our answer, you can complain to the Information
-          Regulator of South Africa.
+          Regulator of South Africa. How to ask for records is in our{" "}
+          <Link href="/paia" className={link}>
+            PAIA manual
+          </Link>
+          .
         </p>
       </Section>
 

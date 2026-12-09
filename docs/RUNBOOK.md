@@ -164,6 +164,14 @@ Off until `EMAIL_PROVIDER` is set. To switch it on, the owner:
 `EMAIL_PROVIDER=record` sends nothing and only writes the delivery log.
 Invite and reset links can always be copied by hand.
 
+## The legal pages
+
+`/privacy`, `/terms` and `/paia` show the company's details. The repository is
+public, so a person's details are never in the code: set
+`BONAWORK_INFORMATION_OFFICER`, `BONAWORK_INFORMATION_CONTACT`,
+`BONAWORK_COMPANY_ADDRESS` and `BONAWORK_DATABASE_REGION` in Vercel
+(Production), then deploy again. One that is empty shows "[to be added]".
+
 ## Supabase
 
 BonaWork's tables do not use row-level security, because only the server

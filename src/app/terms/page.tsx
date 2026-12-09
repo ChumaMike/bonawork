@@ -13,7 +13,8 @@ export default function Page() {
       <p>
         These are the rules for using BonaWork, run by{" "}
         <Fact name="registeredName" label="registered name of Skhokho Labs" />,
-        registration number <Fact name="registrationNumber" label="company number" />.
+        registration number <Fact name="registrationNumber" label="company number" />,{" "}
+        <Fact name="address" label="company address" />.
       </p>
 
       <Section title="What BonaWork does">

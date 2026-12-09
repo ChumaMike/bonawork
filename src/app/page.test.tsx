@@ -167,7 +167,11 @@ describe("home page", () => {
   it("is honest: a test network, no real school yet, no prices, an AI that decides nothing", () => {
     const { container } = render(<Home />);
     const text = container.textContent ?? "";
-    expect(text).toContain("no real school uses it today");
+    expect(text).toContain("Not yet: no real school uses it today.");
+    expect(text).toContain(
+      'every school on BonaWork is made up and marked "Demo school"',
+    );
+    expect(text).toContain("test rand on the Solana devnet test network");
     expect(text).toContain("no prices are set yet");
     expect(text).toContain("It never approves, verifies or authorises anything.");
     expect(text).toContain(

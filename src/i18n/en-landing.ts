@@ -347,7 +347,7 @@ export const landingPage = {
     items: [
       {
         q: "Is BonaWork live with real schools?",
-        a: 'Not yet. The first school is joining soon. Until it does, every school on BonaWork is a demo school: made up, marked "Demo school", with made-up people and test money. The principal of Thaba Jabula Secondary School told us they would use it.',
+        a: 'Not yet: no real school uses it today. Until one does, every school on BonaWork is made up and marked "Demo school". Its people are made up too, and its money is test rand on the Solana devnet test network. The principal of Thaba Jabula Secondary School told us they would use it.',
       },
       {
         q: "Does any money move?",
@@ -403,6 +403,7 @@ export const landingPage = {
         title: "Open",
         links: [
           { label: "Privacy", href: "/privacy" },
+          { label: "PAIA manual", href: "/paia" },
           { label: "Terms", href: "/terms" },
           { label: "Source code", href: REPOSITORY },
           { label: "Program on Solana devnet", href: REGISTRY },

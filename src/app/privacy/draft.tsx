@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { COMPANY, POLICY_VERSION } from "./policy";
+import { COMPANY, POLICY_VERSION, companyFacts } from "./policy";
 
 /** A fact the owner still has to give. Shown as a gap, never guessed. */
 export function Fact({ name, label }: { name: keyof typeof COMPANY; label: string }) {
-  return COMPANY[name] ? (
-    <>{COMPANY[name]}</>
+  const value = companyFacts()[name];
+  return value ? (
+    <>{value}</>
   ) : (
     <mark className="rounded bg-brand-soft px-1 font-semibold text-ink">
       [to be added: {label}]

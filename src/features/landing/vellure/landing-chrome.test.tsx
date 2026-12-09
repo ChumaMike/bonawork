@@ -28,6 +28,7 @@ const PUBLIC_ROUTES = [
   "/agent",
   "/assistant",
   "/privacy",
+  "/paia",
   "/terms",
   "/issues",
   "/report",
