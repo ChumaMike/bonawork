@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoBadge } from "@/components/demo-badge";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -461,6 +462,7 @@ function SchoolStep({
       <div className="flex flex-col items-start gap-2 rounded-2xl border-2 border-brand bg-surface p-5">
         <p className="text-sm text-muted">Chosen school</p>
         <p className="text-xl font-semibold">{school.name}</p>
+        <DemoBadge sample={school.sample} />
         <p>
           {school.town}, {school.province}
         </p>
@@ -507,7 +509,10 @@ function SchoolStep({
                   onClick={() => onChoose(s)}
                   className="flex min-h-14 w-full flex-col items-start justify-center rounded-xl border border-line-strong bg-surface px-4 py-2 text-left hover:border-ink"
                 >
-                  <span className="font-semibold">{s.name}</span>
+                  <span className="flex flex-wrap items-center gap-2 font-semibold">
+                    {s.name}
+                    <DemoBadge sample={s.sample} />
+                  </span>
                   <span className="text-sm text-muted">
                     {s.town}, {s.district}
                     {s.acceptsReports === false ? ". Not taking part yet" : ""}

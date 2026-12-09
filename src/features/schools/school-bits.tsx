@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { schoolPhoto } from "@/components/media/manifest";
 import { Photo } from "@/components/media/photo";
+import { DemoBadge } from "@/components/demo-badge";
 import { cn } from "@/components/ui/cn";
 import { Icon } from "@/components/ui/icon";
 import type { School } from "@/data/types";
@@ -54,8 +55,9 @@ export function SchoolCard({ school }: { school: School }) {
           {school.town}, {school.province}
           {school.learners ? ` · ${m.schools.learners(school.learners)}` : ""}
         </span>
-        <span className="mt-auto pt-1">
+        <span className="mt-auto flex flex-wrap gap-2 pt-1">
           <ParticipationBadge school={school} />
+          <DemoBadge sample={school.sample} />
         </span>
       </span>
     </Link>

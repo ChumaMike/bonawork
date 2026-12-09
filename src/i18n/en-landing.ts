@@ -347,7 +347,7 @@ export const landingPage = {
     items: [
       {
         q: "Is BonaWork live with real schools?",
-        a: "Not yet. It runs on the Solana devnet test network with sample schools and people, and no real school uses it today. The principal of Thaba Jabula Secondary School told us they would use it.",
+        a: 'Not yet. The first school is joining soon. Until it does, every school on BonaWork is a demo school: made up, marked "Demo school", with made-up people and test money. The principal of Thaba Jabula Secondary School told us they would use it.',
       },
       {
         q: "Does any money move?",

@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoBadge } from "@/components/demo-badge";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { SchoolContext } from "@/components/chrome";
@@ -134,6 +135,7 @@ export function IssueScreen() {
         title={issue.title}
         meta={
           <>
+            <DemoBadge sample={issue.schoolSample} />
             <StatusPill status={issue.status} size="lg" unverifiedHint={false} />
             {issue.status === "repair_claimed" ? (
               <span className="font-medium">{m.status.notVerifiedYet}</span>

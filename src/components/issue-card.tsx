@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoBadge } from "@/components/demo-badge";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { IssueSummary } from "@/data/types";
@@ -78,6 +79,7 @@ export function IssueCard({
             <span className="inline-flex items-center gap-1">
               <Icon name="school" className="size-4" />
               {issue.schoolName}, {issue.schoolTown}
+              <DemoBadge sample={issue.schoolSample} />
             </span>
           ) : (
             <span className="inline-flex items-center gap-1">

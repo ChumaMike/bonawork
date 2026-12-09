@@ -121,6 +121,7 @@ export function toSchool(row: InstitutionRow): School & { acceptsReports: boolea
   return {
     // A real school gets reports only once it takes part.
     acceptsReports: row.sample || row.participation === "participating",
+    sample: row.sample,
     id: row.id,
     name: row.name,
     phase: PHASE_LABEL[row.phase],
@@ -329,6 +330,7 @@ export function toSummary(
     reference: report.reference,
     schoolId: institution.id,
     schoolName: institution.name,
+    schoolSample: institution.sample,
     schoolTown: institution.town,
     category: toIssueCategory(report.category),
     title: shown.title,

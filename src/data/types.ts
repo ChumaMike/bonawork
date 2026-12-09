@@ -196,6 +196,8 @@ export interface IssueSummary {
   reference: string;
   schoolId: string;
   schoolName: string;
+  /** The school is a made-up one for the walk-through. */
+  schoolSample?: boolean;
   schoolTown: string;
   category: IssueCategory;
   title: string;
@@ -246,6 +248,8 @@ export interface School {
   participation: "participating" | "invited";
   participatingSince: IsoDateTime | null;
   about: string;
+  /** A made-up school for the walk-through. */
+  sample?: boolean;
 }
 
 export interface SchoolUpdate {

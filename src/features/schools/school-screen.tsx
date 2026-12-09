@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoBadge } from "@/components/demo-badge";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { SchoolContext } from "@/components/chrome";
@@ -110,6 +111,7 @@ export function SchoolScreen() {
         title={s.name}
         meta={
           <>
+            <DemoBadge sample={s.sample} />
             <span>
               <Icon name="mapPin" className="size-4" />
               {s.town}, {s.province}
